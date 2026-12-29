@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createBoss } from '../game/boss';
+import { BOSS } from '../game/config';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, inputWith } from '../game/testHelpers';
 import type { GameState, Input, Run } from '../game/types';
@@ -74,5 +76,24 @@ describe('drawScene', () => {
     const below = posesIn({ ...run, enemies: [enemyWith({ kind: 'diver', row: 1 })] });
     expect(neighbour).not.toEqual(first);
     expect(below).not.toEqual(first);
+  });
+
+  it('moves the wings and jaws of the carrier, and the damage on its wings', () => {
+    const carrierPosesAt = (seconds: number, health: number): Transform[] => {
+      const view = { ...createView(), seconds };
+      const phase = { kind: 'boss', boss: { ...createBoss(), health } } as const;
+      const poses = posesIn({ ...run, phase }, view);
+      return poses.slice(0, poses.length - posesIn(run, view).length);
+    };
+    const [restingWings, restingJaws] = carrierPosesAt(0, BOSS.health);
+    const [wings, jaws, ...others] = carrierPosesAt(0.5, BOSS.health);
+    expect(wings).not.toEqual(restingWings);
+    expect(jaws).not.toEqual(restingJaws);
+    expect(others).toEqual([]);
+
+    const [angryWings, angryJaws, ...damage] = carrierPosesAt(0.25, BOSS.health / 2);
+    expect(angryWings).toEqual(wings);
+    expect(angryJaws).toEqual(jaws);
+    expect(damage).toEqual([wings]);
   });
 });

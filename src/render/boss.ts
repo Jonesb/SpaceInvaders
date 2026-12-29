@@ -1,6 +1,7 @@
 import { BOSS } from '../game/config';
 import { PALETTE } from './palette';
-import { drawAt, drawCel, fillCircles, fillPolygon, trimmedCelShape } from './shapes';
+import { carrierPose, poseFrame } from './poses';
+import { drawAt, drawCel, drawPosed, fillCircles, fillPolygon, trimmedCelShape } from './shapes';
 import type { CelColours } from './shapes';
 
 const VIOLET: CelColours = { base: PALETTE.violet, shade: PALETTE.violetShade, light: PALETTE.violetLight };
@@ -48,29 +49,28 @@ const UNDERPLATES = trimmedCelShape(
   DEEP,
 );
 
-const ARMOUR = [
-  trimmedCelShape(
-    'M-90 -56 L-50 -98 L20 -100 L-10 -60 L-50 -44 Z M-90 56 L-50 98 L20 100 L-10 60 L-50 44 Z',
-    'M0 -74 L-30 -66 L-90 -56 L-50 -44 L-10 -60 L-1.4 -71.4 Z M-20 76 L-74.4 72.4 L-50 98 L20 100 L-0.9 72.2 Z',
-    'M-52 -96 L16 -99 L10 -92 L-52 -88 Z M-86 56 L-50 46 L-12 60 L-20 63 L-50 53 Z',
-    PLUM,
-    [
-      {
-        path: 'M-59.8 -87.4 L-40.9 -47.9 M-33.1 -98.3 L-22.8 -55.1 M-59.8 87.4 L-40.9 47.9 M-33.1 98.3 L-22.8 55.1',
-        colour: PALETTE.outline,
-        lineWidthPx: 1.5,
-      },
-      {
-        path: 'M-50.2 -48.2 L-86.9 -59.2 L-90 -56 L-50 -44 L-10 -60 L20 -100 L14.9 -99.9 L-12.5 -63.3 Z M-85.7 54.7 L-90 56 L-50 98 L20 100 L16.9 95.9 L-48.2 94 Z',
-        colour: PALETTE.amber,
-      },
-    ],
-  ),
-  trimmedCelShape('M20 -34 L70 -22 L70 22 L20 34 L4 0 Z', 'M6.7 5.8 L20 34 L70 22 L70 2.1 Z', 'M22 -32 L66 -21 L60 -17 L20 -25 Z', AMBER, [
-    { path: 'M23.5 -32.9 L18 0 L23.5 32.9 M18 0 L30 0', colour: PALETTE.outline, lineWidthPx: 1.5 },
-    { path: 'M26 -18 L68 -13 M26 18 L68 13', colour: PALETTE.amberShade, lineWidthPx: 1.5 },
-  ]),
-];
+const WING_PLATES = trimmedCelShape(
+  'M-90 -56 L-50 -98 L20 -100 L-10 -60 L-50 -44 Z M-90 56 L-50 98 L20 100 L-10 60 L-50 44 Z',
+  'M0 -74 L-30 -66 L-90 -56 L-50 -44 L-10 -60 L-1.4 -71.4 Z M-20 76 L-74.4 72.4 L-50 98 L20 100 L-0.9 72.2 Z',
+  'M-52 -96 L16 -99 L10 -92 L-52 -88 Z M-86 56 L-50 46 L-12 60 L-20 63 L-50 53 Z',
+  PLUM,
+  [
+    {
+      path: 'M-59.8 -87.4 L-40.9 -47.9 M-33.1 -98.3 L-22.8 -55.1 M-59.8 87.4 L-40.9 47.9 M-33.1 98.3 L-22.8 55.1',
+      colour: PALETTE.outline,
+      lineWidthPx: 1.5,
+    },
+    {
+      path: 'M-50.2 -48.2 L-86.9 -59.2 L-90 -56 L-50 -44 L-10 -60 L20 -100 L14.9 -99.9 L-12.5 -63.3 Z M-85.7 54.7 L-90 56 L-50 98 L20 100 L16.9 95.9 L-48.2 94 Z',
+      colour: PALETTE.amber,
+    },
+  ],
+);
+
+const CENTRE_PLATE = trimmedCelShape('M20 -34 L70 -22 L70 22 L20 34 L4 0 Z', 'M6.7 5.8 L20 34 L70 22 L70 2.1 Z', 'M22 -32 L66 -21 L60 -17 L20 -25 Z', AMBER, [
+  { path: 'M23.5 -32.9 L18 0 L23.5 32.9 M18 0 L30 0', colour: PALETTE.outline, lineWidthPx: 1.5 },
+  { path: 'M26 -18 L68 -13 M26 18 L68 13', colour: PALETTE.amberShade, lineWidthPx: 1.5 },
+]);
 
 /** The two jaws that hold the core. */
 const JAWS = trimmedCelShape(
@@ -102,13 +102,24 @@ const NOZZLES = trimmedCelShape(
   [{ path: atEachNozzle(4, -10.8, 'l0 21.6'), colour: PALETTE.outline, lineWidthPx: 1.8 }],
 );
 
+interface Damage {
+  readonly scorches: Path2D;
+  readonly cracks: Path2D;
+}
+
 /** Battle damage from half health down. It all lies inside the hull, so it needs no clipping. */
-const SCORCHES = new Path2D(
-  'M-34 -92 L-22 -96 L-8 -92 L-14 -84 L-8 -76 L-22 -78 L-32 -72 L-30 -82 Z M-66 62 L-54 58 L-44 66 L-34 64 L-40 76 L-52 74 L-60 80 L-60 70 Z M52 30 L64 28 L76 34 L70 42 L74 50 L60 48 L50 52 L56 40 Z',
-);
-const CRACKS = new Path2D(
-  'M-22 -84 L-10 -68 L0 -72 L10 -52 L4 -40 M-10 -68 L-14 -58 M63 38 L48 48 L52 62 L44 70 M48 48 L34 46 M-50 68 L-34 80 L-22 76 M76 -98 L70 -87 L77 -76 L71 -64',
-);
+const WING_DAMAGE: Damage = {
+  scorches: new Path2D(
+    'M-34 -92 L-22 -96 L-8 -92 L-14 -84 L-8 -76 L-22 -78 L-32 -72 L-30 -82 Z M-66 62 L-54 58 L-44 66 L-34 64 L-40 76 L-52 74 L-60 80 L-60 70 Z',
+  ),
+  cracks: new Path2D(
+    'M-22 -84 L-10 -68 L0 -72 L10 -52 L4 -40 M-10 -68 L-14 -58 M-50 68 L-34 80 L-22 76',
+  ),
+};
+const HULL_DAMAGE: Damage = {
+  scorches: new Path2D('M52 30 L64 28 L76 34 L70 42 L74 50 L60 48 L50 52 L56 40 Z'),
+  cracks: new Path2D('M63 38 L48 48 L52 62 L44 70 M48 48 L34 46 M76 -98 L70 -87 L77 -76 L71 -64'),
+};
 
 const PORTHOLES = [[40, -84], [58, -78], [40, 84], [58, 78]] as const;
 
@@ -129,7 +140,17 @@ export function drawBoss(
     });
   }
 
-  for (const part of [NOZZLES, HULL, UNDERPLATES, ...ARMOUR, JAWS]) drawCel(context, part, 3);
+  const pose = carrierPose(poseFrame(seconds), isAngry);
+  drawCel(context, NOZZLES, 3);
+  drawCel(context, HULL, 3);
+  drawPosed(context, pose.wings, () => {
+    drawCel(context, UNDERPLATES, 3);
+    drawCel(context, WING_PLATES, 3);
+  });
+  drawCel(context, CENTRE_PLATE, 3);
+  drawPosed(context, pose.jaws, () => {
+    drawCel(context, JAWS, 3);
+  });
 
   for (const x of [32, 45, 58]) {
     fillPolygon(context, [[x, -8], [x + 7, -7], [x + 7, 7], [x, 8]], PALETTE.outline);
@@ -138,18 +159,23 @@ export function drawBoss(
     fillCircles(context, PORTHOLES.map(([x, y]) => [x, y, radiusPx]), colour);
   }
 
-  if (isAngry) drawDamage(context);
+  if (isAngry) {
+    drawPosed(context, pose.wings, () => {
+      drawDamage(context, WING_DAMAGE);
+    });
+    drawDamage(context, HULL_DAMAGE);
+  }
   drawCore(context, isAngry, coreGlow, seconds);
 }
 
-function drawDamage(context: CanvasRenderingContext2D): void {
+function drawDamage(context: CanvasRenderingContext2D, { scorches, cracks }: Damage): void {
   context.fillStyle = PALETTE.violetLine;
-  context.fill(SCORCHES);
+  context.fill(scorches);
   context.lineJoin = 'miter';
   for (const [lineWidthPx, colour] of [[4, PALETTE.outline], [1.5, PALETTE.coral]] as const) {
     context.lineWidth = lineWidthPx;
     context.strokeStyle = colour;
-    context.stroke(CRACKS);
+    context.stroke(cracks);
   }
 }
 
