@@ -86,6 +86,7 @@ function stepRun(run: Run, input: Input): StepResult {
   const next: Run = {
     ...resolved.run,
     performance,
+    player: collected.player,
     arsenal: collected.arsenal,
     ...rollForPickup({
       pickups: collected.pickups,
@@ -114,8 +115,8 @@ function stepRun(run: Run, input: Input): StepResult {
     return { state: { kind: 'gameOver', score: next.score, seed: next.seed }, events };
   }
   if (
-    isPlayerHit(player, next.enemies, next.projectiles) ||
-    (next.phase.kind === 'boss' && isPlayerTouchingBoss(player, next.phase.boss))
+    isPlayerHit(next.player, next.enemies, next.projectiles) ||
+    (next.phase.kind === 'boss' && isPlayerTouchingBoss(next.player, next.phase.boss))
   ) {
     return loseLife(next, events);
   }

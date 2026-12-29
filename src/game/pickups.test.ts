@@ -6,7 +6,7 @@ import { collectPickups, dropChance, movePickups, rollForPickup } from './pickup
 import { createPlayer } from './player';
 import { createRun } from './step';
 import { bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
-import type { Performance, Pickup, Run, WeaponKind } from './types';
+import type { Performance, Pickup, Run, WeaponKind, WeaponPickup } from './types';
 import { createWave } from './waves';
 
 const performanceOf = (hitRate: number, killSpeed: number): Performance => ({
@@ -15,7 +15,14 @@ const performanceOf = (hitRate: number, killSpeed: number): Performance => ({
   killSpeed,
 });
 const best = performanceOf(1, 1);
-const pickupAt = (x: number, y: number, weapon: WeaponKind = 'arc'): Pickup => ({ x, y, weapon });
+const pickupAt = (x: number, y: number, weapon: WeaponKind = 'arc'): WeaponPickup => ({
+  kind: 'weapon',
+  x,
+  y,
+  weapon,
+});
+const weaponsIn = (pickups: readonly Pickup[]): readonly WeaponPickup[] =>
+  pickups.filter((pickup) => pickup.kind === 'weapon');
 
 describe('drop chance', () => {
   it('is 0 at a hit rate of 35% or below, and for slow kills', () => {
@@ -51,7 +58,7 @@ describe('a roll', () => {
   const seeds = Array.from({ length: 4000 }, (_, i) => i * 7919);
 
   it('drops as often as the chance says, where the enemy was, and evenly between missing weapons', () => {
-    const drops = seeds.flatMap((seed) => roll(seed, ['pulse', 'rail']).pickups);
+    const drops = seeds.flatMap((seed) => weaponsIn(roll(seed, ['pulse', 'rail']).pickups));
     expect(drops.length / seeds.length).toBeGreaterThan(0.065);
     expect(drops.length / seeds.length).toBeLessThan(0.095);
     expect(drops.every(({ x, y }) => x === 500 && y === 200)).toBe(true);
@@ -63,7 +70,9 @@ describe('a roll', () => {
   });
 
   it('never drops a weapon the player holds', () => {
-    const drops = seeds.flatMap((seed) => roll(seed, ['pulse', 'trident', 'rail', 'seeker']).pickups);
+    const drops = seeds.flatMap((seed) =>
+      weaponsIn(roll(seed, ['pulse', 'trident', 'rail', 'seeker']).pickups),
+    );
     expect(new Set(drops.map((drop) => drop.weapon))).toEqual(new Set(['burst', 'arc']));
   });
 
@@ -72,7 +81,7 @@ describe('a roll', () => {
     expect(empty?.result.seed).not.toBe(empty?.seed);
   });
 
-  it('is skipped when a pickup is on the field or every weapon is held', () => {
+  it('is skipped when a weapon is on the field or every weapon is held', () => {
     const pickups = [pickupAt(300, 300)];
     for (const seed of seeds.slice(0, 200)) {
       expect(rollForPickup({ pickups, seed, owned: ['pulse'], destroyed, performance: best })).toEqual({ pickups, seed });
@@ -80,7 +89,17 @@ describe('a roll', () => {
     }
   });
 
-  it('leaves at most one pickup, however many enemies are destroyed at once', () => {
+  it('goes ahead beside a shield, and leaves the shield on the field', () => {
+    const shield: Pickup = { kind: 'shield', x: 300, y: 300 };
+    for (const seed of seeds.slice(0, 200)) {
+      const alone = roll(seed);
+      expect(
+        rollForPickup({ pickups: [shield], seed, owned: ['pulse'], destroyed, performance: best }),
+      ).toEqual({ pickups: [shield, ...alone.pickups], seed: alone.seed });
+    }
+  });
+
+  it('leaves at most one weapon, however many enemies are destroyed at once', () => {
     const crowd = Array.from({ length: 200 }, (_, id) => enemyWith({ id }));
     const { pickups } = rollForPickup({ pickups: [], seed: 1, owned: ['pulse'], destroyed: crowd, performance: best });
     expect(pickups).toHaveLength(1);
@@ -105,15 +124,16 @@ describe('collecting', () => {
     const pickup = pickupAt(player.x, player.y + 33);
     expect(collectPickups({ pickups: [pickup], player, arsenal: createArsenal() })).toEqual({
       pickups: [],
+      player,
       arsenal: { owned: ['pulse', 'arc'], selected: 'pulse' },
-      events: [{ kind: 'weaponCollected', ...pickup }],
+      events: [{ kind: 'weaponCollected', x: pickup.x, y: pickup.y, weapon: 'arc' }],
     });
   });
 
   it('needs a touch', () => {
     const pickups = [pickupAt(player.x, player.y + 34)];
     const arsenal = createArsenal();
-    expect(collectPickups({ pickups, player, arsenal })).toEqual({ pickups, arsenal, events: [] });
+    expect(collectPickups({ pickups, player, arsenal })).toEqual({ pickups, player, arsenal, events: [] });
   });
 });
 
@@ -129,8 +149,8 @@ describe('in a run', () => {
       phase: { kind: 'wave', waveIndex: 0, formation },
     };
   }
-  const dropFor = (seed: number): readonly Pickup[] =>
-    runOf(playSteps(aboutToKill(seed), inputWith(), 1).state).pickups;
+  const dropFor = (seed: number): readonly WeaponPickup[] =>
+    weaponsIn(runOf(playSteps(aboutToKill(seed), inputWith(), 1).state).pickups);
 
   it('drops the same weapon for the same seed, and not always the same one', () => {
     const seeds = Array.from({ length: 400 }, (_, i) => i);

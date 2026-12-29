@@ -117,6 +117,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
     });
   }
   for (const pickup of run.pickups) {
+    if (pickup.kind !== 'weapon') continue;
     drawAt(context, pickup.x, pickup.y, () => {
       drawPickup(context, pickup);
     });

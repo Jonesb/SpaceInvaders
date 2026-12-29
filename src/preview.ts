@@ -94,6 +94,7 @@ const allPickups = runBefore(
   { kind: 'wave', waveIndex: 1 },
   {
     pickups: WEAPON_ORDER.filter((weapon) => weapon !== 'pulse').map((weapon, i) => ({
+      kind: 'weapon',
       weapon,
       x: 560 + (i % 2) * 90,
       y: 120 + i * 84,

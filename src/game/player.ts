@@ -17,11 +17,17 @@ export function createPlayer(invulnerableSeconds = 0): Player {
     shotCooldownSeconds: 0,
     chargedSeconds: 0,
     invulnerableSeconds,
+    shieldSeconds: 0,
   };
 }
 
 export function isFullyCharged(player: Player): boolean {
   return player.chargedSeconds >= BEAM.chargeSeconds;
+}
+
+/** False for a moment after losing a life, and while a shield is active. */
+export function canBeHurt(player: Player): boolean {
+  return player.invulnerableSeconds === 0 && player.shieldSeconds === 0;
 }
 
 export interface PlayerUpdate {
@@ -42,6 +48,7 @@ export function updatePlayer(player: Player, input: Input, trigger: Trigger): Pl
     ...moved,
     shotCooldownSeconds: countDown(player.shotCooldownSeconds),
     invulnerableSeconds: countDown(player.invulnerableSeconds),
+    shieldSeconds: countDown(player.shieldSeconds),
   };
   const noseX = moved.x + PLAYER.drawing.widthPx / 2;
 

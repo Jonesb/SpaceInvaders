@@ -133,6 +133,8 @@ function particlesFor(event: GameEvent): Particle[] {
       return [ring(event.x, event.y, event.radiusPx, PALETTE.cyan)];
     case 'weaponCollected':
       return [ring(event.x, event.y, 44, PALETTE.cyan)];
+    case 'shieldCollected':
+      return [ring(event.x, event.y, 60, PALETTE.cyan)];
     case 'coreHit':
       return event.by === 'beam' ? beamCoreHit(event) : shotCoreHit(event);
     case 'bossAngered':
