@@ -1,0 +1,142 @@
+import { STEP_SECONDS } from '../game/config';
+import type { EnemyKind, GameState } from '../game/types';
+
+/** How far one part of a ship is from its resting drawing. */
+export interface PartPose {
+  readonly scaleY: number;
+  /** The height that stays still while the part stretches. */
+  readonly pivotYPx: number;
+  readonly shiftXPx: number;
+  /** Pixels to the right for each pixel down. */
+  readonly skewX: number;
+}
+
+export const REST: PartPose = { scaleY: 1, pivotYPx: 0, shiftXPx: 0, skewX: 0 };
+
+export interface PlayerPose {
+  readonly upperWing: PartPose;
+  readonly lowerWing: PartPose;
+  readonly canopy: PartPose;
+  readonly nozzle: PartPose;
+}
+
+export type EnemyPose =
+  | { readonly kind: 'drone'; readonly legs: PartPose; readonly jaws: PartPose }
+  | { readonly kind: 'gunner'; readonly barrel: PartPose; readonly armour: PartPose }
+  | { readonly kind: 'diver'; readonly wings: PartPose; readonly antennae: PartPose };
+
+export interface CarrierPose {
+  readonly wings: PartPose;
+  readonly jaws: PartPose;
+}
+
+/** Twelve poses a second is the rhythm of hand-drawn animation. */
+const POSES_PER_SECOND = 12;
+const ROUNDING_POSES = 1e-6;
+
+/** One cycle each, with one value per frame. Every cycle starts at the resting drawing. */
+const PLAYER_WINGS_SCALE_Y = [1, 1, 0.9, 0.9, 0.78, 0.78, 0.9, 0.9];
+const PLAYER_NOZZLE_SHIFT_X_PX = [0, 0, 1.5, 1.5];
+const DRONE_LEGS_SKEW_X = [0, 0.16, 0, -0.16];
+const DRONE_JAWS_SCALE_Y = [1, 1, 1, 0.9, 0.76, 0.76, 0.9, 1];
+const GUNNER_BARREL_SHIFT_X_PX = [0, 0, 0, 0, 4, 3, 2, 1];
+const GUNNER_ARMOUR_SCALE_Y = [1, 1, 0.94, 0.88, 0.82, 0.82, 0.88, 0.94];
+const DIVER_WINGS_SCALE_Y = [1, 0.85, 0.65, 0.85];
+const DIVER_ANTENNAE_SCALE_Y = [1, 1.08, 1.15, 1.08];
+const CARRIER_WINGS_SCALE_Y = [1, 0.98, 0.95, 0.93, 0.93, 0.95, 0.98, 1];
+/** The jaws only ever open, because the core between them is the only target. */
+const CARRIER_JAWS_SCALE_Y = [1, 1, 1.05, 1.1, 1.1, 1.05];
+
+/** These two are reactions, so they never pass through the resting drawing. */
+const CHARGING_WINGS_SCALE_Y = [1.2, 1.1];
+const DIVING_WINGS_SCALE_Y = [0.55, 0.7];
+
+const MAX_PLAYER_WING_SCALE_Y = 1.2;
+
+/** The number of the pose to show. Ships with different offsets are out of step. */
+export function poseFrame(seconds: number, offset = 0): number {
+  return Math.floor(seconds * POSES_PER_SECOND + ROUNDING_POSES) + offset;
+}
+
+/** `bank` runs from -1 (climbing) to 1 (diving). */
+export function playerPose(frame: number, bank: number, isCharging: boolean): PlayerPose {
+  const steppedBank = Math.round(bank * 2) / 2;
+  const beat = valueAt(isCharging ? CHARGING_WINGS_SCALE_Y : PLAYER_WINGS_SCALE_Y, frame);
+  const folded = beat * (1 - 0.45 * Math.abs(steppedBank));
+  const spread = Math.min(MAX_PLAYER_WING_SCALE_Y, beat * (1 + 0.15 * Math.abs(steppedBank)));
+  const isClimbing = steppedBank < 0;
+  return {
+    upperWing: { ...REST, pivotYPx: -4, scaleY: isClimbing ? folded : spread },
+    lowerWing: { ...REST, pivotYPx: 4, scaleY: isClimbing ? spread : folded },
+    canopy: { ...REST, scaleY: 1 + 0.15 * steppedBank },
+    nozzle: { ...REST, shiftXPx: valueAt(PLAYER_NOZZLE_SHIFT_X_PX, frame) },
+  };
+}
+
+export function enemyPose(kind: EnemyKind, isDiving: boolean, frame: number): EnemyPose {
+  switch (kind) {
+    case 'drone':
+      return {
+        kind,
+        legs: { ...REST, skewX: valueAt(DRONE_LEGS_SKEW_X, frame) },
+        jaws: { ...REST, scaleY: valueAt(DRONE_JAWS_SCALE_Y, frame) },
+      };
+    case 'gunner':
+      return {
+        kind,
+        barrel: { ...REST, shiftXPx: valueAt(GUNNER_BARREL_SHIFT_X_PX, frame) },
+        armour: { ...REST, scaleY: valueAt(GUNNER_ARMOUR_SCALE_Y, frame) },
+      };
+    case 'diver':
+      if (isDiving) {
+        return {
+          kind,
+          wings: { ...REST, scaleY: valueAt(DIVING_WINGS_SCALE_Y, frame), shiftXPx: 3 },
+          antennae: { ...REST, scaleY: 0.7 },
+        };
+      }
+      return {
+        kind,
+        wings: { ...REST, scaleY: valueAt(DIVER_WINGS_SCALE_Y, frame) },
+        antennae: { ...REST, scaleY: valueAt(DIVER_ANTENNAE_SCALE_Y, frame) },
+      };
+  }
+}
+
+/** The carrier moves at half speed until it is angry. */
+export function carrierPose(frame: number, isAngry: boolean): CarrierPose {
+  const carrierFrame = isAngry ? frame : Math.floor(frame / 2);
+  return {
+    wings: { ...REST, scaleY: valueAt(CARRIER_WINGS_SCALE_Y, carrierFrame) },
+    jaws: { ...REST, scaleY: valueAt(CARRIER_JAWS_SCALE_Y, carrierFrame) },
+  };
+}
+
+function valueAt(cycle: readonly number[], frame: number): number {
+  const value = cycle[frame % cycle.length];
+  if (value === undefined) throw new Error(`There is no pose for frame ${frame}`);
+  return value;
+}
+
+/** The player's tilt, taken from its change in height because the rules keep no vertical speed. */
+export interface Flight {
+  readonly playerYPx: number | undefined;
+  /** From -1 (climbing) to 1 (diving). */
+  readonly bank: number;
+}
+
+export const LEVEL_FLIGHT: Flight = { playerYPx: undefined, bank: 0 };
+
+const FULL_BANK_SECONDS = 0.15;
+const MIN_CLIMB_PX = 0.01;
+
+/** Follows the player by one step. */
+export function advanceFlight(flight: Flight, state: GameState): Flight {
+  if (state.kind !== 'playing') return LEVEL_FLIGHT;
+  const playerYPx = state.run.player.y;
+  const changePx = playerYPx - (flight.playerYPx ?? playerYPx);
+  const targetBank = Math.abs(changePx) < MIN_CLIMB_PX ? 0 : Math.sign(changePx);
+  const maxTurn = STEP_SECONDS / FULL_BANK_SECONDS;
+  const turn = Math.max(-maxTurn, Math.min(maxTurn, targetBank - flight.bank));
+  return { playerYPx, bank: flight.bank + turn };
+}
