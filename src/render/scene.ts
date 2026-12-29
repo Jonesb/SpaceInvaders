@@ -3,7 +3,16 @@ import { BEAM, FIELD, INTERMISSION_SECONDS, PLAYER, STEP_SECONDS } from '../game
 import type { GameEvent, GameState, Player, Run } from '../game/types';
 import { drawBackground, drawSpeedLines } from './background';
 import { drawBoss } from './boss';
-import { advanceEffects, CUT_IN_SECONDS, drawParticles, NO_EFFECTS } from './effects';
+import {
+  advanceEffects,
+  coreGlow,
+  CUT_IN_SECONDS,
+  drawParticles,
+  endFinale,
+  FINALE_SECONDS,
+  NO_EFFECTS,
+  WRECK_SECONDS,
+} from './effects';
 import type { Effects } from './effects';
 import { drawDefenceLine, drawHud } from './hud';
 import { PALETTE } from './palette';
@@ -25,9 +34,10 @@ export function createView(): View {
 /** Follows the game by one step. Everything on screen holds still while a run is paused. */
 export function advanceView(view: View, state: GameState, events: readonly GameEvent[]): View {
   if (state.kind === 'paused') return view;
+  const effects = state.kind === 'victory' ? view.effects : endFinale(view.effects);
   return {
     seconds: view.seconds + STEP_SECONDS,
-    effects: advanceEffects(view.effects, events, STEP_SECONDS),
+    effects: advanceEffects(effects, events, STEP_SECONDS),
   };
 }
 
@@ -64,6 +74,10 @@ export function drawScene(context: CanvasRenderingContext2D, state: GameState, v
       ]);
       return;
     case 'victory':
+      if (view.effects.finale !== undefined) {
+        drawFinale(context, view.effects.finale, view);
+        return;
+      }
       drawParticles(context, view.effects.particles);
       drawBanner(context, 'VICTORY', PALETTE.cyan, [
         `Score ${state.score}`,
@@ -92,7 +106,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   if (phase.kind === 'boss') {
     const { boss } = phase;
     drawAt(context, boss.x, boss.y, () => {
-      drawBoss(context, isBossAngry(boss), seconds);
+      drawBoss(context, isBossAngry(boss), coreGlow(effects), seconds);
     });
   }
   for (const enemy of run.enemies) {
@@ -123,6 +137,20 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
     drawCutIn(context, 1 - effects.cutInSecondsLeft / CUT_IN_SECONDS);
   }
   drawHud(context, run);
+}
+
+/** The destroyed carrier breaking up, before the victory banner. */
+function drawFinale(
+  context: CanvasRenderingContext2D,
+  finale: NonNullable<Effects['finale']>,
+  { effects, seconds }: View,
+): void {
+  if (finale.secondsLeft > FINALE_SECONDS - WRECK_SECONDS) {
+    drawAt(context, finale.x, finale.y, () => {
+      drawBoss(context, true, coreGlow(effects), seconds);
+    });
+  }
+  drawParticles(context, effects.particles);
 }
 
 function drawPlayer(context: CanvasRenderingContext2D, player: Player, seconds: number): void {

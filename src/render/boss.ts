@@ -33,10 +33,11 @@ const ARMOUR = [
 
 const CORE_X = BOSS.coreOffsetXPx;
 
-/** Draws the boss around the centre of its hull. */
+/** Draws the boss around the centre of its hull. `coreGlow` runs from 0 to 1. */
 export function drawBoss(
   context: CanvasRenderingContext2D,
   isAngry: boolean,
+  coreGlow: number,
   seconds: number,
 ): void {
   for (const y of [-72, -24, 24, 72]) {
@@ -55,11 +56,16 @@ export function drawBoss(
     fillCircle(context, x, y, 3.5, PALETTE.amberLight);
   }
 
-  drawCore(context, isAngry, seconds);
+  drawCore(context, isAngry, coreGlow, seconds);
 }
 
 /** The bright core marks the only place that takes damage. It turns coral at half health. */
-function drawCore(context: CanvasRenderingContext2D, isAngry: boolean, seconds: number): void {
+function drawCore(
+  context: CanvasRenderingContext2D,
+  isAngry: boolean,
+  coreGlow: number,
+  seconds: number,
+): void {
   const halfWidthPx = BOSS.core.widthPx / 2;
   const halfHeightPx = BOSS.core.heightPx / 2;
   const pulse = 0.85 + Math.sin(seconds * (isAngry ? 9 : 4)) * 0.1;
@@ -69,8 +75,9 @@ function drawCore(context: CanvasRenderingContext2D, isAngry: boolean, seconds: 
     context.fillStyle = colour;
     context.fill();
   };
+  if (coreGlow > 0) ellipse(1.12 + coreGlow * 0.14, isAngry ? PALETTE.coralLight : PALETTE.cyanLight);
   ellipse(1.12, PALETTE.outline);
   ellipse(1, isAngry ? PALETTE.coralShade : PALETTE.cyanShade);
   ellipse(pulse * 0.85, isAngry ? PALETTE.coral : PALETTE.cyan);
-  ellipse(pulse * 0.45, PALETTE.hullLight);
+  ellipse(pulse * (0.45 + coreGlow * 0.2), PALETTE.hullLight);
 }
