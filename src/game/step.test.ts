@@ -124,13 +124,23 @@ describe('determinism', () => {
         fire: chance() < 0.7,
         charge: chance() < 0.4,
       });
-      for (let i = 0; i < 20; i++) inputs.push(input);
+      const nextWeapon = chance() < 0.4;
+      const previousWeapon = chance() < 0.2;
+      inputs.push({ ...input, nextWeapon, previousWeapon });
+      for (let i = 1; i < 20; i++) inputs.push(input);
     }
     return inputs;
   }
 
   function play(seed: number, inputs: Input[]): { states: GameState[]; events: GameEvent[] } {
-    let state: GameState = deepFreeze({ kind: 'playing', run: { ...createRun(seed), lives: 99 } });
+    let state: GameState = deepFreeze({
+      kind: 'playing',
+      run: {
+        ...createRun(seed),
+        lives: 99,
+        arsenal: { owned: ['pulse', 'trident', 'seeker', 'burst'], selected: 'trident' },
+      },
+    });
     const states: GameState[] = [];
     const events: GameEvent[] = [];
     for (const input of inputs) {

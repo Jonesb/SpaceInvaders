@@ -46,6 +46,22 @@ export interface Arsenal {
   readonly selected: WeaponKind;
 }
 
+/** A weapon left by a destroyed enemy, drifting left until it is caught or lost. */
+export interface Pickup extends Point {
+  readonly weapon: WeaponKind;
+}
+
+/** How well the player has been shooting. It decides how likely a pickup is. */
+export interface Performance {
+  /** Running average from 0 to 1 of trigger pulls that hit an enemy. */
+  readonly hitRate: number;
+  /** Running average from 0 (slow) to 1 (fast) of the time between kills. */
+  readonly killSpeed: number;
+  readonly secondsSinceKill: number;
+  /** Volleys in flight that have not hit anything yet. */
+  readonly openVolleyIds: readonly number[];
+}
+
 export interface Shot extends Point {
   readonly kind: 'shot';
   readonly weapon: WeaponKind;
@@ -118,6 +134,8 @@ export interface Run {
   readonly enemies: readonly Enemy[];
   readonly projectiles: readonly Projectile[];
   readonly nextVolleyId: number;
+  readonly performance: Performance;
+  readonly pickups: readonly Pickup[];
   readonly phase: Phase;
 }
 
@@ -140,6 +158,12 @@ export type GameEvent =
       readonly radiusPx: number;
     }
   | { readonly kind: 'explosion'; readonly x: number; readonly y: number; readonly sizePx: number }
+  | {
+      readonly kind: 'weaponCollected';
+      readonly x: number;
+      readonly y: number;
+      readonly weapon: WeaponKind;
+    }
   | { readonly kind: 'playerLost'; readonly x: number; readonly y: number }
   | { readonly kind: 'waveStarted'; readonly waveIndex: number }
   | { readonly kind: 'bossArrived' }

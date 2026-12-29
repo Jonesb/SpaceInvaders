@@ -57,6 +57,14 @@ describe('a shell burst', () => {
   });
 });
 
+describe('collecting a weapon', () => {
+  it('is one ring, with no flash', () => {
+    const collected: GameEvent = { kind: 'weaponCollected', x: 300, y: 200, weapon: 'arc' };
+    const { particles } = advanceEffects(NO_EFFECTS, [collected], STEP_SECONDS);
+    expect(particles).toMatchObject([{ kind: 'ring', x: 300, y: 200 }]);
+  });
+});
+
 describe('boss cut-in', () => {
   it('starts when the boss arrives and ends by itself', () => {
     const start = advanceEffects(NO_EFFECTS, [{ kind: 'bossArrived' }], STEP_SECONDS);

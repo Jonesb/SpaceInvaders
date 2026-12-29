@@ -75,6 +75,8 @@ function particlesFor(event: GameEvent): Particle[] {
       return [flash(event.x, event.y, 16, PALETTE.hullLight)];
     case 'shellBurst':
       return [ring(event.x, event.y, event.radiusPx, PALETTE.cyan)];
+    case 'weaponCollected':
+      return [ring(event.x, event.y, 44, PALETTE.cyan)];
     case 'explosion':
       return explosion(event.x, event.y, event.sizePx, [PALETTE.amberLight, PALETTE.violetLight]);
     case 'playerLost':

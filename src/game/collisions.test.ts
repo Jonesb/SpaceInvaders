@@ -44,6 +44,30 @@ describe('shots', () => {
   });
 });
 
+describe('a report of the hits', () => {
+  it('lists the enemies destroyed and the volleys that hit, but not the ones that missed', () => {
+    const enemies = [
+      enemyWith({ id: 1, x: 400 }),
+      enemyWith({ id: 2, x: 600, kind: 'gunner' }),
+      enemyWith({ id: 3, x: 800 }),
+    ];
+    const result = hitEnemies(enemies, [
+      shotWith({ volleyId: 5, x: 400 }),
+      shotWith({ volleyId: 6, x: 600 }),
+      shotWith({ volleyId: 7, x: 700 }),
+      { ...beamAt(800, 288), volleyId: 8 },
+    ]);
+    expect(result.destroyed.map((enemy) => enemy.id)).toEqual([1, 3]);
+    expect(result.hitVolleyIds).toEqual([5, 6, 8]);
+  });
+
+  it('counts enemies destroyed by splash', () => {
+    const enemies = [enemyWith({ id: 1 }), enemyWith({ id: 2, y: 344 })];
+    const { destroyed } = hitEnemies(enemies, [shotWith({ weapon: 'burst' })]);
+    expect(destroyed.map((enemy) => enemy.id)).toEqual([1, 2]);
+  });
+});
+
 describe('rail gun', () => {
   it('goes through every enemy in its path and hits each once', () => {
     const enemies = [

@@ -1,7 +1,7 @@
 import { BEAM, FIELD, PLAYER, STEP_SECONDS, WEAPONS } from './config';
 import { velocityAtAngle } from './projectiles';
 import { countDown, countUp } from './timers';
-import type { GameEvent, Input, Player, Point, Projectile, Shot, WeaponKind } from './types';
+import type { Beam, GameEvent, Input, Player, Point, Shot, WeaponKind } from './types';
 
 const LIMITS = {
   left: FIELD.defenceLineXPx + PLAYER.drawing.widthPx / 2,
@@ -26,7 +26,7 @@ export function isFullyCharged(player: Player): boolean {
 
 export interface PlayerUpdate {
   readonly player: Player;
-  readonly fired: readonly Projectile[];
+  readonly fired: readonly (Shot | Beam)[];
   readonly events: readonly GameEvent[];
 }
 

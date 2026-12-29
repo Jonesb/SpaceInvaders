@@ -126,6 +126,23 @@ export const BEAM = {
   size: { widthPx: 140, heightPx: 36 },
 } as const;
 
+export const PICKUP = {
+  size: { widthPx: 36, heightPx: 36 },
+  driftSpeedPxPerSecond: 110,
+  /** The chance for each enemy destroyed, at a top hit rate and kill speed. */
+  peakChance: 0.08,
+  /** A hit rate this low never earns a pickup. */
+  minHitRate: 0.35,
+  /** A hit rate this high earns the full chance. */
+  fullHitRate: 0.85,
+  /** Kills this far apart score 0. */
+  slowKillSeconds: 1.5,
+  /** Kills this close together score 1. */
+  fastKillSeconds: 0.3,
+  /** How far each new result moves its running average. */
+  averageWeight: 0.1,
+} as const;
+
 export const BULLET = {
   size: { widthPx: 10, heightPx: 10 },
   droneSpeedPxPerSecond: 220,

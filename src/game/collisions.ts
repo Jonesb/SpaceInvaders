@@ -14,6 +14,9 @@ export interface EnemyHits {
   readonly enemies: readonly Enemy[];
   readonly projectiles: readonly Projectile[];
   readonly points: number;
+  readonly destroyed: readonly Enemy[];
+  /** Volleys that hit an enemy in this step. A volley can be listed more than once. */
+  readonly hitVolleyIds: readonly number[];
   readonly events: readonly GameEvent[];
 }
 
@@ -25,6 +28,8 @@ export function hitEnemies(
   let enemies = startingEnemies;
   let points = 0;
   const projectiles: Projectile[] = [];
+  const destroyed: Enemy[] = [];
+  const hitVolleyIds: number[] = [];
   const events: GameEvent[] = [];
 
   const damage = (target: Enemy, amount: number): void => {
@@ -37,6 +42,7 @@ export function hitEnemies(
     const { points: reward, size } = ENEMIES[target.kind];
     enemies = enemies.filter((enemy) => enemy.id !== target.id);
     points += reward;
+    destroyed.push(target);
     events.push({ kind: 'explosion', x: target.x, y: target.y, sizePx: size.widthPx });
   };
 
@@ -49,6 +55,8 @@ export function hitEnemies(
     const touched = enemies.filter((enemy) =>
       overlaps(projectile, projectileSize(projectile), enemy, ENEMIES[enemy.kind].size),
     );
+
+    if (touched.length > 0) hitVolleyIds.push(projectile.volleyId);
 
     const weapon = projectile.kind === 'shot' ? WEAPONS[projectile.weapon] : undefined;
     if (weapon === undefined || weapon.isPiercing) {
@@ -83,7 +91,7 @@ export function hitEnemies(
     }
   }
 
-  return { enemies, projectiles, points, events };
+  return { enemies, projectiles, points, destroyed, hitVolleyIds, events };
 }
 
 /** True when a bullet or an enemy touches a player who can be hurt. */
