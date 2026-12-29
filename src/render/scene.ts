@@ -191,6 +191,13 @@ function drawCutIn(context: CanvasRenderingContext2D, progress: number): void {
   for (let x = -40; x < 1020; x += 70) {
     fillPolygon(context, [[x + 40, 50], [x + 66, 50], [x + 6, 310], [x - 20, 310]], PALETTE.violetShade);
   }
+  for (const [y, colour] of [[133, PALETTE.cyan], [287, PALETTE.coral]] as const) {
+    fillPolygon(context, [[-60, y], [1020, y - 60], [1020, y - 56], [-60, y + 4]], colour);
+  }
+  for (let x = 700; x < 1020; x += 26) {
+    const y = 263 - (x + 60) / 18;
+    fillPolygon(context, [[x, y], [x + 10, y - 0.6], [x + 4, y + 11], [x - 6, y + 11.6]], PALETTE.violetLight);
+  }
   drawAt(
     context,
     270,
@@ -266,6 +273,14 @@ function drawBanner(
   const centreX = FIELD.widthPx / 2;
   fillPolygon(context, [[0, 196], [960, 164], [960, 366], [0, 398]], colour);
   fillPolygon(context, [[0, 204], [960, 172], [960, 358], [0, 390]], PALETTE.outline);
+  fillPolygon(context, [[0, 211], [960, 179], [960, 181], [0, 213]], PALETTE.violet);
+  fillPolygon(context, [[0, 381], [960, 349], [960, 351], [0, 383]], PALETTE.violet);
+  for (let i = 0; i < 5; i++) {
+    const x = 24 + i * 18;
+    for (const [left, top] of [[x, 220 - x / 30], [FIELD.widthPx - x - 12, 362 - (FIELD.widthPx - x) / 30]] as const) {
+      fillPolygon(context, [[left + 5, top], [left + 15, top - 0.3], [left + 10, top + 10], [left, top + 10.3]], colour);
+    }
+  }
   drawText(context, heading, centreX, 244, { sizePx: 60, align: 'center', isItalic: true, colour });
   lines.forEach((line, i) => {
     drawText(context, line, centreX, 302 + i * 30, { sizePx: 20, align: 'center' });
