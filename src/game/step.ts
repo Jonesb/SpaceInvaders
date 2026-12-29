@@ -20,6 +20,7 @@ export function createRun(seed: number): Run {
     player: createPlayer(),
     enemies: [],
     projectiles: [],
+    nextVolleyId: 0,
     phase: {
       kind: 'intermission',
       secondsLeft: INTERMISSION_SECONDS,
@@ -51,11 +52,15 @@ export function step(state: GameState, input: Input): StepResult {
 }
 
 function stepRun(run: Run, input: Input): StepResult {
-  const { player, fired, events: playerEvents } = updatePlayer(run.player, input);
+  const { player, fired, events: playerEvents } = updatePlayer(run.player, input, {
+    weapon: 'pulse',
+    volleyId: run.nextVolleyId,
+  });
   const advanced = advancePhase({
     ...run,
     player,
     projectiles: [...moveProjectiles(run.projectiles), ...fired],
+    nextVolleyId: run.nextVolleyId + (fired.length > 0 ? 1 : 0),
   });
   const resolved = resolveHits(advanced.run);
   const next = resolved.run;

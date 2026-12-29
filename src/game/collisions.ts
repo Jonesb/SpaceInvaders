@@ -1,4 +1,4 @@
-import { BEAM, ENEMIES, PLAYER, SHOT } from './config';
+import { BEAM, ENEMIES, PLAYER, WEAPONS } from './config';
 import type { SizePx } from './config';
 import { projectileSize } from './projectiles';
 import type { Enemy, GameEvent, Player, Point, Projectile } from './types';
@@ -66,7 +66,7 @@ export function hitEnemies(
     } else {
       damage(
         others.reduce((leftmost, enemy) => (enemy.x < leftmost.x ? enemy : leftmost), first),
-        SHOT.damage,
+        WEAPONS[projectile.weapon].damage,
       );
     }
   }

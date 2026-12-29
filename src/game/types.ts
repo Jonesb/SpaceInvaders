@@ -33,12 +33,22 @@ export interface Enemy extends Point {
   readonly isDiving: boolean;
 }
 
+export type WeaponKind = 'pulse' | 'trident' | 'rail' | 'seeker' | 'burst' | 'arc';
+
 export interface Shot extends Point {
   readonly kind: 'shot';
+  readonly weapon: WeaponKind;
+  /** Shared by everything that one trigger pull fires. */
+  readonly volleyId: number;
+  readonly velocityXPxPerSecond: number;
+  readonly velocityYPxPerSecond: number;
+  readonly rangeLeftPx: number;
+  readonly hitEnemyIds: readonly number[];
 }
 
 export interface Beam extends Point {
   readonly kind: 'beam';
+  readonly volleyId: number;
   readonly hitEnemyIds: readonly number[];
 }
 
@@ -95,6 +105,7 @@ export interface Run {
   readonly player: Player;
   readonly enemies: readonly Enemy[];
   readonly projectiles: readonly Projectile[];
+  readonly nextVolleyId: number;
   readonly phase: Phase;
 }
 

@@ -1,4 +1,4 @@
-import { BEAM, BULLET, SHOT } from '../game/config';
+import { BEAM, BULLET, WEAPONS } from '../game/config';
 import type { Projectile } from '../game/types';
 import { PALETTE } from './palette';
 import { fillCircle, fillPolygon, fillStar } from './shapes';
@@ -11,7 +11,7 @@ export function drawProjectile(
 ): void {
   switch (projectile.kind) {
     case 'shot': {
-      const { widthPx, heightPx } = SHOT.size;
+      const { widthPx, heightPx } = WEAPONS[projectile.weapon].size;
       fillDart(context, widthPx, heightPx, PALETTE.cyan);
       fillDart(context, widthPx * 0.7, heightPx * 0.5, PALETTE.hullLight);
       return;

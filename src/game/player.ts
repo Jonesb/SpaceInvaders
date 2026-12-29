@@ -1,6 +1,7 @@
-import { BEAM, FIELD, PLAYER, SHOT, STEP_SECONDS } from './config';
+import { BEAM, FIELD, PLAYER, STEP_SECONDS, WEAPONS } from './config';
+import { velocityAtAngle } from './projectiles';
 import { countDown, countUp } from './timers';
-import type { GameEvent, Input, Player, Projectile } from './types';
+import type { GameEvent, Input, Player, Point, Projectile, Shot, WeaponKind } from './types';
 
 const LIMITS = {
   left: FIELD.defenceLineXPx + PLAYER.drawing.widthPx / 2,
@@ -29,7 +30,13 @@ export interface PlayerUpdate {
   readonly events: readonly GameEvent[];
 }
 
-export function updatePlayer(player: Player, input: Input): PlayerUpdate {
+/** What the next trigger pull fires. */
+export interface Trigger {
+  readonly weapon: WeaponKind;
+  readonly volleyId: number;
+}
+
+export function updatePlayer(player: Player, input: Input, trigger: Trigger): PlayerUpdate {
   const moved = move(player, input);
   const rested: Player = {
     ...moved,
@@ -47,20 +54,42 @@ export function updatePlayer(player: Player, input: Input): PlayerUpdate {
   if (isFullyCharged(player)) {
     return {
       player: released,
-      fired: [{ kind: 'beam', x: noseX + BEAM.size.widthPx / 2, y: moved.y, hitEnemyIds: [] }],
+      fired: [
+        {
+          kind: 'beam',
+          volleyId: trigger.volleyId,
+          x: noseX + BEAM.size.widthPx / 2,
+          y: moved.y,
+          hitEnemyIds: [],
+        },
+      ],
       events: [{ kind: 'beamFired', x: noseX, y: moved.y }],
     };
   }
 
   if (input.fire && released.shotCooldownSeconds === 0) {
     return {
-      player: { ...released, shotCooldownSeconds: SHOT.intervalSeconds },
-      fired: [{ kind: 'shot', x: noseX, y: moved.y }],
+      player: { ...released, shotCooldownSeconds: WEAPONS[trigger.weapon].intervalSeconds },
+      fired: fireWeapon(trigger, { x: noseX, y: moved.y }),
       events: [{ kind: 'shotFired', x: noseX, y: moved.y }],
     };
   }
 
   return { player: released, fired: [], events: [] };
+}
+
+function fireWeapon({ weapon, volleyId }: Trigger, from: Point): Shot[] {
+  const { anglesDegrees, speedPxPerSecond, rangePx } = WEAPONS[weapon];
+  return anglesDegrees.map((degrees) => ({
+    kind: 'shot',
+    weapon,
+    volleyId,
+    x: from.x,
+    y: from.y,
+    ...velocityAtAngle((degrees * Math.PI) / 180, speedPxPerSecond),
+    rangeLeftPx: rangePx,
+    hitEnemyIds: [],
+  }));
 }
 
 function move(player: Player, input: Input): Player {

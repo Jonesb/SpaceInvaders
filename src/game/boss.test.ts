@@ -3,15 +3,15 @@ import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from 
 import { BOSS, FIELD } from './config';
 import { createPlayer } from './player';
 import { createRun, step } from './step';
-import { inputWith } from './testHelpers';
-import type { Beam, Boss, Bullet, Run, Shot } from './types';
+import { inputWith, shotWith } from './testHelpers';
+import type { Beam, Boss, Bullet, Run } from './types';
 
 const PLAYER_POSITION = { x: 140, y: 420 };
 const arrived: Boss = { ...createBoss(), x: BOSS.arrivalXPx };
 const core = bossCore(arrived);
 const coreFrontX = core.x - BOSS.core.widthPx / 2;
-const shotAtCore: Shot = { kind: 'shot', x: coreFrontX, y: core.y };
-const beamAtCore: Beam = { kind: 'beam', x: coreFrontX, y: core.y, hitEnemyIds: [] };
+const shotAtCore = shotWith({ x: coreFrontX, y: core.y });
+const beamAtCore: Beam = { kind: 'beam', volleyId: 0, x: coreFrontX, y: core.y, hitEnemyIds: [] };
 
 function advance(start: Boss, steps: number): { boss: Boss; ys: number[]; volleys: (readonly Bullet[])[] } {
   let boss = start;
@@ -71,14 +71,14 @@ describe('damage', () => {
   });
 
   it('is nothing when the hull stops the shot', () => {
-    const shotAtHull: Shot = { kind: 'shot', x: arrived.x - BOSS.hull.widthPx / 2, y: arrived.y + 80 };
+    const shotAtHull = shotWith({ x: arrived.x - BOSS.hull.widthPx / 2, y: arrived.y + 80 });
     const result = hitBoss(arrived, [shotAtHull]);
     expect(result.boss.health).toBe(BOSS.health);
     expect(result.projectiles).toEqual([]);
   });
 
   it('leaves shots that miss, and the boss\'s own bullets, alone', () => {
-    const miss: Shot = { kind: 'shot', x: arrived.x, y: arrived.y + 200 };
+    const miss = shotWith({ x: arrived.x, y: arrived.y + 200 });
     const [bullet] = advance(arrived, 96).volleys[0] ?? [];
     if (bullet === undefined) throw new Error('Expected a bullet');
     expect(hitBoss(arrived, [miss, bullet]).projectiles).toEqual([miss, bullet]);

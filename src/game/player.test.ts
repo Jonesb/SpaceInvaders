@@ -14,7 +14,7 @@ function update(
   let player = start;
   const fired: Projectile[] = [];
   for (let i = 0; i < steps; i++) {
-    const result = updatePlayer(player, input);
+    const result = updatePlayer(player, input, { weapon: 'pulse', volleyId: 0 });
     player = result.player;
     fired.push(...result.fired);
   }
