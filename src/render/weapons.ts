@@ -12,6 +12,8 @@ export function drawProjectile(
   switch (projectile.kind) {
     case 'shot': {
       const { widthPx, heightPx } = SHOT.size;
+      fillPolygon(context, [[-widthPx * 0.3, -1.8], [-widthPx * 1.5, 0], [-widthPx * 0.3, 1.8]], PALETTE.cyanShade);
+      fillPolygon(context, [[-widthPx * 0.3, -0.9], [-widthPx, 0], [-widthPx * 0.3, 0.9]], PALETTE.cyanLight);
       fillDart(context, widthPx, heightPx, PALETTE.cyan);
       fillDart(context, widthPx * 0.7, heightPx * 0.5, PALETTE.hullLight);
       return;
@@ -21,7 +23,9 @@ export function drawProjectile(
       const ripplePx = Math.sin(seconds * 50) * 2;
       fillDart(context, widthPx, heightPx + ripplePx, PALETTE.cyanShade);
       fillDart(context, widthPx * 0.94, heightPx * 0.72, PALETTE.cyan);
-      fillDart(context, widthPx * 0.84, heightPx * 0.34, PALETTE.hullLight);
+      fillDart(context, widthPx * 0.84, heightPx * 0.4, PALETTE.cyanLight);
+      fillDart(context, widthPx * 0.8, heightPx * 0.24, PALETTE.hullLight);
+      drawRibbons(context, seconds);
       return;
     }
     case 'bullet': {
@@ -29,8 +33,24 @@ export function drawProjectile(
       fillCircle(context, 0, 0, radiusPx + 3, PALETTE.outline);
       fillCircle(context, 0, 0, radiusPx + 1.5, PALETTE.bulletRing);
       fillCircle(context, 0, 0, radiusPx - 1, PALETTE.bulletCore);
+      fillCircle(context, -1.2, -1.3, 1.2, PALETTE.hullLight);
       return;
     }
+  }
+}
+
+/** Two strands that wind around the beam. */
+function drawRibbons(context: CanvasRenderingContext2D, seconds: number): void {
+  const { widthPx, heightPx } = BEAM.size;
+  for (const [side, colour] of [[1, PALETTE.cyanLight], [-1, PALETTE.hullLight]] as const) {
+    context.beginPath();
+    for (let x = -widthPx * 0.32; x <= widthPx * 0.36; x += 6) {
+      context.lineTo(x, side * Math.sin(x * 0.11 - seconds * 30) * heightPx * 0.42);
+    }
+    context.strokeStyle = colour;
+    context.lineWidth = 1.8;
+    context.lineJoin = 'round';
+    context.stroke();
   }
 }
 
@@ -66,6 +86,19 @@ export function drawCharge(
       i % 2 === 0 ? PALETTE.cyan : PALETTE.cyanLight,
     );
   }
+  context.save();
+  context.rotate(-seconds * 2);
+  context.beginPath();
+  for (let segment = 0; segment < 6; segment++) {
+    const from = (segment * Math.PI) / 3;
+    const ringPx = 26 - charge * 8;
+    context.moveTo(Math.cos(from) * ringPx, Math.sin(from) * ringPx);
+    context.arc(0, 0, ringPx, from, from + 0.2 + charge * 0.5);
+  }
+  context.strokeStyle = PALETTE.cyanLight;
+  context.lineWidth = 2;
+  context.stroke();
+  context.restore();
   if (charge >= 1) {
     context.save();
     context.rotate(seconds * 3);
