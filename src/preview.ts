@@ -1,7 +1,9 @@
-import { STEP_SECONDS } from './game/config';
+import { createBoss } from './game/boss';
+import { BOSS, STEP_SECONDS } from './game/config';
 import { createRun, createTitle, pause, step } from './game/step';
-import type { GameState, Input, NextPhase, Run } from './game/types';
+import type { GameState, Input, NextPhase, Player, Run } from './game/types';
 import { WAVES } from './game/waves';
+import { startLoop } from './loop';
 import { advanceView, createView, drawScene, fitCanvas } from './render/scene';
 import type { View } from './render/scene';
 
@@ -9,6 +11,24 @@ interface Screen {
   readonly name: string;
   readonly state: GameState;
   readonly view: View;
+}
+
+/** A moment that is too quick to judge from a still image. */
+interface Moment {
+  readonly name: string;
+  readonly start: GameState;
+  readonly input: Input;
+  /** The step that the still image shows. */
+  readonly stillStep: number;
+}
+
+interface Replay {
+  readonly context: CanvasRenderingContext2D;
+  readonly still: Screen;
+  readonly input: Input;
+  readonly state: GameState;
+  readonly view: View;
+  readonly stepsLeft: number;
 }
 
 const IDLE: Input = {
@@ -21,6 +41,7 @@ const IDLE: Input = {
 };
 const FIRE: Input = { ...IDLE, fire: true };
 const CHARGE: Input = { ...IDLE, charge: true };
+const REPLAY_SECONDS = 2;
 
 /** Plays the real rules from a fixed start, so that a screen looks the same on every visit. */
 function playFrom(name: string, start: GameState, input: Input, seconds: number): Screen {
@@ -43,6 +64,19 @@ function runBefore(next: NextPhase): GameState {
   return { kind: 'playing', run };
 }
 
+/** A boss fight with the player in line with the core, so that the first shot or beam hits it. */
+function bossFight(health: number, player: Partial<Player> = {}): GameState {
+  const run = createRun(7);
+  return {
+    kind: 'playing',
+    run: {
+      ...run,
+      player: { ...run.player, x: 400, y: 288, ...player },
+      phase: { kind: 'boss', boss: { ...createBoss(), x: BOSS.arrivalXPx, y: 258, health } },
+    },
+  };
+}
+
 const toBoss = runBefore({ kind: 'boss' });
 const paused = playFrom('Paused', runBefore({ kind: 'wave', waveIndex: 1 }), FIRE, 3);
 
@@ -60,10 +94,22 @@ const screens: readonly Screen[] = [
   playFrom('Victory', { kind: 'victory', score: 15250, seed: 1 }, IDLE, 1),
 ];
 
-for (const { name, state, view } of screens) {
+const moments: readonly Moment[] = [
+  { name: 'Core: rapid fire', start: bossFight(BOSS.health), input: FIRE, stillStep: 53 },
+  {
+    name: 'Core: beam',
+    start: bossFight(BOSS.health, { chargedSeconds: 1 }),
+    input: IDLE,
+    stillStep: 12,
+  },
+  { name: 'Core: half health', start: bossFight(BOSS.health / 2 + 1), input: FIRE, stillStep: 29 },
+  { name: 'Core: final hit', start: bossFight(1), input: FIRE, stillStep: 48 },
+];
+
+function addFigure(screen: Screen): { figure: HTMLElement; context: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas');
   const caption = document.createElement('figcaption');
-  caption.textContent = name;
+  caption.textContent = screen.name;
   const figure = document.createElement('figure');
   figure.append(canvas, caption);
   document.body.append(figure);
@@ -71,5 +117,57 @@ for (const { name, state, view } of screens) {
   const context = canvas.getContext('2d');
   if (context === null) throw new Error('This browser has no Canvas 2D support');
   fitCanvas(canvas, window.devicePixelRatio);
-  drawScene(context, state, view);
+  drawScene(context, screen.state, screen.view);
+  return { figure, context };
 }
+
+for (const screen of screens) addFigure(screen);
+
+let replay: Replay | undefined;
+
+/** Goes back to the still image, so that nothing on the page moves without a click. */
+function stopReplay(): void {
+  if (replay !== undefined) drawScene(replay.context, replay.still.state, replay.still.view);
+  replay = undefined;
+}
+
+for (const { name, start, input, stillStep } of moments) {
+  const still = playFrom(name, start, input, stillStep * STEP_SECONDS);
+  const { figure, context } = addFigure(still);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Replay';
+  button.setAttribute('aria-label', `Replay ${name}`);
+  button.addEventListener('click', () => {
+    stopReplay();
+    replay = {
+      context,
+      still,
+      input,
+      state: start,
+      view: createView(),
+      stepsLeft: Math.round(REPLAY_SECONDS / STEP_SECONDS),
+    };
+  });
+  figure.append(button);
+}
+
+startLoop(
+  () => {
+    if (replay === undefined) return;
+    if (replay.stepsLeft === 0) {
+      stopReplay();
+      return;
+    }
+    const { state, events } = step(replay.state, replay.input);
+    replay = {
+      ...replay,
+      state,
+      view: advanceView(replay.view, state, events),
+      stepsLeft: replay.stepsLeft - 1,
+    };
+  },
+  () => {
+    if (replay !== undefined) drawScene(replay.context, replay.state, replay.view);
+  },
+);

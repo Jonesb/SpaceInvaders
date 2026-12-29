@@ -7,6 +7,7 @@ import { drawPlayerShip } from './ships';
 
 const MIDDLE_Y = FIELD.playTopPx / 2;
 const MAX_LIFE_ICONS = 3;
+const METER_SEGMENTS = 10;
 
 export function drawHud(context: CanvasRenderingContext2D, run: Run): void {
   fillPolygon(
@@ -16,6 +17,7 @@ export function drawHud(context: CanvasRenderingContext2D, run: Run): void {
   );
   context.fillStyle = PALETTE.violet;
   context.fillRect(0, FIELD.playTopPx - 2, FIELD.widthPx, 2);
+  drawTrim(context);
 
   drawLabel(context, 'SCORE', 16);
   drawText(context, String(run.score).padStart(6, '0'), 74, MIDDLE_Y, { sizePx: 20 });
@@ -30,6 +32,8 @@ export function drawHud(context: CanvasRenderingContext2D, run: Run): void {
   drawMeter(context, 566, 130, charge, charge >= 1 ? PALETTE.hullLight : PALETTE.cyan);
 
   if (run.phase.kind === 'boss') {
+    context.fillStyle = PALETTE.violetShade;
+    context.fillRect(710, 13, 2, FIELD.playTopPx - 26);
     drawLabel(context, 'CARRIER', 722);
     drawMeter(context, 790, 154, run.phase.boss.health / BOSS.health, PALETTE.coral);
   }
@@ -49,6 +53,23 @@ export function drawDefenceLine(context: CanvasRenderingContext2D): void {
   context.rotate(-Math.PI / 2);
   drawText(context, 'DEFENCE LINE', 0, 0, { sizePx: 11, colour: PALETTE.coralLight });
   context.restore();
+}
+
+/** Stays inside the bar, because bullets can reach the area below it. */
+function drawTrim(context: CanvasRenderingContext2D): void {
+  const bottom = FIELD.playTopPx;
+  for (const [edgeX, inward] of [[0, 1], [FIELD.widthPx, -1]] as const) {
+    fillPolygon(context, [[edgeX, 0], [edgeX + inward * 26, 0], [edgeX, 9]], PALETTE.violetShade);
+    fillPolygon(
+      context,
+      [[edgeX, bottom - 2], [edgeX, bottom - 10], [edgeX + inward * 60, bottom - 2]],
+      PALETTE.violetShade,
+    );
+    context.fillStyle = PALETTE.cyan;
+    context.fillRect(inward === 1 ? 0 : FIELD.widthPx - 60, bottom - 2, 60, 2);
+  }
+  context.fillStyle = PALETTE.violetShade;
+  for (const x of [182, 374, 486]) context.fillRect(x, 13, 2, bottom - 26);
 }
 
 function waveLabel(run: Run): string {
@@ -97,4 +118,14 @@ function drawMeter(
   bar(x - 2, x + widthPx + 2, 9, PALETTE.mutedText);
   bar(x, x + widthPx, 7, PALETTE.space);
   if (fraction > 0) bar(x, x + widthPx * Math.min(1, fraction), 7, colour);
+
+  context.beginPath();
+  for (let segment = 1; segment < METER_SEGMENTS; segment++) {
+    const left = x + (widthPx * segment) / METER_SEGMENTS;
+    context.moveTo(left + slantPx, MIDDLE_Y - 7);
+    context.lineTo(left, MIDDLE_Y + 7);
+  }
+  context.strokeStyle = PALETTE.outline;
+  context.lineWidth = 1.5;
+  context.stroke();
 }
