@@ -109,12 +109,35 @@ const ENEMY_PARTS: Readonly<Record<EnemyKind, readonly CelShape[]>> = {
   ],
   /** A tall, narrow weevil behind one long barrel. */
   gunner: [
-    celShape('M-20 -4 L2 -4 L2 4 L-20 4 Z', 'M-20 1 L2 1 L2 5 L-20 5 Z', 'M-20 -4 L-2 -4 L-2 -2 L-20 -2 Z', VIOLET),
+    celShape('M10 -7 L19 -5 L19 5 L10 7 Z', 'M10 1 L20 1 L20 8 L10 8 Z', 'M10 -7 L19 -5 L19 -4 L10 -5 Z', VIOLET, [
+      { path: 'M14 -2.5 L20 -2.5 M14 0 L20 0 M14 2.5 L20 2.5', colour: PALETTE.outline, lineWidthPx: 1.2 },
+    ]),
+    celShape('M-20 -4 L2 -4 L2 4 L-20 4 Z', 'M-20 1 L2 1 L2 5 L-20 5 Z', 'M-20 -4 L-2 -4 L-2 -2 L-20 -2 Z', VIOLET, [
+      { path: 'M-12 -5 L-12 5 M-7 -5 L-7 5', colour: PALETTE.outline, lineWidthPx: 1.6 },
+    ]),
+    celShape(
+      'M-22 -5.5 L-16 -5.5 L-16 5.5 L-22 5.5 Z',
+      'M-23 1 L-15 1 L-15 6 L-23 6 Z',
+      'M-22 -6 L-16 -6 L-16 -3.5 L-22 -3.5 Z',
+      AMBER,
+      [{ path: 'M-23 -2.5 L-18.5 -2.5 L-18.5 2.5 L-23 2.5 Z', colour: PALETTE.outline }],
+    ),
     celShape(
       'M-3 -8 L6 -18 L20 -15 L13 -4 L13 4 L20 15 L6 18 L-3 8 Z',
       'M-4 5 L10 2 L22 -2 L22 20 L-4 20 Z',
       'M0 -9 L7 -16 L15 -14 L8 -12 L3 -7 Z',
       AMBER,
+      [
+        {
+          path: 'M-3 -7.5 L16 -9 M-3 7.5 L16 9 M5 -13 L18 -11.5 M5 13 L18 11.5',
+          colour: PALETTE.outline,
+          lineWidthPx: 1.1,
+        },
+        {
+          path: 'M12 -14.5 h1.8 v1.8 h-1.8 Z M7.5 -11 h1.8 v1.8 h-1.8 Z M7.5 9.2 h1.8 v1.8 h-1.8 Z M12 12.8 h1.8 v1.8 h-1.8 Z',
+          colour: PALETTE.amberLight,
+        },
+      ],
     ),
   ],
   /** A flat wasp with wings swept behind it. */
