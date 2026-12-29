@@ -8,6 +8,8 @@ import { startLoop } from './loop';
 import { advanceView, createView, drawScene, fitCanvas } from './render/scene';
 import type { View } from './render/scene';
 
+type InputAt = (stepIndex: number) => Input;
+
 interface Screen {
   readonly name: string;
   readonly state: GameState;
@@ -18,7 +20,7 @@ interface Screen {
 interface Moment {
   readonly name: string;
   readonly start: GameState;
-  readonly input: Input;
+  readonly inputAt: InputAt;
   /** The step that the still image shows. */
   readonly stillStep: number;
 }
@@ -26,10 +28,10 @@ interface Moment {
 interface Replay {
   readonly context: CanvasRenderingContext2D;
   readonly still: Screen;
-  readonly input: Input;
+  readonly inputAt: InputAt;
   readonly state: GameState;
   readonly view: View;
-  readonly stepsLeft: number;
+  readonly stepIndex: number;
 }
 
 const IDLE: Input = {
@@ -44,14 +46,20 @@ const IDLE: Input = {
 };
 const FIRE: Input = { ...IDLE, fire: true };
 const CHARGE: Input = { ...IDLE, charge: true };
-const REPLAY_SECONDS = 2;
+const CLIMB: Input = { ...IDLE, moveY: -1 };
+const DIVE: Input = { ...IDLE, moveY: 1 };
+const REPLAY_STEPS = Math.round(2 / STEP_SECONDS);
 
 /** Plays the real rules from a fixed start, so that a screen looks the same on every visit. */
 function playFrom(name: string, start: GameState, input: Input, seconds: number): Screen {
+  return playSteps(name, start, () => input, Math.round(seconds / STEP_SECONDS));
+}
+
+function playSteps(name: string, start: GameState, inputAt: InputAt, stepCount: number): Screen {
   let state = start;
   let view = createView();
-  for (let i = 0; i < Math.round(seconds / STEP_SECONDS); i++) {
-    const result = step(state, input);
+  for (let i = 0; i < stepCount; i++) {
+    const result = step(state, inputAt(i));
     state = result.state;
     view = advanceView(view, state, result.events);
   }
@@ -131,6 +139,31 @@ function bossFight(health: number, player: Partial<Player> = {}): GameState {
   };
 }
 
+/** The last wave as it starts to march, with a diver about to launch and nothing in the air. */
+function marchingFormation(): GameState {
+  let state = runBefore({ kind: 'wave', waveIndex: WAVES.length - 1 });
+  while (state.kind === 'playing') {
+    const { run } = state;
+    if (run.phase.kind === 'wave' && run.phase.formation.motion.kind === 'marching') {
+      const formation = { ...run.phase.formation, diveCooldownSeconds: 0.5 };
+      return {
+        kind: 'playing',
+        run: { ...run, projectiles: [], phase: { ...run.phase, formation } },
+      };
+    }
+    state = step(state, IDLE).state;
+  }
+  throw new Error('The run ended before the formation started to march');
+}
+
+/** Climbs, dives and charges, so that one replay shows everything the player's ship does. */
+function showManoeuvres(stepIndex: number): Input {
+  if (stepIndex < 20) return IDLE;
+  if (stepIndex < 50) return CLIMB;
+  if (stepIndex < 90) return DIVE;
+  return CHARGE;
+}
+
 const toBoss = runBefore({ kind: 'boss' });
 const paused = playFrom('Paused', runBefore({ kind: 'wave', waveIndex: 1 }), FIRE, 3);
 
@@ -161,15 +194,21 @@ const screens: readonly Screen[] = [
 ];
 
 const moments: readonly Moment[] = [
-  { name: 'Core: rapid fire', start: bossFight(BOSS.health), input: FIRE, stillStep: 53 },
+  { name: 'Ships in motion', start: marchingFormation(), inputAt: showManoeuvres, stillStep: 40 },
+  { name: 'Core: rapid fire', start: bossFight(BOSS.health), inputAt: () => FIRE, stillStep: 53 },
   {
     name: 'Core: beam',
     start: bossFight(BOSS.health, { chargedSeconds: 1 }),
-    input: IDLE,
+    inputAt: () => IDLE,
     stillStep: 12,
   },
-  { name: 'Core: half health', start: bossFight(BOSS.health / 2 + 1), input: FIRE, stillStep: 29 },
-  { name: 'Core: final hit', start: bossFight(1), input: FIRE, stillStep: 48 },
+  {
+    name: 'Core: half health',
+    start: bossFight(BOSS.health / 2 + 1),
+    inputAt: () => FIRE,
+    stillStep: 29,
+  },
+  { name: 'Core: final hit', start: bossFight(1), inputAt: () => FIRE, stillStep: 48 },
 ];
 
 function addFigure(screen: Screen): { figure: HTMLElement; context: CanvasRenderingContext2D } {
@@ -197,8 +236,8 @@ function stopReplay(): void {
   replay = undefined;
 }
 
-for (const { name, start, input, stillStep } of moments) {
-  const still = playFrom(name, start, input, stillStep * STEP_SECONDS);
+for (const { name, start, inputAt, stillStep } of moments) {
+  const still = playSteps(name, start, inputAt, stillStep);
   const { figure, context } = addFigure(still);
   const button = document.createElement('button');
   button.type = 'button';
@@ -206,14 +245,7 @@ for (const { name, start, input, stillStep } of moments) {
   button.setAttribute('aria-label', `Replay ${name}`);
   button.addEventListener('click', () => {
     stopReplay();
-    replay = {
-      context,
-      still,
-      input,
-      state: start,
-      view: createView(),
-      stepsLeft: Math.round(REPLAY_SECONDS / STEP_SECONDS),
-    };
+    replay = { context, still, inputAt, state: start, view: createView(), stepIndex: 0 };
   });
   figure.append(button);
 }
@@ -221,16 +253,16 @@ for (const { name, start, input, stillStep } of moments) {
 startLoop(
   () => {
     if (replay === undefined) return;
-    if (replay.stepsLeft === 0) {
+    if (replay.stepIndex === REPLAY_STEPS) {
       stopReplay();
       return;
     }
-    const { state, events } = step(replay.state, replay.input);
+    const { state, events } = step(replay.state, replay.inputAt(replay.stepIndex));
     replay = {
       ...replay,
       state,
       view: advanceView(replay.view, state, events),
-      stepsLeft: replay.stepsLeft - 1,
+      stepIndex: replay.stepIndex + 1,
     };
   },
   () => {

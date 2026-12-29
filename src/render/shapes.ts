@@ -1,4 +1,5 @@
 import { PALETTE } from './palette';
+import type { PartPose } from './poses';
 
 const FONT_FAMILY = '"Arial Black", "Segoe UI Black", "Helvetica Neue", system-ui, sans-serif';
 
@@ -96,6 +97,18 @@ export function drawAt(
   context.save();
   context.translate(x, y);
   context.scale(scale, scale);
+  draw();
+  context.restore();
+}
+
+/** Draws one part of a ship in its pose, and puts everything back afterwards. */
+export function drawPosed(
+  context: CanvasRenderingContext2D,
+  { scaleY, pivotYPx, shiftXPx, skewX }: PartPose,
+  draw: () => void,
+): void {
+  context.save();
+  context.transform(1, 0, skewX, scaleY, shiftXPx, pivotYPx * (1 - scaleY));
   draw();
   context.restore();
 }

@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import { STEP_SECONDS } from '../game/config';
+import { createRun } from '../game/step';
+import { inputWith, playSteps } from '../game/testHelpers';
+import type { GameState, Input, Point, Run } from '../game/types';
+import { createWave, WAVES } from '../game/waves';
+import {
+  advanceFlight,
+  carrierPose,
+  enemyPose,
+  LEVEL_FLIGHT,
+  playerPose,
+  poseFrame,
+  REST,
+} from './poses';
+import type { EnemyPose, Flight, PartPose } from './poses';
+
+/** Long enough for every cycle, the calm carrier's jaws included, to come back to its start. */
+const FRAMES = Array.from({ length: 48 }, (_, frame) => frame);
+
+function posed(tip: Point, { scaleY, pivotYPx, shiftXPx, skewX }: PartPose): Point {
+  return {
+    x: tip.x + skewX * tip.y + shiftXPx,
+    y: pivotYPx + (tip.y - pivotYPx) * scaleY,
+  };
+}
+
+/** The furthest that a tip gets from any of its other positions. */
+function travelPx(tip: Point, poseAt: (frame: number) => PartPose): number {
+  const tips = FRAMES.map((frame) => posed(tip, poseAt(frame)));
+  return Math.max(...tips.flatMap((a) => tips.map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+}
+
+type PoseOf<Kind extends EnemyPose['kind']> = Extract<EnemyPose, { kind: Kind }>;
+
+function drone(frame: number): PoseOf<'drone'> {
+  const pose = enemyPose('drone', false, frame);
+  if (pose.kind !== 'drone') throw new Error(`Expected a drone, but got a ${pose.kind}`);
+  return pose;
+}
+
+function gunner(frame: number): PoseOf<'gunner'> {
+  const pose = enemyPose('gunner', false, frame);
+  if (pose.kind !== 'gunner') throw new Error(`Expected a gunner, but got a ${pose.kind}`);
+  return pose;
+}
+
+function diver(frame: number, isDiving: boolean): PoseOf<'diver'> {
+  const pose = enemyPose('diver', isDiving, frame);
+  if (pose.kind !== 'diver') throw new Error(`Expected a diver, but got a ${pose.kind}`);
+  return pose;
+}
+
+describe('every ship animates in its own body', () => {
+  // The tips are the outermost points of the outlines in ships.ts and boss.ts.
+  it.each([
+    ['player upper wing', 2.5, { x: -14, y: -16 }, (f: number) => playerPose(f, 0, false).upperWing],
+    ['player lower wing', 2.5, { x: -13, y: 16 }, (f: number) => playerPose(f, 0, false).lowerWing],
+    ['drone jaws', 3, { x: -13, y: -17 }, (f: number) => drone(f).jaws],
+    ['gunner barrel', 3, { x: -22, y: -5.5 }, (f: number) => gunner(f).barrel],
+    ['gunner armour', 3, { x: 6, y: -18 }, (f: number) => gunner(f).armour],
+    ['diver wings in formation', 4, { x: 10, y: -14 }, (f: number) => diver(f, false).wings],
+    ['diver wings in a dive', 1.5, { x: 10, y: -14 }, (f: number) => diver(f, true).wings],
+    ['calm carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, false).wings],
+    ['angry carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, true).wings],
+  ])('%s: at least %d px', (_, leastPx, tip, poseAt) => {
+    expect(travelPx(tip, poseAt)).toBeGreaterThanOrEqual(leastPx);
+  });
+
+  it('starts from the resting drawing', () => {
+    const { upperWing, lowerWing, canopy, nozzle } = playerPose(0, 0, false);
+    // At a scale of 1, the height of the pivot makes no difference.
+    expect(upperWing).toEqual({ ...REST, pivotYPx: -4 });
+    expect(lowerWing).toEqual({ ...REST, pivotYPx: 4 });
+    expect([canopy, nozzle]).toEqual([REST, REST]);
+    expect(enemyPose('drone', false, 0)).toEqual({ kind: 'drone', legs: REST, jaws: REST });
+    expect(enemyPose('gunner', false, 0)).toEqual({ kind: 'gunner', barrel: REST, armour: REST });
+    expect(enemyPose('diver', false, 0)).toEqual({ kind: 'diver', wings: REST, antennae: REST });
+    expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
+  });
+});
+
+describe('poseFrame', () => {
+  it('holds each pose for 5 game steps', () => {
+    let seconds = 0;
+    for (let stepIndex = 0; stepIndex < 600; stepIndex++) {
+      expect(poseFrame(seconds)).toBe(Math.floor(stepIndex / 5));
+      seconds += STEP_SECONDS;
+    }
+  });
+
+  it('keeps neighbours in every wave out of step', () => {
+    // The shortest cycle of a ship in formation. Every longer one is a multiple of it.
+    const cycleFrames = 4;
+    WAVES.forEach(({ rows }, waveIndex) => {
+      const { enemies } = createWave(waveIndex);
+      const phases = rows.map((_, row) =>
+        enemies
+          .filter((enemy) => enemy.row === row)
+          .map((enemy) => poseFrame(0, enemy.id + enemy.row) % cycleFrames),
+      );
+      phases.forEach((phasesInRow, row) => {
+        phasesInRow.forEach((phase, column) => {
+          expect(phase).not.toBe(phasesInRow[column + 1]);
+          expect(phase).not.toBe(phases[row + 1]?.[column]);
+        });
+      });
+    });
+  });
+});
+
+describe('the player', () => {
+  it('folds the upper wing in a climb and the lower wing in a dive', () => {
+    const climbing = playerPose(0, -1, false);
+    const diving = playerPose(0, 1, false);
+    expect(climbing.upperWing.scaleY).toBeCloseTo(0.55);
+    expect(climbing.lowerWing.scaleY).toBeCloseTo(1.15);
+    expect(climbing.canopy.scaleY).toBeCloseTo(0.85);
+    expect(diving.upperWing.scaleY).toBeCloseTo(1.15);
+    expect(diving.lowerWing.scaleY).toBeCloseTo(0.55);
+    expect(diving.canopy.scaleY).toBeCloseTo(1.15);
+  });
+
+  it('tilts in half steps', () => {
+    expect(playerPose(0, -0.2, false)).toEqual(playerPose(0, 0, false));
+    expect(playerPose(0, -0.4, false)).toEqual(playerPose(0, -0.5, false));
+    expect(playerPose(0, 0.8, false)).toEqual(playerPose(0, 1, false));
+  });
+
+  it('spreads both wings while it charges, up to a limit', () => {
+    for (const frame of FRAMES) {
+      const charging = playerPose(frame, 0, true);
+      expect(charging.upperWing.scaleY).toBeGreaterThan(1);
+      expect(charging.lowerWing.scaleY).toBeGreaterThan(1);
+      expect(playerPose(frame, -1, true).lowerWing.scaleY).toBeLessThanOrEqual(1.2);
+      expect(playerPose(frame, 1, true).upperWing.scaleY).toBeLessThanOrEqual(1.2);
+    }
+  });
+});
+
+describe('advanceFlight', () => {
+  const start = createRun(1);
+
+  /** Follows a run that repeats one input. */
+  function fly(run: Run, flight: Flight, input: Input, steps: number): { run: Run; flight: Flight } {
+    let current = { run, flight };
+    for (let i = 0; i < steps; i++) {
+      const { state } = playSteps(current.run, input, 1);
+      if (state.kind !== 'playing') throw new Error('The run ended');
+      current = { run: state.run, flight: advanceFlight(current.flight, state) };
+    }
+    return current;
+  }
+
+  const level = fly(start, LEVEL_FLIGHT, inputWith(), 1);
+  const climb = fly(level.run, level.flight, inputWith({ moveY: -1 }), 10);
+  const dive = fly(level.run, level.flight, inputWith({ moveY: 1 }), 10);
+
+  it('banks in opposite directions, over 0.15 seconds', () => {
+    expect(level.flight.bank).toBe(0);
+    expect(fly(level.run, level.flight, inputWith({ moveY: -1 }), 1).flight.bank).toBeCloseTo(-1 / 9);
+    expect(climb.flight.bank).toBe(-1);
+    expect(dive.flight.bank).toBe(1);
+  });
+
+  it('levels out when the ship stops', () => {
+    expect(fly(climb.run, climb.flight, inputWith(), 10).flight.bank).toBe(0);
+    expect(fly(dive.run, dive.flight, inputWith(), 10).flight.bank).toBe(0);
+  });
+
+  it('levels out at the edge, even with the key held down', () => {
+    expect(fly(climb.run, climb.flight, inputWith({ moveY: -1 }), 60).flight.bank).toBe(0);
+    expect(fly(dive.run, dive.flight, inputWith({ moveY: 1 }), 60).flight.bank).toBe(0);
+  });
+
+  it('ignores a change too small to see', () => {
+    const nudged: GameState = {
+      kind: 'playing',
+      run: { ...start, player: { ...start.player, y: start.player.y + 0.005 } },
+    };
+    expect(advanceFlight(level.flight, nudged).bank).toBe(0);
+  });
+
+  it('is level outside a run', () => {
+    expect(advanceFlight(climb.flight, { kind: 'title', seed: 1 })).toEqual(LEVEL_FLIGHT);
+  });
+});
+
+describe('a diver that dives', () => {
+  it('folds its wings back', () => {
+    for (const frame of FRAMES) {
+      const { wings, antennae } = diver(frame, true);
+      expect(wings.shiftXPx).toBe(3);
+      expect(wings.scaleY).toBeLessThanOrEqual(0.7);
+      expect(antennae.scaleY).toBe(0.7);
+    }
+  });
+
+  it('beats its wings twice as fast', () => {
+    const cycleFrames = (isDiving: boolean): number =>
+      FRAMES.slice(1).find(
+        (frame) => diver(frame, isDiving).wings.scaleY === diver(0, isDiving).wings.scaleY,
+      ) ?? Infinity;
+    expect(cycleFrames(false)).toBe(4);
+    expect(cycleFrames(true)).toBe(2);
+  });
+});
+
+describe('the carrier', () => {
+  it('moves twice as fast once it is angry', () => {
+    for (const frame of FRAMES) {
+      expect(carrierPose(frame * 2, false)).toEqual(carrierPose(frame, true));
+      expect(carrierPose(frame * 2 + 1, false)).toEqual(carrierPose(frame, true));
+    }
+  });
+
+  it('never closes its jaws over the core', () => {
+    for (const frame of FRAMES) {
+      expect(carrierPose(frame, true).jaws.scaleY).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
