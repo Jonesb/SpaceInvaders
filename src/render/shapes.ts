@@ -47,10 +47,10 @@ export function drawCel(
   shape: CelShape,
   outlineWidthPx = 2.5,
 ): void {
-  context.save();
-  context.clip(shape.outline);
   context.fillStyle = shape.colours.base;
   context.fill(shape.outline);
+  context.save();
+  context.clip(shape.outline);
   context.fillStyle = shape.colours.shade;
   context.fill(shape.shade);
   context.fillStyle = shape.colours.light;
@@ -109,6 +109,21 @@ export function fillCircle(
 ): void {
   context.beginPath();
   context.arc(x, y, radiusPx, 0, Math.PI * 2);
+  context.fillStyle = colour;
+  context.fill();
+}
+
+/** Fills circles of one colour together, which is much faster than one at a time. */
+export function fillCircles(
+  context: CanvasRenderingContext2D,
+  circles: readonly (readonly [x: number, y: number, radiusPx: number])[],
+  colour: string,
+): void {
+  context.beginPath();
+  for (const [x, y, radiusPx] of circles) {
+    context.moveTo(x + radiusPx, y);
+    context.arc(x, y, radiusPx, 0, Math.PI * 2);
+  }
   context.fillStyle = colour;
   context.fill();
 }

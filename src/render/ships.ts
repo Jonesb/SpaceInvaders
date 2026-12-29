@@ -31,12 +31,6 @@ const PLAYER_PARTS: readonly CelShape[] = [
     [{ path: 'M-28 -8 L-28 6', colour: PALETTE.outline, lineWidthPx: 1 }],
   ),
   celShape(
-    'M-12 -5 L-21 -12.5 L-28 -12.5 L-24 -4 Z',
-    'M-14 -4 L-19 -9 L-30 -9 L-24 -3 Z',
-    'M-21 -13 L-28 -13 L-27 -11 L-19 -11 Z',
-    CYAN,
-  ),
-  celShape(
     'M32 2 C24 -4 14 -7 2 -8 L-18 -6 L-29 -10 L-25 0 L-29 7 L-10 9 L14 8 Z',
     'M34 3 L6 4 L-30 2 L-32 12 L34 12 Z',
     'M20 -5 L2 -8 L-18 -6 L-18 -4 L4 -5 Z',
@@ -53,8 +47,8 @@ const PLAYER_PARTS: readonly CelShape[] = [
     ],
   ),
   celShape(
-    'M21 -2 C17 -13 -3 -15 -9 -5 L-6 0 L12 1 Z',
-    'M22 -3 L4 -3 L-10 -5 L-8 4 L22 4 Z',
+    'M21 -2 C17 -13 -3 -15 -9 -5 L-6 0 L12 1 Z M-13 -5.5 L-21 -12.5 L-28 -12.5 L-24 -7.5 Z',
+    'M22 -3 L4 -3 L-10 -5 L-8 4 L22 4 Z M-13 -5 L-17 -9.5 L-30 -9.5 L-24 -5 Z',
     'M12 -8 C8 -12 1 -12 -2 -9 L6 -7 Z',
     CYAN,
     [
@@ -75,20 +69,18 @@ const PLAYER_PARTS: readonly CelShape[] = [
 ];
 
 const ENEMY_PARTS: Readonly<Record<EnemyKind, readonly CelShape[]>> = {
-  /** A round beetle with two open jaws. */
+  /** A round beetle with two open jaws and four short legs. */
   drone: [
-    celShape('M-3 11 L-5 18.5 L1 18.5 L4 11 Z M7 11 L7 18 L12 17 L14 9 Z', 'M0 11 L14 11 L14 19 L0 19 Z', 'M0 0 Z', AMBER),
-    celShape('M-3 -11 L-5 -18.5 L1 -18.5 L4 -11 Z M7 -11 L7 -18 L12 -17 L14 -9 Z', 'M0 0 Z', 'M-6 -19 L14 -19 L14 -16.5 L-6 -16.5 Z', AMBER),
     celShape(
-      'M-8 -5 L-5 -14 L-13 -17 L-21 -13 L-16 -11 L-17.5 -7 L-12.5 -7 L-11 -3 Z',
-      'M-4 -9 L-12 -10 L-22 -6 L-10 -2 Z',
-      'M-6 -14 L-13 -17 L-20 -14 L-13 -14 Z',
+      'M-3 11 L-5 18.5 L1 18.5 L4 11 Z M7 11 L7 18 L12 17 L14 9 Z M-3 -11 L-5 -18.5 L1 -18.5 L4 -11 Z M7 -11 L7 -18 L12 -17 L14 -9 Z',
+      'M0 11 L14 11 L14 19 L0 19 Z',
+      'M-6 -19 L14 -19 L14 -16.5 L-6 -16.5 Z',
       AMBER,
     ),
     celShape(
-      'M-8 5 L-5 14 L-13 17 L-21 13 L-16 11 L-17.5 7 L-12.5 7 L-11 3 Z',
-      'M-4 13 L-22 12 L-14 19 L-4 16 Z',
-      'M-10 5 L-12.5 7 L-18 7 L-17 9 L-10 8 Z',
+      'M-8 -5 L-5 -14 L-13 -17 L-21 -13 L-16 -11 L-17.5 -7 L-12.5 -7 L-11 -3 Z M-8 5 L-5 14 L-13 17 L-21 13 L-16 11 L-17.5 7 L-12.5 7 L-11 3 Z',
+      'M-4 -9 L-12 -10 L-22 -6 L-10 -2 Z M-4 13 L-22 12 L-14 19 L-4 16 Z',
+      'M-6 -14 L-13 -17 L-20 -14 L-13 -14 Z M-10 5 L-12.5 7 L-18 7 L-17 9 L-10 8 Z',
       AMBER,
     ),
     celShape(
@@ -109,12 +101,19 @@ const ENEMY_PARTS: Readonly<Record<EnemyKind, readonly CelShape[]>> = {
   ],
   /** A tall, narrow weevil behind one long barrel. */
   gunner: [
-    celShape('M10 -7 L19 -5 L19 5 L10 7 Z', 'M10 1 L20 1 L20 8 L10 8 Z', 'M10 -7 L19 -5 L19 -4 L10 -5 Z', VIOLET, [
-      { path: 'M14 -2.5 L20 -2.5 M14 0 L20 0 M14 2.5 L20 2.5', colour: PALETTE.outline, lineWidthPx: 1.2 },
-    ]),
-    celShape('M-20 -4 L2 -4 L2 4 L-20 4 Z', 'M-20 1 L2 1 L2 5 L-20 5 Z', 'M-20 -4 L-2 -4 L-2 -2 L-20 -2 Z', VIOLET, [
-      { path: 'M-12 -5 L-12 5 M-7 -5 L-7 5', colour: PALETTE.outline, lineWidthPx: 1.6 },
-    ]),
+    celShape(
+      'M-20 -4 L2 -4 L2 4 L-20 4 Z M10 -7 L19 -5 L19 5 L10 7 Z',
+      'M-20 1 L20 1 L20 8 L-20 8 Z',
+      'M-20 -4 L-2 -4 L-2 -2 L-20 -2 Z M10 -7 L19 -5 L19 -4 L10 -5 Z',
+      VIOLET,
+      [
+        {
+          path: 'M-12 -5 L-12 5 M-7 -5 L-7 5 M14 -2.5 L20 -2.5 M14 0 L20 0 M14 2.5 L20 2.5',
+          colour: PALETTE.outline,
+          lineWidthPx: 1.4,
+        },
+      ],
+    ),
     celShape(
       'M-22 -5.5 L-16 -5.5 L-16 5.5 L-22 5.5 Z',
       'M-23 1 L-15 1 L-15 6 L-23 6 Z',
@@ -142,12 +141,19 @@ const ENEMY_PARTS: Readonly<Record<EnemyKind, readonly CelShape[]>> = {
   ],
   /** A flat wasp with wings swept behind it. */
   diver: [
-    celShape('M-3 -3 L10 -14 L22 -13 L13 -3 Z', 'M2 -5 L18 -9 L14 -2 L-3 -2 Z', 'M9 -12 L20 -12 L16 -11 L8 -10 Z', PLUM, [
-      { path: 'M3 -4 L20 -13 M8 -3 L17 -8 M8 -7 L11 -14', colour: PALETTE.outline, lineWidthPx: 1 },
-    ]),
-    celShape('M-3 3 L10 14 L22 13 L13 3 Z', 'M4 9 L20 9 L22 15 L9 15 Z', 'M0 4 L10 4 L9 6 L2 6 Z', PLUM, [
-      { path: 'M3 4 L20 13 M8 3 L17 8 M8 7 L11 14', colour: PALETTE.outline, lineWidthPx: 1 },
-    ]),
+    celShape(
+      'M-3 -3 L10 -14 L22 -13 L13 -3 Z M-3 3 L10 14 L22 13 L13 3 Z',
+      'M2 -5 L18 -9 L14 -2 L-3 -2 Z M4 9 L20 9 L22 15 L9 15 Z',
+      'M9 -12 L20 -12 L16 -11 L8 -10 Z M0 4 L10 4 L9 6 L2 6 Z',
+      PLUM,
+      [
+        {
+          path: 'M3 -4 L20 -13 M8 -3 L17 -8 M8 -7 L11 -14 M3 4 L20 13 M8 3 L17 8 M8 7 L11 14',
+          colour: PALETTE.outline,
+          lineWidthPx: 1,
+        },
+      ],
+    ),
     celShape(
       'M-22 0 L-7 -6 L12 -4 L20 0 L12 4 L-7 6 Z',
       'M-22 1 L20 1 L12 7 L-7 7 Z',
