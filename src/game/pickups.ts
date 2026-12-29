@@ -79,3 +79,21 @@ export function rollForPickup(
   }
   return { pickups, seed };
 }
+
+/**
+ * Rolls once for each destroyed enemy, at the same chance for every player. Only one shield can be
+ * on the field at a time, and none drops while the player has one active.
+ */
+export function rollForShield(
+  scene: DropRoll & { readonly destroyed: readonly Enemy[]; readonly isShielded: boolean },
+): DropRoll {
+  let { pickups, seed } = scene;
+  if (scene.isShielded) return { pickups, seed };
+  for (const { x, y } of scene.destroyed) {
+    if (pickups.some(({ kind }) => kind === 'shield')) break;
+    const roll = nextRandom(seed);
+    seed = roll.nextSeed;
+    if (roll.value < SHIELD.dropChance) pickups = [...pickups, { kind: 'shield', x, y }];
+  }
+  return { pickups, seed };
+}

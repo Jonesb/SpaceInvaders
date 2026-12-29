@@ -4,7 +4,7 @@ import { hitEnemies, isPlayerHit } from './collisions';
 import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
 import { updateFormation } from './formation';
 import { createPerformance, updatePerformance } from './performance';
-import { collectPickups, movePickups, rollForPickup } from './pickups';
+import { collectPickups, movePickups, rollForPickup, rollForShield } from './pickups';
 import { createPlayer, updatePlayer } from './player';
 import { moveProjectiles } from './projectiles';
 import { countDown } from './timers';
@@ -83,17 +83,22 @@ function stepRun(run: Run, input: Input): StepResult {
     hitVolleyIds: resolved.hitVolleyIds,
     killCount: resolved.destroyed.length,
   });
+  const weaponRoll = rollForPickup({
+    pickups: collected.pickups,
+    seed: resolved.run.seed,
+    owned: collected.arsenal.owned,
+    destroyed: resolved.destroyed,
+    performance,
+  });
   const next: Run = {
     ...resolved.run,
     performance,
     player: collected.player,
     arsenal: collected.arsenal,
-    ...rollForPickup({
-      pickups: collected.pickups,
-      seed: resolved.run.seed,
-      owned: collected.arsenal.owned,
+    ...rollForShield({
+      ...weaponRoll,
       destroyed: resolved.destroyed,
-      performance,
+      isShielded: collected.player.shieldSeconds > 0,
     }),
   };
   const events: GameEvent[] = [
