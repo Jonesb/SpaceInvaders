@@ -4,6 +4,7 @@ import { celShape, drawCel, fillCircle, fillPolygon } from './shapes';
 import type { CelColours, CelShape } from './shapes';
 
 const WHITE: CelColours = { base: PALETTE.hull, shade: PALETTE.hullShade, light: PALETTE.hullLight };
+const STEEL: CelColours = { base: PALETTE.hullShade, shade: PALETTE.hullLine, light: PALETTE.hull };
 const CYAN: CelColours = { base: PALETTE.cyan, shade: PALETTE.cyanShade, light: PALETTE.cyanLight };
 const CORAL: CelColours = { base: PALETTE.coral, shade: PALETTE.coralShade, light: PALETTE.coralLight };
 const VIOLET: CelColours = { base: PALETTE.violet, shade: PALETTE.violetShade, light: PALETTE.violetLight };
@@ -17,24 +18,59 @@ const PLAYER_PARTS: readonly CelShape[] = [
     'M6 -4 L-20 -9 L-30 -2 Z',
     'M-12 -16 L-27 -16 L-24 -14 L-10 -14 Z',
     CORAL,
+    [
+      { path: 'M-32 -13.4 L-6 -13.4 L-6 -11.4 L-32 -11.4 Z', colour: PALETTE.hull },
+      { path: 'M-14 -11 L0 -3', colour: PALETTE.coralShade, lineWidthPx: 1 },
+    ],
+  ),
+  celShape(
+    'M-22 -6 L-31 -7 L-31 5 L-22 4 Z',
+    'M-32 0 L-20 0 L-20 6 L-32 6 Z',
+    'M-31 -7 L-22 -6 L-22 -4 L-31 -5 Z',
+    STEEL,
+    [{ path: 'M-28 -8 L-28 6', colour: PALETTE.outline, lineWidthPx: 1 }],
+  ),
+  celShape(
+    'M-12 -5 L-21 -12.5 L-28 -12.5 L-24 -4 Z',
+    'M-14 -4 L-19 -9 L-30 -9 L-24 -3 Z',
+    'M-21 -13 L-28 -13 L-27 -11 L-19 -11 Z',
+    CYAN,
   ),
   celShape(
     'M32 2 C24 -4 14 -7 2 -8 L-18 -6 L-29 -10 L-25 0 L-29 7 L-10 9 L14 8 Z',
     'M34 3 L6 4 L-30 2 L-32 12 L34 12 Z',
     'M20 -5 L2 -8 L-18 -6 L-18 -4 L4 -5 Z',
     WHITE,
+    [
+      { path: 'M23.5 -6 L26 -6 L26 6 L23.5 6 Z', colour: PALETTE.coral },
+      { path: 'M-11 -4.5 L-16 -5 L-18 0 L-11 0.5 Z', colour: PALETTE.outline },
+      { path: 'M-12.5 -3 L-15 -3.4 L-16 -1 L-12.5 -0.6 Z', colour: PALETTE.cyanShade },
+      {
+        path: 'M-21 -10 L-20 10 M-20 2 L-10 2.5 M18 2 L31 2',
+        colour: PALETTE.hullLine,
+        lineWidthPx: 1,
+      },
+    ],
   ),
   celShape(
     'M21 -2 C17 -13 -3 -15 -9 -5 L-6 0 L12 1 Z',
     'M22 -3 L4 -3 L-10 -5 L-8 4 L22 4 Z',
     'M12 -8 C8 -12 1 -12 -2 -9 L6 -7 Z',
     CYAN,
+    [
+      { path: 'M12.5 -7.5 L16 -5 L15 -3.5 L11.5 -5 Z', colour: PALETTE.cyanLight },
+      { path: 'M7 -14 L9.5 2 M-3 -11 L-1 1', colour: PALETTE.outline, lineWidthPx: 1.2 },
+    ],
   ),
   celShape(
     'M12 4 L-13 16 L-28 16 L-14 4 Z',
     'M4 9 L-13 16 L-28 16 L-22 11 Z',
     'M10 4 L-13 4 L-16 6 L6 6 Z',
     CORAL,
+    [
+      { path: 'M2 11.6 L-32 11.6 L-32 13.6 L2 13.6 Z', colour: PALETTE.hull },
+      { path: 'M0 4 L-13 11.5 M-16 7.5 L2 7.5', colour: PALETTE.coralShade, lineWidthPx: 1 },
+    ],
   ),
 ];
 
@@ -76,8 +112,9 @@ const ENEMY_PARTS: Readonly<Record<EnemyKind, readonly CelShape[]>> = {
 
 export function drawPlayerShip(context: CanvasRenderingContext2D, seconds: number): void {
   const flamePx = 10 + Math.sin(seconds * 40) * 3;
-  fillPolygon(context, [[-26, -6], [-30 - flamePx, -1], [-26, 5]], PALETTE.cyan);
-  fillPolygon(context, [[-26, -3], [-28 - flamePx / 2, -1], [-26, 2]], PALETTE.hullLight);
+  fillPolygon(context, [[-30, -6], [-35 - flamePx, -1], [-30, 4]], PALETTE.cyanShade);
+  fillPolygon(context, [[-30, -4.5], [-33 - flamePx * 0.75, -1], [-30, 2.5]], PALETTE.cyan);
+  fillPolygon(context, [[-30, -3], [-32 - flamePx * 0.4, -1], [-30, 1]], PALETTE.hullLight);
   for (const part of PLAYER_PARTS) drawCel(context, part, 2);
 }
 

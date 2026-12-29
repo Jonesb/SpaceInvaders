@@ -18,6 +18,7 @@ export const PALETTE = {
   hull: '#f7f8ff',
   hullShade: '#a9b4e4',
   hullLight: '#ffffff',
+  hullLine: '#7480c0',
   cyan: '#35d6f0',
   cyanShade: '#1583b8',
   cyanLight: '#c9fbff',
