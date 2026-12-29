@@ -95,7 +95,9 @@ function stepRun(run: Run, input: Input): StepResult {
       performance,
     }),
   };
+  const { selected } = arsenal;
   const events: GameEvent[] = [
+    ...(selected === run.arsenal.selected ? [] : [{ kind: 'weaponSwitched', weapon: selected } as const]),
     ...playerEvents,
     ...advanced.events,
     ...resolved.events,

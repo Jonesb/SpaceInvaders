@@ -147,6 +147,8 @@ function particlesFor(event: GameEvent): Particle[] {
       return explosion(event.x, event.y, 64, [PALETTE.cyan, PALETTE.coral]);
     case 'bossDefeated':
       return finalHit(event);
+    case 'weaponSwitched':
+    case 'beamReady':
     case 'waveStarted':
     case 'bossArrived':
       return [];

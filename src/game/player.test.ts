@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BEAM, FIELD, PLAYER, WEAPON_ORDER } from './config';
 import { createPlayer, isFullyCharged, updatePlayer } from './player';
 import { inputWith } from './testHelpers';
-import type { Input, Player, Projectile, WeaponKind } from './types';
+import type { GameEvent, Input, Player, Projectile, WeaponKind } from './types';
 
 const FULL_CHARGE_STEPS = 60;
 
@@ -11,15 +11,17 @@ function update(
   input: Input,
   steps: number,
   weapon: WeaponKind = 'pulse',
-): { player: Player; fired: Projectile[] } {
+): { player: Player; fired: Projectile[]; events: GameEvent[] } {
   let player = start;
   const fired: Projectile[] = [];
+  const events: GameEvent[] = [];
   for (let i = 0; i < steps; i++) {
     const result = updatePlayer(player, input, { weapon, volleyId: 7 });
     player = result.player;
     fired.push(...result.fired);
+    events.push(...result.events);
   }
-  return { player, fired };
+  return { player, fired, events };
 }
 
 describe('movement', () => {
@@ -84,6 +86,11 @@ describe('weapons', () => {
     expect(fired).toMatchObject([{ volleyId: 7 }, { volleyId: 7 }, { volleyId: 7 }]);
   });
 
+  it.each(WEAPON_ORDER)('%s is named in the event for its shot', (weapon) => {
+    const { events } = update(createPlayer(), inputWith({ fire: true }), 1, weapon);
+    expect(events).toMatchObject([{ kind: 'shotFired', weapon }]);
+  });
+
   it.each(WEAPON_ORDER)('%s still charges and fires the beam', (weapon) => {
     const charged = update(createPlayer(), inputWith({ charge: true }), FULL_CHARGE_STEPS, weapon);
     const { fired } = update(charged.player, inputWith(), 1, weapon);
@@ -114,5 +121,25 @@ describe('charged beam', () => {
   it('holds a full charge for as long as the key is held', () => {
     const { player } = update(createPlayer(), inputWith({ charge: true }), 300);
     expect(player.chargedSeconds).toBe(BEAM.chargeSeconds);
+  });
+
+  it('announces a full charge once, at the nose of the ship, on the step that completes it', () => {
+    const early = update(createPlayer(), inputWith({ charge: true }), FULL_CHARGE_STEPS - 1);
+    expect(early.events).toEqual([]);
+
+    const { events } = update(early.player, inputWith({ charge: true }), 300);
+    const noseX = PLAYER.startXPx + PLAYER.drawing.widthPx / 2;
+    expect(events).toEqual([{ kind: 'beamReady', x: noseX, y: PLAYER.startYPx }]);
+  });
+
+  it('announces the next full charge as well, but never one that is released early', () => {
+    const charged = update(createPlayer(), inputWith({ charge: true }), FULL_CHARGE_STEPS);
+    const released = update(charged.player, inputWith(), 1);
+    const early = update(released.player, inputWith({ charge: true }), FULL_CHARGE_STEPS - 1);
+    const dropped = update(early.player, inputWith(), 1);
+    expect([...early.events, ...dropped.events]).toEqual([]);
+
+    const again = update(dropped.player, inputWith({ charge: true }), FULL_CHARGE_STEPS);
+    expect(again.events).toMatchObject([{ kind: 'beamReady' }]);
   });
 });
