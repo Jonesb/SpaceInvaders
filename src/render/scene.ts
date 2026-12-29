@@ -17,6 +17,8 @@ import type { Effects } from './effects';
 import { drawDefenceLine, drawHud } from './hud';
 import { PALETTE } from './palette';
 import { drawPilot } from './pilot';
+import { advanceFlight, LEVEL_FLIGHT } from './poses';
+import type { Flight } from './poses';
 import { drawAt, drawText, fillPolygon } from './shapes';
 import { drawEnemyShip, drawPlayerShip } from './ships';
 import { drawCharge, drawProjectile } from './weapons';
@@ -25,10 +27,11 @@ import { drawCharge, drawProjectile } from './weapons';
 export interface View {
   readonly seconds: number;
   readonly effects: Effects;
+  readonly flight: Flight;
 }
 
 export function createView(): View {
-  return { seconds: 0, effects: NO_EFFECTS };
+  return { seconds: 0, effects: NO_EFFECTS, flight: LEVEL_FLIGHT };
 }
 
 /** Follows the game by one step. Everything on screen holds still while a run is paused. */
@@ -38,6 +41,7 @@ export function advanceView(view: View, state: GameState, events: readonly GameE
   return {
     seconds: view.seconds + STEP_SECONDS,
     effects: advanceEffects(effects, events, STEP_SECONDS),
+    flight: advanceFlight(view.flight, state),
   };
 }
 
@@ -111,10 +115,10 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   }
   for (const enemy of run.enemies) {
     drawAt(context, enemy.x, enemy.y, () => {
-      drawEnemyShip(context, enemy.kind, enemy.isDiving, seconds);
+      drawEnemyShip(context, enemy, seconds);
     });
   }
-  drawPlayer(context, run.player, seconds);
+  drawPlayer(context, run.player, view);
   drawParticles(context, effects.particles);
   // Bullets go on top of everything that moves, because the player has to see them.
   for (const projectile of run.projectiles) {
@@ -153,13 +157,17 @@ function drawFinale(
   drawParticles(context, effects.particles);
 }
 
-function drawPlayer(context: CanvasRenderingContext2D, player: Player, seconds: number): void {
+function drawPlayer(
+  context: CanvasRenderingContext2D,
+  player: Player,
+  { seconds, flight }: View,
+): void {
   drawAt(context, player.x, player.y, () => {
     context.save();
     if (player.invulnerableSeconds > 0) {
       context.globalAlpha = 0.65 + Math.sin(seconds * 14) * 0.25;
     }
-    drawPlayerShip(context, seconds);
+    drawPlayerShip(context, seconds, { bank: flight.bank, isCharging: player.chargedSeconds > 0 });
     context.restore();
 
     if (player.invulnerableSeconds > 0) {
