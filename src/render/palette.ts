@@ -29,6 +29,7 @@ export const PALETTE = {
   violet: '#8a4be0',
   violetShade: '#5428a0',
   violetLight: '#c79bff',
+  violetLine: '#391a78',
   plum: '#b83fb4',
   plumShade: '#74237f',
   plumLight: '#f08be0',
