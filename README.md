@@ -22,16 +22,35 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 | Action | Keys |
 | :- | :- |
 | Move | Arrow keys or WASD |
-| Rapid fire | Space |
+| Fire the selected weapon | Space |
+| Next or previous weapon | E or Q |
 | Charge the beam, release to fire | X or K |
 | Start or restart | Enter |
 | Pause | P or Escape |
 
 - You have three lives. A bullet, an enemy or the carrier's hull costs one.
 - The run ends at once if a ship still in formation reaches the defence line, however many lives you have left. Divers that have left the formation don't count.
-- The beam needs a full second of charge and goes through every enemy in its path. You can't use rapid fire while charging.
+- The beam needs a full second of charge and goes through every enemy in its path. It works with every weapon selected, but you can't fire a weapon while charging.
 - Only the glowing core on the carrier's left side takes damage.
 - The game pauses when its window loses focus.
+
+## Weapons
+
+You start with Pulse. Destroyed enemies sometimes leave one of the other five, and a run is short, so you will rarely find them all.
+
+| Weapon | Damage | Strength | Drawback |
+| :- | :- | :- | :- |
+| Pulse | 1 | Fires fastest | None |
+| Trident | 1 per dart | Three darts that spread out | Slow against the carrier |
+| Rail gun | 7 | Goes through every enemy in its path | Slow to fire, so a miss is costly |
+| Seeker | 2 | Turns towards enemies | Flies slowly |
+| Burst | 4 | Also does 1 damage to enemies near the one it hits | Weak against scattered enemies |
+| Arc | 3 | Wide, and fires quickly | Reaches only a short way, so you must get close |
+
+- **Earning pickups:** the chance depends on how often your shots hit and how quickly you destroy enemies. You need both. It is never more than 8% for each enemy, and it is nothing if about a third of your shots or fewer hit.
+- **Collecting:** fly into the capsule before it drifts off the left edge. It is always a weapon you don't hold, and it doesn't change the one you have selected.
+- **Losing a life** costs you the selected weapon and puts you back on Pulse. You keep the others, and you can't lose Pulse.
+- The slots at the top of the screen show which weapons you hold.
 
 ## Develop
 
