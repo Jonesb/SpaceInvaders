@@ -77,13 +77,34 @@ const PLAYER_PARTS: readonly CelShape[] = [
 const ENEMY_PARTS: Readonly<Record<EnemyKind, readonly CelShape[]>> = {
   /** A round beetle with two open jaws. */
   drone: [
-    celShape('M-4 -9 L-18 -13 L-11 -3 Z', 'M-4 -6 L-14 -8 L-11 -2 Z', 'M-6 -10 L-15 -12 L-8 -9 Z', AMBER),
-    celShape('M-4 9 L-18 13 L-11 3 Z', 'M-4 10 L-18 13 L-12 8 Z', 'M-6 5 L-11 4 L-9 7 Z', AMBER),
+    celShape('M-3 11 L-5 18.5 L1 18.5 L4 11 Z M7 11 L7 18 L12 17 L14 9 Z', 'M0 11 L14 11 L14 19 L0 19 Z', 'M0 0 Z', AMBER),
+    celShape('M-3 -11 L-5 -18.5 L1 -18.5 L4 -11 Z M7 -11 L7 -18 L12 -17 L14 -9 Z', 'M0 0 Z', 'M-6 -19 L14 -19 L14 -16.5 L-6 -16.5 Z', AMBER),
+    celShape(
+      'M-8 -5 L-5 -14 L-13 -17 L-21 -13 L-16 -11 L-17.5 -7 L-12.5 -7 L-11 -3 Z',
+      'M-4 -9 L-12 -10 L-22 -6 L-10 -2 Z',
+      'M-6 -14 L-13 -17 L-20 -14 L-13 -14 Z',
+      AMBER,
+    ),
+    celShape(
+      'M-8 5 L-5 14 L-13 17 L-21 13 L-16 11 L-17.5 7 L-12.5 7 L-11 3 Z',
+      'M-4 13 L-22 12 L-14 19 L-4 16 Z',
+      'M-10 5 L-12.5 7 L-18 7 L-17 9 L-10 8 Z',
+      AMBER,
+    ),
     celShape(
       'M-9 -10 C-2 -17 17 -15 17 0 C17 15 -2 17 -9 10 C-13 5 -13 -5 -9 -10 Z',
       'M-14 5 C-2 8 8 6 18 -6 L18 18 L-14 18 Z',
       'M-6 -11 C0 -15 8 -14 11 -10 C6 -11 0 -10 -5 -7 Z',
       VIOLET,
+      [
+        { path: 'M7 -10 L12 -8 L14 -3 L7 -3 Z', colour: PALETTE.plum },
+        { path: 'M7 10 L12 8 L14 3 L7 3 Z', colour: PALETTE.plumShade },
+        {
+          path: 'M3 0 L18 0 M2 -17 C5 -8 5 8 2 17',
+          colour: PALETTE.outline,
+          lineWidthPx: 1.4,
+        },
+      ],
     ),
   ],
   /** A tall, narrow weevil behind one long barrel. */
@@ -132,7 +153,9 @@ export function drawEnemyShip(
 
   switch (kind) {
     case 'drone':
-      drawEye(context, -4, 0, 4.5);
+      fillCircle(context, -4, 0, 7.6, PALETTE.outline);
+      fillCircle(context, -4, 0, 6.6, PALETTE.amberLight);
+      drawEye(context, -4, 0, 4);
       return;
     case 'gunner':
       drawEye(context, 5, 0, 4);
