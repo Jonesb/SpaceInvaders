@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { hitEnemies, isPlayerHit, overlaps } from './collisions';
+import { PLAYER } from './config';
+import { createPlayer } from './player';
+import { createRun } from './step';
+import { bulletAt, enemyWith, inputWith, playSteps, runOf } from './testHelpers';
+import type { Beam, Run, Shot } from './types';
+
+const shotAt = (x: number, y: number): Shot => ({ kind: 'shot', x, y });
+const beamAt = (x: number, y: number): Beam => ({ kind: 'beam', x, y, hitEnemyIds: [] });
+
+describe('overlaps', () => {
+  it('ignores boxes that only share an edge', () => {
+    const size = { widthPx: 10, heightPx: 10 };
+    expect(overlaps({ x: 0, y: 0 }, size, { x: 9, y: 0 }, size)).toBe(true);
+    expect(overlaps({ x: 0, y: 0 }, size, { x: 10, y: 0 }, size)).toBe(false);
+    expect(overlaps({ x: 0, y: 0 }, size, { x: 0, y: 10 }, size)).toBe(false);
+  });
+});
+
+describe('shots', () => {
+  it('destroy a drone for its points and are used up', () => {
+    const result = hitEnemies([enemyWith()], [shotAt(600, 288)]);
+    expect(result).toMatchObject({ enemies: [], projectiles: [], points: 100 });
+    expect(result.events).toEqual([{ kind: 'explosion', x: 600, y: 288, sizePx: 36 }]);
+  });
+
+  it('hurt a gunner without destroying it', () => {
+    const result = hitEnemies([enemyWith({ kind: 'gunner' })], [shotAt(600, 288)]);
+    expect(result.enemies).toMatchObject([{ health: 1 }]);
+    expect(result.points).toBe(0);
+    expect(result.events).toMatchObject([{ kind: 'hit' }]);
+  });
+
+  it('hit only the leftmost of two overlapping enemies', () => {
+    const enemies = [enemyWith({ id: 1, x: 610 }), enemyWith({ id: 2, x: 595 })];
+    expect(hitEnemies(enemies, [shotAt(600, 288)]).enemies).toMatchObject([{ id: 1 }]);
+  });
+
+  it('fly past an enemy in another row', () => {
+    const result = hitEnemies([enemyWith()], [shotAt(600, 340)]);
+    expect(result.enemies).toHaveLength(1);
+    expect(result.projectiles).toHaveLength(1);
+  });
+});
+
+describe('beam', () => {
+  it('pierces every enemy in its path', () => {
+    const enemies = [
+      enemyWith({ id: 1, x: 500 }),
+      enemyWith({ id: 2, x: 564, kind: 'gunner' }),
+      enemyWith({ id: 3, x: 628 }),
+      enemyWith({ id: 4, x: 564, y: 344 }),
+    ];
+    const { state } = playSteps(
+      { ...createRun(1), enemies, projectiles: [beamAt(300, 288)] },
+      inputWith(),
+      30,
+    );
+    expect(runOf(state).enemies.map((enemy) => enemy.id)).toEqual([4]);
+    expect(runOf(state).score).toBe(400);
+  });
+
+  it('hits each enemy once, however long it overlaps', () => {
+    const tough = enemyWith({ health: 20 });
+    const { state, events } = playSteps(
+      { ...createRun(1), enemies: [tough], projectiles: [beamAt(450, 288)] },
+      inputWith(),
+      30,
+    );
+    expect(runOf(state).enemies).toMatchObject([{ health: 12 }]);
+    expect(events.filter((event) => event.kind === 'hit')).toHaveLength(1);
+  });
+});
+
+describe('player hits', () => {
+  const player = createPlayer();
+
+  it('come from bullets and enemies, but not from the player\'s own shots', () => {
+    expect(isPlayerHit(player, [], [bulletAt(player.x, player.y)])).toBe(true);
+    expect(isPlayerHit(player, [enemyWith({ x: player.x, y: player.y })], [])).toBe(true);
+    expect(isPlayerHit(player, [], [shotAt(player.x, player.y)])).toBe(false);
+  });
+
+  it('use the small hitbox, not the whole drawing', () => {
+    expect(isPlayerHit(player, [], [bulletAt(player.x, player.y - 14)])).toBe(false);
+  });
+
+  const hitRun: Run = {
+    ...createRun(1),
+    player: { ...createPlayer(), x: 400, y: 200, chargedSeconds: 0.5 },
+    projectiles: [bulletAt(400, 200), bulletAt(700, 400), shotAt(500, 100)],
+  };
+
+  it('cost one life, reset the ship and clear enemy bullets', () => {
+    const { state, events } = playSteps(hitRun, inputWith(), 1);
+    const run = runOf(state);
+    expect(run.lives).toBe(2);
+    expect(run.player).toEqual(createPlayer(PLAYER.invulnerableSeconds));
+    expect(run.projectiles.map((projectile) => projectile.kind)).toEqual(['shot']);
+    expect(events).toEqual([{ kind: 'playerLost', x: 400, y: 200 }]);
+  });
+
+  it('are ignored for 2 s after losing a life', () => {
+    const run = runOf(playSteps(hitRun, inputWith(), 1).state);
+    const underFire: Run = {
+      ...run,
+      projectiles: [bulletAt(PLAYER.startXPx, PLAYER.startYPx)],
+    };
+    expect(runOf(playSteps(underFire, inputWith(), 119).state).lives).toBe(2);
+    expect(runOf(playSteps(underFire, inputWith(), 120).state).lives).toBe(1);
+  });
+});
