@@ -25,6 +25,7 @@ export const PALETTE = {
   coral: '#ff6b61',
   coralShade: '#bd3a5c',
   coralLight: '#ffb0a1',
+  coralLine: '#8c2850',
 
   violet: '#8a4be0',
   violetShade: '#5428a0',
@@ -43,4 +44,5 @@ export const PALETTE = {
   skin: '#ffe0cf',
   skinShade: '#eba893',
   skinLight: '#fff3ea',
+  blush: '#ffbfae',
 } as const;
