@@ -19,6 +19,7 @@ import { drawDefenceLine, drawHud } from './hud';
 import { PALETTE } from './palette';
 import { drawPilot } from './pilot';
 import { drawAt, drawText, fillPolygon } from './shapes';
+import { drawShieldBubble, drawShieldPickup } from './shield';
 import { drawEnemyShip, drawPlayerShip } from './ships';
 import { drawCharge, drawProjectile } from './weapons';
 
@@ -117,9 +118,9 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
     });
   }
   for (const pickup of run.pickups) {
-    if (pickup.kind !== 'weapon') continue;
     drawAt(context, pickup.x, pickup.y, () => {
-      drawPickup(context, pickup);
+      if (pickup.kind === 'weapon') drawPickup(context, pickup);
+      else drawShieldPickup(context);
     });
   }
   drawPlayer(context, run.player, seconds);
@@ -177,6 +178,7 @@ function drawPlayer(context: CanvasRenderingContext2D, player: Player, seconds: 
       context.lineWidth = 2;
       context.stroke();
     }
+    drawShieldBubble(context, player.shieldSeconds);
     context.translate(PLAYER.drawing.widthPx / 2 + 8, 0);
     drawCharge(context, player.chargedSeconds / BEAM.chargeSeconds, seconds);
   });
