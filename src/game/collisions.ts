@@ -17,7 +17,7 @@ export interface EnemyHits {
   readonly events: readonly GameEvent[];
 }
 
-/** Applies the player's shots and beams to the enemies. A shot stops at the first enemy it meets. */
+/** Applies the player's shots and beams to the enemies. Most shots stop at the first enemy they meet. */
 export function hitEnemies(
   startingEnemies: readonly Enemy[],
   startingProjectiles: readonly Projectile[],
@@ -50,9 +50,10 @@ export function hitEnemies(
       overlaps(projectile, projectileSize(projectile), enemy, ENEMIES[enemy.kind].size),
     );
 
-    if (projectile.kind === 'beam') {
+    const weapon = projectile.kind === 'shot' ? WEAPONS[projectile.weapon] : undefined;
+    if (weapon === undefined || weapon.isPiercing) {
       const newlyHit = touched.filter((enemy) => !projectile.hitEnemyIds.includes(enemy.id));
-      for (const enemy of newlyHit) damage(enemy, BEAM.damage);
+      for (const enemy of newlyHit) damage(enemy, weapon?.damage ?? BEAM.damage);
       projectiles.push({
         ...projectile,
         hitEnemyIds: [...projectile.hitEnemyIds, ...newlyHit.map((enemy) => enemy.id)],
@@ -63,11 +64,22 @@ export function hitEnemies(
     const [first, ...others] = touched;
     if (first === undefined) {
       projectiles.push(projectile);
-    } else {
-      damage(
-        others.reduce((leftmost, enemy) => (enemy.x < leftmost.x ? enemy : leftmost), first),
-        WEAPONS[projectile.weapon].damage,
+      continue;
+    }
+    const target = others.reduce(
+      (leftmost, enemy) => (enemy.x < leftmost.x ? enemy : leftmost),
+      first,
+    );
+    damage(target, weapon.damage);
+    if (weapon.splash !== undefined) {
+      const { radiusPx, damage: splashDamage } = weapon.splash;
+      events.push({ kind: 'shellBurst', x: target.x, y: target.y, radiusPx });
+      const splashed = enemies.filter(
+        (enemy) =>
+          enemy.id !== target.id &&
+          Math.hypot(enemy.x - target.x, enemy.y - target.y) <= radiusPx,
       );
+      for (const enemy of splashed) damage(enemy, splashDamage);
     }
   }
 

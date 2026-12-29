@@ -1,11 +1,11 @@
-import { createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
+import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
 import { hitEnemies, isPlayerHit } from './collisions';
 import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
 import { updateFormation } from './formation';
 import { createPlayer, updatePlayer } from './player';
 import { moveProjectiles } from './projectiles';
 import { countDown } from './timers';
-import type { GameEvent, GameState, Input, NextPhase, Run, StepResult } from './types';
+import type { GameEvent, GameState, Input, NextPhase, Point, Run, StepResult } from './types';
 import { createWave, WAVES, waveAt } from './waves';
 
 export function createTitle(seed: number): GameState {
@@ -59,7 +59,7 @@ function stepRun(run: Run, input: Input): StepResult {
   const advanced = advancePhase({
     ...run,
     player,
-    projectiles: [...moveProjectiles(run.projectiles), ...fired],
+    projectiles: [...moveProjectiles(run.projectiles, targetsOf(run)), ...fired],
     nextVolleyId: run.nextVolleyId + (fired.length > 0 ? 1 : 0),
   });
   const resolved = resolveHits(advanced.run);
@@ -84,6 +84,11 @@ function stepRun(run: Run, input: Input): StepResult {
     return loseLife(next, events);
   }
   return { state: { kind: 'playing', run: next }, events };
+}
+
+/** What a shot that turns can aim for. */
+function targetsOf(run: Run): readonly Point[] {
+  return run.phase.kind === 'boss' ? [bossCore(run.phase.boss)] : run.enemies;
 }
 
 interface PhaseUpdate {

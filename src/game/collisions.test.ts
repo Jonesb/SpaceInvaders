@@ -44,6 +44,45 @@ describe('shots', () => {
   });
 });
 
+describe('rail gun', () => {
+  it('goes through every enemy in its path and hits each once', () => {
+    const enemies = [
+      enemyWith({ id: 1, x: 400 }),
+      enemyWith({ id: 2, x: 464, health: 20 }),
+      enemyWith({ id: 3, x: 700, kind: 'gunner' }),
+    ];
+    const { state } = playSteps(
+      { ...createRun(1), enemies, projectiles: [shotWith({ weapon: 'rail', x: 250 })] },
+      inputWith(),
+      30,
+    );
+    expect(runOf(state).enemies).toMatchObject([{ id: 2, health: 13 }]);
+  });
+});
+
+describe('burst', () => {
+  const shell = shotWith({ weapon: 'burst', x: 600, y: 288 });
+
+  it('does 4 to the enemy it hits and 1 to the others within 72 px', () => {
+    const enemies = [
+      enemyWith({ id: 1, x: 600, health: 10 }),
+      enemyWith({ id: 2, x: 672, health: 10 }),
+      enemyWith({ id: 3, x: 673, health: 10 }),
+      enemyWith({ id: 4, x: 600, y: 344, health: 10 }),
+      enemyWith({ id: 5, x: 660, y: 344, health: 10 }),
+    ];
+    const result = hitEnemies(enemies, [shell]);
+    expect(result.enemies.map((enemy) => enemy.health)).toEqual([6, 9, 10, 9, 10]);
+    expect(result.projectiles).toEqual([]);
+    expect(result.events).toContainEqual({ kind: 'shellBurst', x: 600, y: 288, radiusPx: 72 });
+  });
+
+  it('scores the enemies that its splash destroys', () => {
+    const enemies = [enemyWith({ id: 1 }), enemyWith({ id: 2, y: 344 })];
+    expect(hitEnemies(enemies, [shell])).toMatchObject({ enemies: [], points: 200 });
+  });
+});
+
 describe('beam', () => {
   it('pierces every enemy in its path', () => {
     const enemies = [

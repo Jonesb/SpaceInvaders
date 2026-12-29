@@ -49,6 +49,14 @@ describe('particles', () => {
   });
 });
 
+describe('a shell burst', () => {
+  it('is one ring as wide as its splash, with no flash', () => {
+    const burst: GameEvent = { kind: 'shellBurst', x: 300, y: 200, radiusPx: 72 };
+    const { particles } = advanceEffects(NO_EFFECTS, [burst], STEP_SECONDS);
+    expect(particles).toMatchObject([{ kind: 'ring', x: 300, y: 200, sizePx: 72 }]);
+  });
+});
+
 describe('boss cut-in', () => {
   it('starts when the boss arrives and ends by itself', () => {
     const start = advanceEffects(NO_EFFECTS, [{ kind: 'bossArrived' }], STEP_SECONDS);

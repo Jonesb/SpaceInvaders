@@ -121,6 +121,12 @@ export type GameEvent =
   | { readonly kind: 'shotFired'; readonly x: number; readonly y: number }
   | { readonly kind: 'beamFired'; readonly x: number; readonly y: number }
   | { readonly kind: 'hit'; readonly x: number; readonly y: number }
+  | {
+      readonly kind: 'shellBurst';
+      readonly x: number;
+      readonly y: number;
+      readonly radiusPx: number;
+    }
   | { readonly kind: 'explosion'; readonly x: number; readonly y: number; readonly sizePx: number }
   | { readonly kind: 'playerLost'; readonly x: number; readonly y: number }
   | { readonly kind: 'waveStarted'; readonly waveIndex: number }

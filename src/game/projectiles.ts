@@ -13,15 +13,24 @@ export function projectileSize(projectile: Projectile): SizePx {
   }
 }
 
-/** Moves everything by one step and drops whatever has left the field or run out of range. */
-export function moveProjectiles(projectiles: readonly Projectile[]): Projectile[] {
-  return projectiles.map(moveProjectile).filter(isInField).filter(hasRangeLeft);
+/**
+ * Moves everything by one step and drops whatever has left the field or run out of range.
+ * Shots that can turn do so towards the targets.
+ */
+export function moveProjectiles(
+  projectiles: readonly Projectile[],
+  targets: readonly Point[],
+): Projectile[] {
+  return projectiles
+    .map((projectile) => moveProjectile(projectile, targets))
+    .filter(isInField)
+    .filter(hasRangeLeft);
 }
 
-function moveProjectile(projectile: Projectile): Projectile {
+function moveProjectile(projectile: Projectile, targets: readonly Point[]): Projectile {
   switch (projectile.kind) {
     case 'shot':
-      return moveShot(projectile);
+      return moveShot(turnShot(projectile, targets));
     case 'beam':
       return { ...projectile, x: projectile.x + BEAM.speedPxPerSecond * STEP_SECONDS };
     case 'bullet':
@@ -31,6 +40,25 @@ function moveProjectile(projectile: Projectile): Projectile {
         y: projectile.y + projectile.velocityYPxPerSecond * STEP_SECONDS,
       };
   }
+}
+
+/** Turns a shot towards the nearest target ahead of it, as far as its weapon allows in one step. */
+function turnShot(shot: Shot, targets: readonly Point[]): Shot {
+  const { turnDegreesPerSecond, speedPxPerSecond } = WEAPONS[shot.weapon];
+  if (turnDegreesPerSecond === 0) return shot;
+
+  const distancePx = (target: Point): number => Math.hypot(target.x - shot.x, target.y - shot.y);
+  const [nearest] = targets
+    .filter((target) => target.x > shot.x)
+    .sort((a, b) => distancePx(a) - distancePx(b));
+  if (nearest === undefined) return shot;
+
+  // Both angles stay between straight up and straight down, so their difference needs no wrapping.
+  const heading = Math.atan2(shot.velocityYPxPerSecond, shot.velocityXPxPerSecond);
+  const wanted = Math.atan2(nearest.y - shot.y, nearest.x - shot.x);
+  const limit = ((turnDegreesPerSecond * Math.PI) / 180) * STEP_SECONDS;
+  const turn = Math.max(-limit, Math.min(limit, wanted - heading));
+  return { ...shot, ...velocityAtAngle(heading + turn, speedPxPerSecond) };
 }
 
 function moveShot(shot: Shot): Shot {

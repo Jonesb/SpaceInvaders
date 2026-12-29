@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BEAM, FIELD, PLAYER } from './config';
+import { BEAM, FIELD, PLAYER, WEAPON_ORDER } from './config';
 import { createPlayer, isFullyCharged, updatePlayer } from './player';
 import { inputWith } from './testHelpers';
-import type { Input, Player, Projectile } from './types';
+import type { Input, Player, Projectile, WeaponKind } from './types';
 
 const FULL_CHARGE_STEPS = 60;
 
@@ -10,11 +10,12 @@ function update(
   start: Player,
   input: Input,
   steps: number,
+  weapon: WeaponKind = 'pulse',
 ): { player: Player; fired: Projectile[] } {
   let player = start;
   const fired: Projectile[] = [];
   for (let i = 0; i < steps; i++) {
-    const result = updatePlayer(player, input, { weapon: 'pulse', volleyId: 0 });
+    const result = updatePlayer(player, input, { weapon, volleyId: 7 });
     player = result.player;
     fired.push(...result.fired);
   }
@@ -53,6 +54,40 @@ describe('rapid fire', () => {
   it('stops while charge is held', () => {
     const { fired } = update(createPlayer(), inputWith({ fire: true, charge: true }), 90);
     expect(fired).toEqual([]);
+  });
+});
+
+describe('weapons', () => {
+  it.each([
+    ['pulse', 9],
+    ['trident', 12],
+    ['rail', 54],
+    ['seeker', 18],
+    ['burst', 33],
+    ['arc', 15],
+  ] as const)('%s fires again after %i steps and no sooner', (weapon, intervalSteps) => {
+    const shotsPerPull = update(createPlayer(), inputWith({ fire: true }), 1, weapon).fired.length;
+    const { fired } = update(createPlayer(), inputWith({ fire: true }), intervalSteps, weapon);
+    expect(fired).toHaveLength(shotsPerPull);
+    const { fired: later } = update(createPlayer(), inputWith({ fire: true }), intervalSteps + 1, weapon);
+    expect(later).toHaveLength(shotsPerPull * 2);
+  });
+
+  it('trident fires three darts at -12, 0 and 12 degrees as one volley', () => {
+    const { fired } = update(createPlayer(), inputWith({ fire: true }), 1, 'trident');
+    const angles = fired.map((dart) =>
+      dart.kind === 'shot'
+        ? (Math.atan2(dart.velocityYPxPerSecond, dart.velocityXPxPerSecond) * 180) / Math.PI
+        : undefined,
+    );
+    expect(angles).toEqual([expect.closeTo(-12), 0, expect.closeTo(12)]);
+    expect(fired).toMatchObject([{ volleyId: 7 }, { volleyId: 7 }, { volleyId: 7 }]);
+  });
+
+  it.each(WEAPON_ORDER)('%s still charges and fires the beam', (weapon) => {
+    const charged = update(createPlayer(), inputWith({ charge: true }), FULL_CHARGE_STEPS, weapon);
+    const { fired } = update(charged.player, inputWith(), 1, weapon);
+    expect(fired).toMatchObject([{ kind: 'beam', volleyId: 7 }]);
   });
 });
 

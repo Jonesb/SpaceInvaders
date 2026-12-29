@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
-import { BOSS, FIELD } from './config';
+import { BOSS, FIELD, WEAPON_ORDER, WEAPONS } from './config';
 import { createPlayer } from './player';
 import { createRun, step } from './step';
-import { inputWith, shotWith } from './testHelpers';
+import { inputWith, playSteps, runOf, shotWith } from './testHelpers';
 import type { Beam, Boss, Bullet, Run } from './types';
 
 const PLAYER_POSITION = { x: 140, y: 420 };
@@ -70,6 +70,19 @@ describe('damage', () => {
     expect(hitBoss(arrived, [beamAtCore]).boss.health).toBe(BOSS.health - 8);
   });
 
+  it.each([
+    ['pulse', 1],
+    ['trident', 1],
+    ['rail', 7],
+    ['seeker', 2],
+    ['burst', 4],
+    ['arc', 3],
+  ] as const)('is, for %s, %i', (weapon, damage) => {
+    const { boss, projectiles } = hitBoss(arrived, [{ ...shotAtCore, weapon }]);
+    expect(boss.health).toBe(BOSS.health - damage);
+    expect(projectiles).toEqual([]);
+  });
+
   it('is nothing when the hull stops the shot', () => {
     const shotAtHull = shotWith({ x: arrived.x - BOSS.hull.widthPx / 2, y: arrived.y + 80 });
     const result = hitBoss(arrived, [shotAtHull]);
@@ -86,6 +99,28 @@ describe('damage', () => {
 });
 
 describe('in a run', () => {
+  it.each(WEAPON_ORDER)('a %s shot reaches the core from in front of it', (weapon) => {
+    const run: Run = {
+      ...createRun(1),
+      projectiles: [shotWith({ weapon, x: coreFrontX - 150, y: core.y })],
+      phase: { kind: 'boss', boss: arrived },
+    };
+    const { state } = playSteps(run, inputWith(), 30);
+    expect(runOf(state).phase).toMatchObject({
+      boss: { health: BOSS.health - WEAPONS[weapon].damage },
+    });
+  });
+
+  it('a seeker turns towards the core', () => {
+    const run: Run = {
+      ...createRun(1),
+      projectiles: [shotWith({ weapon: 'seeker', x: 300, y: core.y - 150 })],
+      phase: { kind: 'boss', boss: arrived },
+    };
+    const { state } = playSteps(run, inputWith(), 90);
+    expect(runOf(state).phase).toMatchObject({ boss: { health: BOSS.health - 2 } });
+  });
+
   const lastHit: Run = {
     ...createRun(1),
     score: 1000,
