@@ -142,17 +142,26 @@ const ENEMY_PARTS: Readonly<Record<EnemyKind, readonly CelShape[]>> = {
   ],
   /** A flat wasp with wings swept behind it. */
   diver: [
-    celShape('M-3 -3 L10 -14 L22 -13 L13 -3 Z', 'M2 -5 L18 -9 L14 -2 L-3 -2 Z', 'M9 -12 L20 -12 L16 -11 L8 -10 Z', PLUM),
-    celShape('M-3 3 L10 14 L22 13 L13 3 Z', 'M4 9 L20 9 L22 15 L9 15 Z', 'M0 4 L10 4 L9 6 L2 6 Z', PLUM),
+    celShape('M-3 -3 L10 -14 L22 -13 L13 -3 Z', 'M2 -5 L18 -9 L14 -2 L-3 -2 Z', 'M9 -12 L20 -12 L16 -11 L8 -10 Z', PLUM, [
+      { path: 'M3 -4 L20 -13 M8 -3 L17 -8 M8 -7 L11 -14', colour: PALETTE.outline, lineWidthPx: 1 },
+    ]),
+    celShape('M-3 3 L10 14 L22 13 L13 3 Z', 'M4 9 L20 9 L22 15 L9 15 Z', 'M0 4 L10 4 L9 6 L2 6 Z', PLUM, [
+      { path: 'M3 4 L20 13 M8 3 L17 8 M8 7 L11 14', colour: PALETTE.outline, lineWidthPx: 1 },
+    ]),
     celShape(
       'M-22 0 L-7 -6 L12 -4 L20 0 L12 4 L-7 6 Z',
       'M-22 1 L20 1 L12 7 L-7 7 Z',
       'M-14 -2 L-7 -5 L4 -4 L-6 -2 Z',
       PLUM,
+      [
+        { path: 'M2 -7 L4.5 -7 L6 0 L4.5 7 L2 7 L3.5 0 Z M7.5 -7 L10 -7 L11.5 0 L10 7 L7.5 7 L9 0 Z M13 -7 L15 -7 L16.5 0 L15 7 L13 7 L14.5 0 Z', colour: PALETTE.amber },
+      ],
     ),
     celShape('M-22 0 L-12 -4 L-9 0 L-12 4 Z', 'M-22 1 L-8 1 L-12 5 Z', 'M-18 -1 L-12 -3 L-12 -2 Z', AMBER),
   ],
 };
+
+const DIVER_ANTENNAE = new Path2D('M-11 -4 Q-9 -11 1 -13 M-11 4 Q-9 11 1 13');
 
 export function drawPlayerShip(context: CanvasRenderingContext2D, seconds: number): void {
   const flamePx = 10 + Math.sin(seconds * 40) * 3;
@@ -170,7 +179,8 @@ export function drawEnemyShip(
 ): void {
   if (isDiving) {
     const flamePx = 10 + Math.sin(seconds * 40) * 3;
-    fillPolygon(context, [[18, -4], [22 + flamePx, 0], [18, 4]], PALETTE.plumLight);
+    fillPolygon(context, [[17, -4.5], [23 + flamePx, 0], [17, 4.5]], PALETTE.plum);
+    fillPolygon(context, [[17, -3], [20 + flamePx * 0.6, 0], [17, 3]], PALETTE.plumLight);
   }
   for (const part of ENEMY_PARTS[kind]) drawCel(context, part, 2);
 
@@ -184,6 +194,12 @@ export function drawEnemyShip(
       drawEye(context, 5, 0, 4);
       return;
     case 'diver':
+      context.lineCap = 'round';
+      for (const [lineWidthPx, colour] of [[4, PALETTE.outline], [1.6, PALETTE.amberLight]] as const) {
+        context.lineWidth = lineWidthPx;
+        context.strokeStyle = colour;
+        context.stroke(DIVER_ANTENNAE);
+      }
       drawEye(context, -4, -1, 2.5);
       return;
   }
