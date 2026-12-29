@@ -38,7 +38,7 @@ describe('screens', () => {
 
   it('goes from playing to victory when the boss has no health left', () => {
     const { state } = step({ kind: 'playing', run: beatenBossRun() }, inputWith());
-    expect(state).toMatchObject({ kind: 'victory', score: 9000 });
+    expect(state).toMatchObject({ kind: 'victory', score: 9000 + BOSS.points });
   });
 
   it.each(['gameOver', 'victory'] as const)('starts a fresh run from %s on Enter', (kind) => {

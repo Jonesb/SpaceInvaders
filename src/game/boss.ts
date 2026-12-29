@@ -1,0 +1,90 @@
+import { overlaps } from './collisions';
+import { BEAM, BOSS, BULLET, FIELD, PLAYER, SHOT, STEP_SECONDS } from './config';
+import { aimedBullet, bulletAtAngle, projectileSize } from './projectiles';
+import { countDown } from './timers';
+import type { Boss, Bullet, GameEvent, Player, Point, Projectile } from './types';
+
+export function createBoss(): Boss {
+  return {
+    x: BOSS.spawnXPx,
+    y: (FIELD.playTopPx + FIELD.playBottomPx) / 2,
+    health: BOSS.health,
+    direction: 1,
+    fireCooldownSeconds: BOSS.calmFireIntervalSeconds,
+  };
+}
+
+export function bossCore(boss: Boss): Point {
+  return { x: boss.x + BOSS.coreOffsetXPx, y: boss.y };
+}
+
+/** The second phase, from half health down. */
+export function isBossAngry(boss: Boss): boolean {
+  return boss.health <= BOSS.health / 2;
+}
+
+export function updateBoss(boss: Boss, player: Point): { boss: Boss; bullets: readonly Bullet[] } {
+  if (boss.x > BOSS.arrivalXPx) {
+    const x = Math.max(BOSS.arrivalXPx, boss.x - BOSS.arrivalSpeedPxPerSecond * STEP_SECONDS);
+    return { boss: { ...boss, x }, bullets: [] };
+  }
+
+  const moved = drift(boss);
+  const fireCooldownSeconds = countDown(boss.fireCooldownSeconds);
+  if (fireCooldownSeconds > 0) return { boss: { ...moved, fireCooldownSeconds }, bullets: [] };
+
+  const angry = isBossAngry(boss);
+  const muzzle = bossCore(moved);
+  const fan = BOSS.fanAnglesDegrees.map((degrees) =>
+    bulletAtAngle(muzzle, Math.PI + (degrees * Math.PI) / 180, BULLET.bossFanSpeedPxPerSecond),
+  );
+  return {
+    boss: {
+      ...moved,
+      fireCooldownSeconds: angry ? BOSS.angryFireIntervalSeconds : BOSS.calmFireIntervalSeconds,
+    },
+    bullets: angry ? [...fan, aimedBullet(muzzle, player, BULLET.bossAimedSpeedPxPerSecond)] : fan,
+  };
+}
+
+function drift(boss: Boss): Boss {
+  const top = FIELD.playTopPx + BOSS.hull.heightPx / 2;
+  const bottom = FIELD.playBottomPx - BOSS.hull.heightPx / 2;
+  const y = boss.y + boss.direction * BOSS.driftSpeedPxPerSecond * STEP_SECONDS;
+  if (y >= bottom) return { ...boss, y: bottom, direction: -1 };
+  if (y <= top) return { ...boss, y: top, direction: 1 };
+  return { ...boss, y };
+}
+
+export interface BossHits {
+  readonly boss: Boss;
+  readonly projectiles: readonly Projectile[];
+  readonly events: readonly GameEvent[];
+}
+
+/** Stops shots and beams at the boss. Only the ones that reach the core do damage. */
+export function hitBoss(boss: Boss, startingProjectiles: readonly Projectile[]): BossHits {
+  const core = bossCore(boss);
+  let health = boss.health;
+  const events: GameEvent[] = [];
+  const projectiles = startingProjectiles.filter((projectile) => {
+    if (projectile.kind === 'bullet') return true;
+    const size = projectileSize(projectile);
+    const noseX = projectile.x + size.widthPx / 2;
+    if (overlaps(projectile, size, core, BOSS.core)) {
+      health -= projectile.kind === 'beam' ? BEAM.damage : SHOT.damage;
+      events.push({ kind: 'hit', x: noseX, y: projectile.y });
+      return false;
+    }
+    return !overlaps(projectile, size, boss, BOSS.hull);
+  });
+  return { boss: { ...boss, health: Math.max(0, health) }, projectiles, events };
+}
+
+export function isPlayerTouchingBoss(player: Player, boss: Boss): boolean {
+  return (
+    player.invulnerableSeconds === 0 &&
+    (overlaps(player, PLAYER.hitbox, boss, BOSS.hull) ||
+      overlaps(player, PLAYER.hitbox, bossCore(boss), BOSS.core))
+  );
+}

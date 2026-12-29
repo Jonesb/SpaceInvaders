@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
+import { BOSS, FIELD } from './config';
+import { createPlayer } from './player';
+import { createRun, step } from './step';
+import { inputWith } from './testHelpers';
+import type { Beam, Boss, Bullet, Run, Shot } from './types';
+
+const PLAYER_POSITION = { x: 140, y: 420 };
+const arrived: Boss = { ...createBoss(), x: BOSS.arrivalXPx };
+const core = bossCore(arrived);
+const coreFrontX = core.x - BOSS.core.widthPx / 2;
+const shotAtCore: Shot = { kind: 'shot', x: coreFrontX, y: core.y };
+const beamAtCore: Beam = { kind: 'beam', x: coreFrontX, y: core.y, hitEnemyIds: [] };
+
+function advance(start: Boss, steps: number): { boss: Boss; ys: number[]; volleys: (readonly Bullet[])[] } {
+  let boss = start;
+  const ys: number[] = [];
+  const volleys: (readonly Bullet[])[] = [];
+  for (let i = 0; i < steps; i++) {
+    const update = updateBoss(boss, PLAYER_POSITION);
+    boss = update.boss;
+    ys.push(boss.y);
+    if (update.bullets.length > 0) volleys.push(update.bullets);
+  }
+  return { boss, ys, volleys };
+}
+
+describe('movement', () => {
+  it('enters from the right without firing, then stops', () => {
+    expect(createBoss().x - BOSS.hull.widthPx / 2).toBeGreaterThan(FIELD.widthPx);
+    const { boss, volleys } = advance(createBoss(), 142);
+    expect(boss.x).toBe(BOSS.arrivalXPx);
+    expect(volleys).toEqual([]);
+  });
+
+  it('drifts up and down inside the play area', () => {
+    const { ys } = advance(arrived, 1200);
+    expect(Math.min(...ys)).toBe(FIELD.playTopPx + BOSS.hull.heightPx / 2);
+    expect(Math.max(...ys)).toBe(FIELD.playBottomPx - BOSS.hull.heightPx / 2);
+  });
+});
+
+describe('fire', () => {
+  it('is a five-bullet fan every 1.6 s at first', () => {
+    const { volleys } = advance(arrived, 96 * 3);
+    expect(volleys.map((volley) => volley.length)).toEqual([5, 5, 5]);
+    expect(volleys[0]?.every((bullet) => bullet.velocityXPxPerSecond < 0)).toBe(true);
+  });
+
+  it('comes every 1.1 s with an extra aimed shot from half health', () => {
+    const angry: Boss = { ...arrived, health: BOSS.health / 2, fireCooldownSeconds: 1.1 };
+    const { volleys } = advance(angry, 66 * 3);
+    expect(volleys.map((volley) => volley.length)).toEqual([6, 6, 6]);
+    const aimed = volleys[0]?.at(-1);
+    if (aimed === undefined) throw new Error('Expected an aimed shot');
+    expect(aimed.velocityYPxPerSecond / aimed.velocityXPxPerSecond).toBeCloseTo(
+      (PLAYER_POSITION.y - aimed.y) / (PLAYER_POSITION.x - aimed.x),
+    );
+  });
+});
+
+describe('damage', () => {
+  it('is 1 for a shot and 8 for a beam that reach the core', () => {
+    expect(hitBoss(arrived, [shotAtCore])).toMatchObject({
+      boss: { health: BOSS.health - 1 },
+      projectiles: [],
+      events: [{ kind: 'hit' }],
+    });
+    expect(hitBoss(arrived, [beamAtCore]).boss.health).toBe(BOSS.health - 8);
+  });
+
+  it('is nothing when the hull stops the shot', () => {
+    const shotAtHull: Shot = { kind: 'shot', x: arrived.x - BOSS.hull.widthPx / 2, y: arrived.y + 80 };
+    const result = hitBoss(arrived, [shotAtHull]);
+    expect(result.boss.health).toBe(BOSS.health);
+    expect(result.projectiles).toEqual([]);
+  });
+
+  it('leaves shots that miss, and the boss\'s own bullets, alone', () => {
+    const miss: Shot = { kind: 'shot', x: arrived.x, y: arrived.y + 200 };
+    const [bullet] = advance(arrived, 96).volleys[0] ?? [];
+    if (bullet === undefined) throw new Error('Expected a bullet');
+    expect(hitBoss(arrived, [miss, bullet]).projectiles).toEqual([miss, bullet]);
+  });
+});
+
+describe('in a run', () => {
+  const lastHit: Run = {
+    ...createRun(1),
+    score: 1000,
+    projectiles: [{ ...shotAtCore, x: coreFrontX - 12 }],
+    phase: { kind: 'boss', boss: { ...arrived, health: 1 } },
+  };
+
+  it('gives 5,000 points and victory when the last hit lands', () => {
+    const { state, events } = step({ kind: 'playing', run: lastHit }, inputWith());
+    expect(state).toMatchObject({ kind: 'victory', score: 6000 });
+    expect(events.map((event) => event.kind)).toEqual(['hit', 'bossDefeated']);
+  });
+
+  it('costs a life to touch, except while invulnerable', () => {
+    const touching = { ...createPlayer(), x: arrived.x, y: arrived.y };
+    expect(isPlayerTouchingBoss(touching, arrived)).toBe(true);
+    expect(isPlayerTouchingBoss({ ...touching, invulnerableSeconds: 1 }, arrived)).toBe(false);
+
+    const run: Run = { ...lastHit, projectiles: [], player: touching };
+    expect(step({ kind: 'playing', run }, inputWith()).state).toMatchObject({ run: { lives: 2 } });
+  });
+});

@@ -1,6 +1,6 @@
 import { BEAM, BULLET, FIELD, SHOT, STEP_SECONDS } from './config';
 import type { SizePx } from './config';
-import type { Projectile } from './types';
+import type { Bullet, Point, Projectile } from './types';
 
 export function projectileSize(projectile: Projectile): SizePx {
   switch (projectile.kind) {
@@ -41,4 +41,19 @@ function isInField(projectile: Projectile): boolean {
     projectile.y + heightPx / 2 > FIELD.playTopPx &&
     projectile.y - heightPx / 2 < FIELD.heightPx
   );
+}
+
+export function aimedBullet(from: Point, target: Point, speedPxPerSecond: number): Bullet {
+  return bulletAtAngle(from, Math.atan2(target.y - from.y, target.x - from.x), speedPxPerSecond);
+}
+
+/** An angle of 0 points right, and a positive angle turns towards the bottom of the screen. */
+export function bulletAtAngle(from: Point, angleRadians: number, speedPxPerSecond: number): Bullet {
+  return {
+    kind: 'bullet',
+    x: from.x,
+    y: from.y,
+    velocityXPxPerSecond: Math.cos(angleRadians) * speedPxPerSecond,
+    velocityYPxPerSecond: Math.sin(angleRadians) * speedPxPerSecond,
+  };
 }

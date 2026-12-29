@@ -74,12 +74,16 @@ export interface Boss extends Point {
   readonly fireCooldownSeconds: number;
 }
 
+/** What follows an intermission: a wave, or the boss once every wave is cleared. */
+export type NextPhase =
+  | { readonly kind: 'wave'; readonly waveIndex: number }
+  | { readonly kind: 'boss' };
+
 export type Phase =
   | {
       readonly kind: 'intermission';
       readonly secondsLeft: number;
-      /** The wave that follows, or the boss once every wave is cleared. */
-      readonly next: { readonly kind: 'wave'; readonly waveIndex: number } | { readonly kind: 'boss' };
+      readonly next: NextPhase;
     }
   | { readonly kind: 'wave'; readonly waveIndex: number; readonly formation: Formation }
   | { readonly kind: 'boss'; readonly boss: Boss };
