@@ -18,6 +18,8 @@ const IDLE: Input = {
   charge: false,
   confirm: false,
   pause: false,
+  nextWeapon: false,
+  previousWeapon: false,
 };
 const FIRE: Input = { ...IDLE, fire: true };
 const CHARGE: Input = { ...IDLE, charge: true };

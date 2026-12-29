@@ -14,6 +14,10 @@ export interface Input {
   readonly confirm: boolean;
   /** True for one step per key press. */
   readonly pause: boolean;
+  /** True for one step per key press. */
+  readonly nextWeapon: boolean;
+  /** True for one step per key press. */
+  readonly previousWeapon: boolean;
 }
 
 export interface Player extends Point {
@@ -34,6 +38,13 @@ export interface Enemy extends Point {
 }
 
 export type WeaponKind = 'pulse' | 'trident' | 'rail' | 'seeker' | 'burst' | 'arc';
+
+/** The weapons that the player holds. */
+export interface Arsenal {
+  /** Always in the order of `WEAPON_ORDER`. */
+  readonly owned: readonly WeaponKind[];
+  readonly selected: WeaponKind;
+}
 
 export interface Shot extends Point {
   readonly kind: 'shot';
@@ -103,6 +114,7 @@ export interface Run {
   readonly score: number;
   readonly lives: number;
   readonly player: Player;
+  readonly arsenal: Arsenal;
   readonly enemies: readonly Enemy[];
   readonly projectiles: readonly Projectile[];
   readonly nextVolleyId: number;

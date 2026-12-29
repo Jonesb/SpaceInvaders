@@ -1,3 +1,4 @@
+import { createArsenal, loseSelected, selectNext, selectPrevious } from './arsenal';
 import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
 import { hitEnemies, isPlayerHit } from './collisions';
 import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
@@ -5,7 +6,7 @@ import { updateFormation } from './formation';
 import { createPlayer, updatePlayer } from './player';
 import { moveProjectiles } from './projectiles';
 import { countDown } from './timers';
-import type { GameEvent, GameState, Input, NextPhase, Point, Run, StepResult } from './types';
+import type { Arsenal, GameEvent, GameState, Input, NextPhase, Point, Run, StepResult } from './types';
 import { createWave, WAVES, waveAt } from './waves';
 
 export function createTitle(seed: number): GameState {
@@ -18,6 +19,7 @@ export function createRun(seed: number): Run {
     score: 0,
     lives: PLAYER.lives,
     player: createPlayer(),
+    arsenal: createArsenal(),
     enemies: [],
     projectiles: [],
     nextVolleyId: 0,
@@ -52,13 +54,15 @@ export function step(state: GameState, input: Input): StepResult {
 }
 
 function stepRun(run: Run, input: Input): StepResult {
+  const arsenal = switchWeapon(run.arsenal, input);
   const { player, fired, events: playerEvents } = updatePlayer(run.player, input, {
-    weapon: 'pulse',
+    weapon: arsenal.selected,
     volleyId: run.nextVolleyId,
   });
   const advanced = advancePhase({
     ...run,
     player,
+    arsenal,
     projectiles: [...moveProjectiles(run.projectiles, targetsOf(run)), ...fired],
     nextVolleyId: run.nextVolleyId + (fired.length > 0 ? 1 : 0),
   });
@@ -84,6 +88,11 @@ function stepRun(run: Run, input: Input): StepResult {
     return loseLife(next, events);
   }
   return { state: { kind: 'playing', run: next }, events };
+}
+
+function switchWeapon(arsenal: Arsenal, input: Input): Arsenal {
+  const forwards = input.nextWeapon ? selectNext(arsenal) : arsenal;
+  return input.previousWeapon ? selectPrevious(forwards) : forwards;
 }
 
 /** What a shot that turns can aim for. */
@@ -199,6 +208,7 @@ function loseLife(run: Run, earlierEvents: readonly GameEvent[]): StepResult {
         ...run,
         lives,
         player: createPlayer(PLAYER.invulnerableSeconds),
+        arsenal: loseSelected(run.arsenal),
         projectiles: run.projectiles.filter((projectile) => projectile.kind !== 'bullet'),
       },
     },

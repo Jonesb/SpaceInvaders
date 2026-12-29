@@ -11,6 +11,8 @@ export function inputWith(changes: Partial<Input> = {}): Input {
     charge: false,
     confirm: false,
     pause: false,
+    nextWeapon: false,
+    previousWeapon: false,
     ...changes,
   };
 }

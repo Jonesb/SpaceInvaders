@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS } from './config';
+import { BOSS, WEAPONS } from './config';
 import { nextRandom } from './rng';
 import { createRun, createTitle, pause, step } from './step';
-import { bulletAt, deepFreeze, inputWith } from './testHelpers';
-import type { GameEvent, GameState, Input, Run } from './types';
+import { bulletAt, deepFreeze, inputWith, playSteps, runOf } from './testHelpers';
+import type { Arsenal, GameEvent, GameState, Input, Run } from './types';
 
 const confirm = inputWith({ confirm: true });
 const pressPause = inputWith({ pause: true });
@@ -62,6 +62,48 @@ describe('pausing', () => {
     expect(pause(playing).kind).toBe('paused');
     const title = createTitle(1);
     expect(pause(title)).toBe(title);
+  });
+});
+
+describe('weapons', () => {
+  const fire = inputWith({ fire: true });
+  const arsenal: Arsenal = { owned: ['pulse', 'rail', 'arc'], selected: 'rail' };
+  const armed: Run = { ...createRun(1), arsenal };
+
+  it('switches before firing, so a shot comes from the weapon just selected', () => {
+    const { state } = playSteps(armed, inputWith({ fire: true, nextWeapon: true }), 1);
+    expect(runOf(state)).toMatchObject({
+      arsenal: { selected: 'arc' },
+      projectiles: [{ weapon: 'arc' }],
+    });
+    const back = playSteps(runOf(state), inputWith({ previousWeapon: true }), 1).state;
+    expect(runOf(back).arsenal.selected).toBe('rail');
+  });
+
+  it('gives every trigger pull its own volley', () => {
+    const { state } = playSteps({ ...armed, arsenal: { ...arsenal, selected: 'pulse' } }, fire, 19);
+    expect(runOf(state).projectiles).toMatchObject([{ volleyId: 0 }, { volleyId: 1 }, { volleyId: 2 }]);
+  });
+
+  it('does not allow an early shot by switching after a rail gun shot', () => {
+    const fired = runOf(playSteps(armed, fire, 1).state);
+    const switched = runOf(playSteps(fired, inputWith({ fire: true, nextWeapon: true }), 1).state);
+    const waitSteps = Math.round(WEAPONS.rail.intervalSeconds * 60);
+
+    const early = playSteps(switched, fire, waitSteps - 2);
+    expect(early.events).toEqual([]);
+    const { events } = playSteps(runOf(early.state), fire, 1);
+    expect(events.map((event) => event.kind)).toEqual(['shotFired']);
+  });
+
+  it.each([
+    ['only the selected weapon', 'rail', ['pulse', 'arc']],
+    ['nothing with pulse selected', 'pulse', ['pulse', 'rail', 'arc']],
+  ] as const)('losing a life costs %s', (_, selected, owned) => {
+    const { x, y } = armed.player;
+    const hit: Run = { ...armed, arsenal: { ...arsenal, selected }, projectiles: [bulletAt(x, y)] };
+    const { state } = step({ kind: 'playing', run: hit }, inputWith());
+    expect(runOf(state)).toMatchObject({ lives: 2, arsenal: { owned, selected: 'pulse' } });
   });
 });
 
