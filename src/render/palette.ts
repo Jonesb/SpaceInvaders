@@ -13,6 +13,9 @@ export const PALETTE = {
   planetShade: '#2f1657',
   planetLight: '#5f2c80',
   planetRing: '#83408f',
+  planetRingInner: '#5c2c74',
+  moon: '#3a2468',
+  moonShade: '#24144c',
   stars: ['#6f66b8', '#b9b0e6', '#ffffff'],
 
   hull: '#f7f8ff',
