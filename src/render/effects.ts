@@ -298,7 +298,8 @@ function drawParticle(
   const { sizePx, colour } = particle;
   switch (particle.kind) {
     case 'flash':
-      fillStar(context, 0, 0, sizePx * (1 - progress * 0.6), 6, colour);
+      fillStar(context, 0, 0, sizePx * (1 - progress * 0.6), 6, PALETTE.violetLight);
+      fillStar(context, 0, 0, sizePx * (1 - progress * 0.6) * 0.72, 6, colour);
       return;
     case 'ring':
       context.beginPath();
@@ -306,11 +307,17 @@ function drawParticle(
       context.strokeStyle = colour;
       context.lineWidth = Math.max(0.5, sizePx * 0.16 * (1 - progress));
       context.stroke();
+      context.beginPath();
+      context.arc(0, 0, sizePx * (0.18 + progress * 0.58), 0, Math.PI * 2);
+      context.lineWidth = 1;
+      context.stroke();
       return;
     case 'shard': {
       const reachPx = sizePx * (1 - progress);
       context.rotate(particle.velocityXPxPerSecond + progress * 5);
       fillPolygon(context, [[-reachPx, -reachPx * 0.5], [reachPx, 0], [-reachPx * 0.6, reachPx * 0.7]], colour);
+      context.globalAlpha = 0.4;
+      fillPolygon(context, [[-reachPx * 0.4, 0], [reachPx, 0], [-reachPx * 0.6, reachPx * 0.7]], PALETTE.outline);
       return;
     }
     case 'spark': {
