@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hoshikaze screens</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 600px), 1fr));
+        gap: 16px;
+        margin: 16px;
+        background: #2b2b33;
+        color: #fff;
+        font-family: system-ui, sans-serif;
+      }
+
+      figure {
+        margin: 0;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="/src/preview.ts"></script>
+  </body>
+</html>

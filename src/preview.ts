@@ -1,0 +1,75 @@
+import { STEP_SECONDS } from './game/config';
+import { createRun, createTitle, pause, step } from './game/step';
+import type { GameState, Input, NextPhase, Run } from './game/types';
+import { WAVES } from './game/waves';
+import { advanceView, createView, drawScene, fitCanvas } from './render/scene';
+import type { View } from './render/scene';
+
+interface Screen {
+  readonly name: string;
+  readonly state: GameState;
+  readonly view: View;
+}
+
+const IDLE: Input = {
+  moveX: 0,
+  moveY: 0,
+  fire: false,
+  charge: false,
+  confirm: false,
+  pause: false,
+};
+const FIRE: Input = { ...IDLE, fire: true };
+const CHARGE: Input = { ...IDLE, charge: true };
+
+/** Plays the real rules from a fixed start, so that a screen looks the same on every visit. */
+function playFrom(name: string, start: GameState, input: Input, seconds: number): Screen {
+  let state = start;
+  let view = createView();
+  for (let i = 0; i < Math.round(seconds / STEP_SECONDS); i++) {
+    const result = step(state, input);
+    state = result.state;
+    view = advanceView(view, state, result.events);
+  }
+  return { name, state, view };
+}
+
+/** A run that is about to enter a phase. Spare lives keep it going for as long as a screen needs. */
+function runBefore(next: NextPhase): GameState {
+  const run: Run = {
+    ...createRun(7),
+    phase: { kind: 'intermission', secondsLeft: STEP_SECONDS, next },
+  };
+  return { kind: 'playing', run };
+}
+
+const toBoss = runBefore({ kind: 'boss' });
+const paused = playFrom('Paused', runBefore({ kind: 'wave', waveIndex: 1 }), FIRE, 3);
+
+const screens: readonly Screen[] = [
+  playFrom('Title', createTitle(1), IDLE, 1),
+  playFrom('Intermission', { kind: 'playing', run: createRun(7) }, IDLE, 1),
+  ...WAVES.map((_, waveIndex) =>
+    playFrom(`Wave ${waveIndex + 1}`, runBefore({ kind: 'wave', waveIndex }), FIRE, 2.4),
+  ),
+  playFrom('Full charge', runBefore({ kind: 'wave', waveIndex: 0 }), CHARGE, 1.8),
+  playFrom('Boss cut-in', toBoss, IDLE, 0.9),
+  playFrom('Boss', toBoss, FIRE, 4.6),
+  { ...paused, state: pause(paused.state) },
+  playFrom('Game over', { kind: 'gameOver', score: 4200, seed: 1 }, IDLE, 1),
+  playFrom('Victory', { kind: 'victory', score: 15250, seed: 1 }, IDLE, 1),
+];
+
+for (const { name, state, view } of screens) {
+  const canvas = document.createElement('canvas');
+  const caption = document.createElement('figcaption');
+  caption.textContent = name;
+  const figure = document.createElement('figure');
+  figure.append(canvas, caption);
+  document.body.append(figure);
+
+  const context = canvas.getContext('2d');
+  if (context === null) throw new Error('This browser has no Canvas 2D support');
+  fitCanvas(canvas, window.devicePixelRatio);
+  drawScene(context, state, view);
+}

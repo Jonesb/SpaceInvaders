@@ -1,0 +1,100 @@
+import { BEAM, BOSS, FIELD } from '../game/config';
+import type { Run } from '../game/types';
+import { WAVES } from '../game/waves';
+import { PALETTE } from './palette';
+import { drawAt, drawText, fillPolygon } from './shapes';
+import { drawPlayerShip } from './ships';
+
+const MIDDLE_Y = FIELD.playTopPx / 2;
+const MAX_LIFE_ICONS = 3;
+
+export function drawHud(context: CanvasRenderingContext2D, run: Run): void {
+  fillPolygon(
+    context,
+    [[0, 0], [FIELD.widthPx, 0], [FIELD.widthPx, FIELD.playTopPx], [0, FIELD.playTopPx]],
+    PALETTE.outline,
+  );
+  context.fillStyle = PALETTE.violet;
+  context.fillRect(0, FIELD.playTopPx - 2, FIELD.widthPx, 2);
+
+  drawLabel(context, 'SCORE', 16);
+  drawText(context, String(run.score).padStart(6, '0'), 74, MIDDLE_Y, { sizePx: 20 });
+
+  drawLabel(context, 'LIVES', 196);
+  drawLives(context, run.lives);
+
+  drawText(context, waveLabel(run), 386, MIDDLE_Y, { sizePx: 15, colour: PALETTE.cyan });
+
+  const charge = run.player.chargedSeconds / BEAM.chargeSeconds;
+  drawLabel(context, charge >= 1 ? 'RELEASE' : 'CHARGE', 500);
+  drawMeter(context, 566, 130, charge, charge >= 1 ? PALETTE.hullLight : PALETTE.cyan);
+
+  if (run.phase.kind === 'boss') {
+    drawLabel(context, 'CARRIER', 722);
+    drawMeter(context, 790, 154, run.phase.boss.health / BOSS.health, PALETTE.coral);
+  }
+}
+
+export function drawDefenceLine(context: CanvasRenderingContext2D): void {
+  const x = FIELD.defenceLineXPx;
+  context.save();
+  context.strokeStyle = PALETTE.coral;
+  context.lineWidth = 2;
+  context.setLineDash([10, 8]);
+  context.beginPath();
+  context.moveTo(x, FIELD.playTopPx);
+  context.lineTo(x, FIELD.playBottomPx);
+  context.stroke();
+  context.translate(x - 12, FIELD.playBottomPx - 10);
+  context.rotate(-Math.PI / 2);
+  drawText(context, 'DEFENCE LINE', 0, 0, { sizePx: 11, colour: PALETTE.coralLight });
+  context.restore();
+}
+
+function waveLabel(run: Run): string {
+  const next = run.phase.kind === 'intermission' ? run.phase.next : run.phase;
+  return next.kind === 'boss' ? 'BOSS' : `WAVE ${next.waveIndex + 1}/${WAVES.length}`;
+}
+
+function drawLives(context: CanvasRenderingContext2D, lives: number): void {
+  for (let i = 0; i < Math.min(lives, MAX_LIFE_ICONS); i++) {
+    drawAt(
+      context,
+      266 + i * 36,
+      MIDDLE_Y,
+      () => {
+        drawPlayerShip(context, 0);
+      },
+      0.45,
+    );
+  }
+}
+
+function drawLabel(context: CanvasRenderingContext2D, text: string, x: number): void {
+  drawText(context, text, x, MIDDLE_Y, { sizePx: 12, colour: PALETTE.mutedText });
+}
+
+function drawMeter(
+  context: CanvasRenderingContext2D,
+  x: number,
+  widthPx: number,
+  fraction: number,
+  colour: string,
+): void {
+  const slantPx = 6;
+  const bar = (left: number, right: number, halfHeightPx: number, fill: string): void => {
+    fillPolygon(
+      context,
+      [
+        [left + slantPx, MIDDLE_Y - halfHeightPx],
+        [right + slantPx, MIDDLE_Y - halfHeightPx],
+        [right, MIDDLE_Y + halfHeightPx],
+        [left, MIDDLE_Y + halfHeightPx],
+      ],
+      fill,
+    );
+  };
+  bar(x - 2, x + widthPx + 2, 9, PALETTE.mutedText);
+  bar(x, x + widthPx, 7, PALETTE.space);
+  if (fraction > 0) bar(x, x + widthPx * Math.min(1, fraction), 7, colour);
+}
