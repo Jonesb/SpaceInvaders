@@ -27,6 +27,10 @@ export function render(name: SoundName): Float32Array<ArrayBuffer> {
   return mix(voices, { seconds, peak, isLoop: false });
 }
 
+export function isSoundName(value: unknown): value is SoundName {
+  return typeof value === 'string' && (Object.hasOwn(EFFECTS, value) || Object.hasOwn(TUNES, value));
+}
+
 function isTrack(name: SoundName): name is TrackName {
   return name in TUNES;
 }
