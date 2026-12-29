@@ -43,6 +43,10 @@ const MISSILE: readonly CelShape[] = [
     'M14 0 L-10 1 L-10 6 L6 6 Z',
     'M9 -3 L2 -5 L-9 -4 L-9 -2 L4 -3 Z',
     WHITE,
+    [
+      { path: 'M4 -6 L7 -6 L7 6 L4 6 Z', colour: PALETTE.cyan },
+      { path: 'M-4 -5 L-4 5', colour: PALETTE.hullLine, lineWidthPx: 1 },
+    ],
   ),
 ];
 
@@ -52,6 +56,7 @@ const SHELL: readonly CelShape[] = [
     'M13 -2 L4 5 L-12 3 L-7 12 L7 12 Z',
     'M6 -11 L-6 -11 L-10 -3 L-7 -4 L-4 -8 L5 -8 Z',
     CYAN,
+    [{ path: 'M6 -11 L-6 11 M-6 -11 L6 11 M-12 0 L12 0', colour: PALETTE.cyanShade, lineWidthPx: 1 }],
   ),
   celShape('M6 0 L3 -5 L-3 -5 L-6 0 L-3 5 L3 5 Z', 'M6 0 L-5 2 L-3 6 L3 6 Z', 'M3 -5 L-3 -5 L-5 -1 L0 -3 Z', CORAL),
 ];
@@ -75,6 +80,7 @@ const CAPSULE = celShape(
   'M21 -2 L13 2 L8 14 L-16 14 L-12 20 L12 20 Z',
   'M11 -19 L-11 -19 L-19 -2 L-15 -2 L-9 -16 L10 -16 Z',
   WHITE,
+  [{ path: 'M20 0 L15 0 M-20 0 L-15 0', colour: PALETTE.coral, lineWidthPx: 3 }],
 );
 
 /** Draws a shot around its centre, turned to face the way it flies. */

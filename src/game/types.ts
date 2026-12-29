@@ -157,6 +157,13 @@ export type GameEvent =
       readonly y: number;
       readonly radiusPx: number;
     }
+  | {
+      readonly kind: 'coreHit';
+      readonly x: number;
+      readonly y: number;
+      readonly by: 'shot' | 'beam';
+    }
+  | { readonly kind: 'bossAngered'; readonly x: number; readonly y: number }
   | { readonly kind: 'explosion'; readonly x: number; readonly y: number; readonly sizePx: number }
   | {
       readonly kind: 'weaponCollected';

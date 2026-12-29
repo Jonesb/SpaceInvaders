@@ -65,9 +65,12 @@ describe('damage', () => {
     expect(hitBoss(arrived, [shotAtCore])).toMatchObject({
       boss: { health: BOSS.health - 1 },
       projectiles: [],
-      events: [{ kind: 'hit' }],
+      events: [{ kind: 'coreHit', by: 'shot' }],
     });
-    expect(hitBoss(arrived, [beamAtCore]).boss.health).toBe(BOSS.health - 8);
+    expect(hitBoss(arrived, [beamAtCore])).toMatchObject({
+      boss: { health: BOSS.health - 8 },
+      events: [{ kind: 'coreHit', by: 'beam' }],
+    });
   });
 
   it.each([
@@ -88,6 +91,7 @@ describe('damage', () => {
     const result = hitBoss(arrived, [shotAtHull]);
     expect(result.boss.health).toBe(BOSS.health);
     expect(result.projectiles).toEqual([]);
+    expect(result.events).toEqual([]);
   });
 
   it('leaves shots that miss, and the boss\'s own bullets, alone', () => {
@@ -95,6 +99,43 @@ describe('damage', () => {
     const [bullet] = advance(arrived, 96).volleys[0] ?? [];
     if (bullet === undefined) throw new Error('Expected a bullet');
     expect(hitBoss(arrived, [miss, bullet]).projectiles).toEqual([miss, bullet]);
+  });
+});
+
+describe('half health', () => {
+  const withHealth = (health: number): Boss => ({ ...arrived, health });
+
+  it('is announced at the core by the shot that reaches it', () => {
+    expect(hitBoss(withHealth(61), [shotAtCore]).events).toMatchObject([
+      { kind: 'coreHit', by: 'shot' },
+      { kind: 'bossAngered', x: core.x, y: core.y },
+    ]);
+  });
+
+  it('is announced by a beam that goes past it', () => {
+    const { boss, events } = hitBoss(withHealth(64), [beamAtCore]);
+    expect(boss.health).toBe(56);
+    expect(events).toMatchObject([
+      { kind: 'coreHit', by: 'beam' },
+      { kind: 'bossAngered', x: core.x, y: core.y },
+    ]);
+  });
+
+  it('is announced once when two hits land on the same step', () => {
+    const { events } = hitBoss(withHealth(61), [shotAtCore, beamAtCore]);
+    expect(events.map((event) => event.kind)).toEqual(['coreHit', 'coreHit', 'bossAngered']);
+  });
+
+  it('is not announced before it, after it, or by the last hit', () => {
+    for (const health of [62, 60, 1]) {
+      expect(hitBoss(withHealth(health), [shotAtCore]).events).toMatchObject([{ kind: 'coreHit' }]);
+    }
+  });
+
+  it('is not announced when the same step takes the boss from above it to destroyed', () => {
+    const { boss, events } = hitBoss(withHealth(61), Array<Beam>(8).fill(beamAtCore));
+    expect(boss.health).toBe(0);
+    expect(events.map((event) => event.kind)).not.toContain('bossAngered');
   });
 });
 
@@ -131,7 +172,7 @@ describe('in a run', () => {
   it('gives 5,000 points and victory when the last hit lands', () => {
     const { state, events } = step({ kind: 'playing', run: lastHit }, inputWith());
     expect(state).toMatchObject({ kind: 'victory', score: 6000 });
-    expect(events.map((event) => event.kind)).toEqual(['hit', 'bossDefeated']);
+    expect(events.map((event) => event.kind)).toEqual(['coreHit', 'bossDefeated']);
   });
 
   it('costs a life to touch, except while invulnerable', () => {

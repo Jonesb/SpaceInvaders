@@ -4,7 +4,16 @@ import type { GameEvent, GameState, Player, Run } from '../game/types';
 import { drawPickup, drawWeaponName } from './arsenal';
 import { drawBackground, drawSpeedLines } from './background';
 import { drawBoss } from './boss';
-import { advanceEffects, CUT_IN_SECONDS, drawParticles, NO_EFFECTS } from './effects';
+import {
+  advanceEffects,
+  coreGlow,
+  CUT_IN_SECONDS,
+  drawParticles,
+  endFinale,
+  FINALE_SECONDS,
+  NO_EFFECTS,
+  WRECK_SECONDS,
+} from './effects';
 import type { Effects } from './effects';
 import { drawDefenceLine, drawHud } from './hud';
 import { PALETTE } from './palette';
@@ -26,9 +35,10 @@ export function createView(): View {
 /** Follows the game by one step. Everything on screen holds still while a run is paused. */
 export function advanceView(view: View, state: GameState, events: readonly GameEvent[]): View {
   if (state.kind === 'paused') return view;
+  const effects = state.kind === 'victory' ? view.effects : endFinale(view.effects);
   return {
     seconds: view.seconds + STEP_SECONDS,
-    effects: advanceEffects(view.effects, events, STEP_SECONDS),
+    effects: advanceEffects(effects, events, STEP_SECONDS),
   };
 }
 
@@ -65,6 +75,10 @@ export function drawScene(context: CanvasRenderingContext2D, state: GameState, v
       ]);
       return;
     case 'victory':
+      if (view.effects.finale !== undefined) {
+        drawFinale(context, view.effects.finale, view);
+        return;
+      }
       drawParticles(context, view.effects.particles);
       drawBanner(context, 'VICTORY', PALETTE.cyan, [
         `Score ${state.score}`,
@@ -94,7 +108,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   if (phase.kind === 'boss') {
     const { boss } = phase;
     drawAt(context, boss.x, boss.y, () => {
-      drawBoss(context, isBossAngry(boss), seconds);
+      drawBoss(context, isBossAngry(boss), coreGlow(effects), seconds);
     });
   }
   for (const enemy of run.enemies) {
@@ -130,6 +144,20 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
     drawCutIn(context, 1 - effects.cutInSecondsLeft / CUT_IN_SECONDS);
   }
   drawHud(context, run);
+}
+
+/** The destroyed carrier breaking up, before the victory banner. */
+function drawFinale(
+  context: CanvasRenderingContext2D,
+  finale: NonNullable<Effects['finale']>,
+  { effects, seconds }: View,
+): void {
+  if (finale.secondsLeft > FINALE_SECONDS - WRECK_SECONDS) {
+    drawAt(context, finale.x, finale.y, () => {
+      drawBoss(context, true, coreGlow(effects), seconds);
+    });
+  }
+  drawParticles(context, effects.particles);
 }
 
 function drawPlayer(context: CanvasRenderingContext2D, player: Player, seconds: number): void {
@@ -169,6 +197,13 @@ function drawCutIn(context: CanvasRenderingContext2D, progress: number): void {
   context.fillRect(-60, 50, 1080, 260);
   for (let x = -40; x < 1020; x += 70) {
     fillPolygon(context, [[x + 40, 50], [x + 66, 50], [x + 6, 310], [x - 20, 310]], PALETTE.violetShade);
+  }
+  for (const [y, colour] of [[133, PALETTE.cyan], [287, PALETTE.coral]] as const) {
+    fillPolygon(context, [[-60, y], [1020, y - 60], [1020, y - 56], [-60, y + 4]], colour);
+  }
+  for (let x = 700; x < 1020; x += 26) {
+    const y = 263 - (x + 60) / 18;
+    fillPolygon(context, [[x, y], [x + 10, y - 0.6], [x + 4, y + 11], [x - 6, y + 11.6]], PALETTE.violetLight);
   }
   drawAt(
     context,
@@ -246,6 +281,14 @@ function drawBanner(
   const centreX = FIELD.widthPx / 2;
   fillPolygon(context, [[0, 196], [960, 164], [960, 366], [0, 398]], colour);
   fillPolygon(context, [[0, 204], [960, 172], [960, 358], [0, 390]], PALETTE.outline);
+  fillPolygon(context, [[0, 211], [960, 179], [960, 181], [0, 213]], PALETTE.violet);
+  fillPolygon(context, [[0, 381], [960, 349], [960, 351], [0, 383]], PALETTE.violet);
+  for (let i = 0; i < 5; i++) {
+    const x = 24 + i * 18;
+    for (const [left, top] of [[x, 220 - x / 30], [FIELD.widthPx - x - 12, 362 - (FIELD.widthPx - x) / 30]] as const) {
+      fillPolygon(context, [[left + 5, top], [left + 15, top - 0.3], [left + 10, top + 10], [left, top + 10.3]], colour);
+    }
+  }
   drawText(context, heading, centreX, 244, { sizePx: 60, align: 'center', isItalic: true, colour });
   lines.forEach((line, i) => {
     drawText(context, line, centreX, 302 + i * 30, { sizePx: 20, align: 'center' });

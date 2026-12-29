@@ -8,6 +8,17 @@ export interface CelShape {
   readonly shade: Path2D;
   readonly light: Path2D;
   readonly colours: CelColours;
+  readonly marks: readonly CelMark[];
+  /** Whether the outline has to cut off detail that spills over it. */
+  readonly needsClip: boolean;
+}
+
+/** A hard-edged surface detail, such as a panel line or a vent. */
+interface CelMark {
+  readonly path: Path2D;
+  readonly colour: string;
+  /** Draws the path as a line. Without it, the path is filled. */
+  readonly lineWidthPx?: number;
 }
 
 export interface CelColours {
@@ -16,19 +27,31 @@ export interface CelColours {
   readonly light: string;
 }
 
-/** Takes SVG path data. The shadow and highlight may spill over, because the outline clips them. */
+/** Takes SVG path data. The shadow, highlight and marks may spill over, because the outline clips them. */
 export function celShape(
   outline: string,
   shade: string,
   light: string,
   colours: CelColours,
+  marks: readonly (Omit<CelMark, 'path'> & { readonly path: string })[] = [],
 ): CelShape {
   return {
     outline: new Path2D(outline),
     shade: new Path2D(shade),
     light: new Path2D(light),
     colours,
+    marks: marks.map((mark) => ({ ...mark, path: new Path2D(mark.path) })),
+    needsClip: true,
   };
+}
+
+/**
+ * A shape that is drawn without a clip, because clipping is the slowest part of drawing one.
+ * Every detail has to end at the outline. The line around the shape hides an overlap of up to
+ * a third of its width.
+ */
+export function trimmedCelShape(...args: Parameters<typeof celShape>): CelShape {
+  return { ...celShape(...args), needsClip: false };
 }
 
 export function drawCel(
@@ -36,14 +59,24 @@ export function drawCel(
   shape: CelShape,
   outlineWidthPx = 2.5,
 ): void {
-  context.save();
-  context.clip(shape.outline);
   context.fillStyle = shape.colours.base;
   context.fill(shape.outline);
+  context.save();
+  if (shape.needsClip) context.clip(shape.outline);
   context.fillStyle = shape.colours.shade;
   context.fill(shape.shade);
   context.fillStyle = shape.colours.light;
   context.fill(shape.light);
+  for (const { path, colour, lineWidthPx } of shape.marks) {
+    if (lineWidthPx === undefined) {
+      context.fillStyle = colour;
+      context.fill(path);
+    } else {
+      context.strokeStyle = colour;
+      context.lineWidth = lineWidthPx;
+      context.stroke(path);
+    }
+  }
   context.restore();
 
   context.strokeStyle = PALETTE.outline;
@@ -88,6 +121,21 @@ export function fillCircle(
 ): void {
   context.beginPath();
   context.arc(x, y, radiusPx, 0, Math.PI * 2);
+  context.fillStyle = colour;
+  context.fill();
+}
+
+/** Fills circles of one colour together, which is much faster than one at a time. */
+export function fillCircles(
+  context: CanvasRenderingContext2D,
+  circles: readonly (readonly [x: number, y: number, radiusPx: number])[],
+  colour: string,
+): void {
+  context.beginPath();
+  for (const [x, y, radiusPx] of circles) {
+    context.moveTo(x + radiusPx, y);
+    context.arc(x, y, radiusPx, 0, Math.PI * 2);
+  }
   context.fillStyle = colour;
   context.fill();
 }
