@@ -37,7 +37,7 @@ export interface Trigger {
 }
 
 export function updatePlayer(player: Player, input: Input, trigger: Trigger): PlayerUpdate {
-  const moved = move(player, input);
+  const moved = movePlayer(player, input);
   const rested: Player = {
     ...moved,
     shotCooldownSeconds: countDown(player.shotCooldownSeconds),
@@ -92,7 +92,7 @@ function fireWeapon({ weapon, volleyId }: Trigger, from: Point): Shot[] {
   }));
 }
 
-function move(player: Player, input: Input): Player {
+export function movePlayer(player: Player, input: Input): Player {
   const length = Math.max(1, Math.hypot(input.moveX, input.moveY));
   const distancePx = (PLAYER.speedPxPerSecond * STEP_SECONDS) / length;
   return {
