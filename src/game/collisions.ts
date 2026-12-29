@@ -1,4 +1,4 @@
-import { BEAM, ENEMIES, PLAYER, SHOT } from './config';
+import { BEAM, ENEMIES, PLAYER, WEAPONS } from './config';
 import type { SizePx } from './config';
 import { projectileSize } from './projectiles';
 import type { Enemy, GameEvent, Player, Point, Projectile } from './types';
@@ -14,10 +14,13 @@ export interface EnemyHits {
   readonly enemies: readonly Enemy[];
   readonly projectiles: readonly Projectile[];
   readonly points: number;
+  readonly destroyed: readonly Enemy[];
+  /** Volleys that hit an enemy in this step. A volley can be listed more than once. */
+  readonly hitVolleyIds: readonly number[];
   readonly events: readonly GameEvent[];
 }
 
-/** Applies the player's shots and beams to the enemies. A shot stops at the first enemy it meets. */
+/** Applies the player's shots and beams to the enemies. Most shots stop at the first enemy they meet. */
 export function hitEnemies(
   startingEnemies: readonly Enemy[],
   startingProjectiles: readonly Projectile[],
@@ -25,6 +28,8 @@ export function hitEnemies(
   let enemies = startingEnemies;
   let points = 0;
   const projectiles: Projectile[] = [];
+  const destroyed: Enemy[] = [];
+  const hitVolleyIds: number[] = [];
   const events: GameEvent[] = [];
 
   const damage = (target: Enemy, amount: number): void => {
@@ -37,6 +42,7 @@ export function hitEnemies(
     const { points: reward, size } = ENEMIES[target.kind];
     enemies = enemies.filter((enemy) => enemy.id !== target.id);
     points += reward;
+    destroyed.push(target);
     events.push({ kind: 'explosion', x: target.x, y: target.y, sizePx: size.widthPx });
   };
 
@@ -50,9 +56,12 @@ export function hitEnemies(
       overlaps(projectile, projectileSize(projectile), enemy, ENEMIES[enemy.kind].size),
     );
 
-    if (projectile.kind === 'beam') {
+    if (touched.length > 0) hitVolleyIds.push(projectile.volleyId);
+
+    const weapon = projectile.kind === 'shot' ? WEAPONS[projectile.weapon] : undefined;
+    if (weapon === undefined || weapon.isPiercing) {
       const newlyHit = touched.filter((enemy) => !projectile.hitEnemyIds.includes(enemy.id));
-      for (const enemy of newlyHit) damage(enemy, BEAM.damage);
+      for (const enemy of newlyHit) damage(enemy, weapon?.damage ?? BEAM.damage);
       projectiles.push({
         ...projectile,
         hitEnemyIds: [...projectile.hitEnemyIds, ...newlyHit.map((enemy) => enemy.id)],
@@ -63,15 +72,26 @@ export function hitEnemies(
     const [first, ...others] = touched;
     if (first === undefined) {
       projectiles.push(projectile);
-    } else {
-      damage(
-        others.reduce((leftmost, enemy) => (enemy.x < leftmost.x ? enemy : leftmost), first),
-        SHOT.damage,
+      continue;
+    }
+    const target = others.reduce(
+      (leftmost, enemy) => (enemy.x < leftmost.x ? enemy : leftmost),
+      first,
+    );
+    damage(target, weapon.damage);
+    if (weapon.splash !== undefined) {
+      const { radiusPx, damage: splashDamage } = weapon.splash;
+      events.push({ kind: 'shellBurst', x: target.x, y: target.y, radiusPx });
+      const splashed = enemies.filter(
+        (enemy) =>
+          enemy.id !== target.id &&
+          Math.hypot(enemy.x - target.x, enemy.y - target.y) <= radiusPx,
       );
+      for (const enemy of splashed) damage(enemy, splashDamage);
     }
   }
 
-  return { enemies, projectiles, points, events };
+  return { enemies, projectiles, points, destroyed, hitVolleyIds, events };
 }
 
 /** True when a bullet or an enemy touches a player who can be hurt. */

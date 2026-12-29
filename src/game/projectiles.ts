@@ -1,11 +1,11 @@
-import { BEAM, BULLET, FIELD, SHOT, STEP_SECONDS } from './config';
+import { BEAM, BULLET, FIELD, STEP_SECONDS, WEAPONS } from './config';
 import type { SizePx } from './config';
-import type { Bullet, Point, Projectile } from './types';
+import type { Bullet, Point, Projectile, Shot } from './types';
 
 export function projectileSize(projectile: Projectile): SizePx {
   switch (projectile.kind) {
     case 'shot':
-      return SHOT.size;
+      return WEAPONS[projectile.weapon].size;
     case 'beam':
       return BEAM.size;
     case 'bullet':
@@ -13,15 +13,24 @@ export function projectileSize(projectile: Projectile): SizePx {
   }
 }
 
-/** Moves everything by one step and drops whatever has left the field. */
-export function moveProjectiles(projectiles: readonly Projectile[]): Projectile[] {
-  return projectiles.map(moveProjectile).filter(isInField);
+/**
+ * Moves everything by one step and drops whatever has left the field or run out of range.
+ * Shots that can turn do so towards the targets.
+ */
+export function moveProjectiles(
+  projectiles: readonly Projectile[],
+  targets: readonly Point[],
+): Projectile[] {
+  return projectiles
+    .map((projectile) => moveProjectile(projectile, targets))
+    .filter(isInField)
+    .filter(hasRangeLeft);
 }
 
-function moveProjectile(projectile: Projectile): Projectile {
+function moveProjectile(projectile: Projectile, targets: readonly Point[]): Projectile {
   switch (projectile.kind) {
     case 'shot':
-      return { ...projectile, x: projectile.x + SHOT.speedPxPerSecond * STEP_SECONDS };
+      return moveShot(turnShot(projectile, targets));
     case 'beam':
       return { ...projectile, x: projectile.x + BEAM.speedPxPerSecond * STEP_SECONDS };
     case 'bullet':
@@ -31,6 +40,40 @@ function moveProjectile(projectile: Projectile): Projectile {
         y: projectile.y + projectile.velocityYPxPerSecond * STEP_SECONDS,
       };
   }
+}
+
+/** Turns a shot towards the nearest target ahead of it, as far as its weapon allows in one step. */
+function turnShot(shot: Shot, targets: readonly Point[]): Shot {
+  const { turnDegreesPerSecond, speedPxPerSecond } = WEAPONS[shot.weapon];
+  if (turnDegreesPerSecond === 0) return shot;
+
+  const distancePx = (target: Point): number => Math.hypot(target.x - shot.x, target.y - shot.y);
+  const [nearest] = targets
+    .filter((target) => target.x > shot.x)
+    .sort((a, b) => distancePx(a) - distancePx(b));
+  if (nearest === undefined) return shot;
+
+  // Both angles stay between straight up and straight down, so their difference needs no wrapping.
+  const heading = Math.atan2(shot.velocityYPxPerSecond, shot.velocityXPxPerSecond);
+  const wanted = Math.atan2(nearest.y - shot.y, nearest.x - shot.x);
+  const limit = ((turnDegreesPerSecond * Math.PI) / 180) * STEP_SECONDS;
+  const turn = Math.max(-limit, Math.min(limit, wanted - heading));
+  return { ...shot, ...velocityAtAngle(heading + turn, speedPxPerSecond) };
+}
+
+function moveShot(shot: Shot): Shot {
+  const xPx = shot.velocityXPxPerSecond * STEP_SECONDS;
+  const yPx = shot.velocityYPxPerSecond * STEP_SECONDS;
+  return {
+    ...shot,
+    x: shot.x + xPx,
+    y: shot.y + yPx,
+    rangeLeftPx: shot.rangeLeftPx - Math.hypot(xPx, yPx),
+  };
+}
+
+function hasRangeLeft(projectile: Projectile): boolean {
+  return projectile.kind !== 'shot' || projectile.rangeLeftPx > 0;
 }
 
 function isInField(projectile: Projectile): boolean {
@@ -47,13 +90,24 @@ export function aimedBullet(from: Point, target: Point, speedPxPerSecond: number
   return bulletAtAngle(from, Math.atan2(target.y - from.y, target.x - from.x), speedPxPerSecond);
 }
 
+export interface Velocity {
+  readonly velocityXPxPerSecond: number;
+  readonly velocityYPxPerSecond: number;
+}
+
 /** An angle of 0 points right, and a positive angle turns towards the bottom of the screen. */
+export function velocityAtAngle(angleRadians: number, speedPxPerSecond: number): Velocity {
+  return {
+    velocityXPxPerSecond: Math.cos(angleRadians) * speedPxPerSecond,
+    velocityYPxPerSecond: Math.sin(angleRadians) * speedPxPerSecond,
+  };
+}
+
 export function bulletAtAngle(from: Point, angleRadians: number, speedPxPerSecond: number): Bullet {
   return {
     kind: 'bullet',
     x: from.x,
     y: from.y,
-    velocityXPxPerSecond: Math.cos(angleRadians) * speedPxPerSecond,
-    velocityYPxPerSecond: Math.sin(angleRadians) * speedPxPerSecond,
+    ...velocityAtAngle(angleRadians, speedPxPerSecond),
   };
 }

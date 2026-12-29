@@ -1,5 +1,5 @@
 import { overlaps } from './collisions';
-import { BEAM, BOSS, BULLET, FIELD, PLAYER, SHOT, STEP_SECONDS } from './config';
+import { BEAM, BOSS, BULLET, FIELD, PLAYER, STEP_SECONDS, WEAPONS } from './config';
 import { aimedBullet, bulletAtAngle, projectileSize } from './projectiles';
 import { countDown } from './timers';
 import type { Boss, Bullet, GameEvent, Player, Point, Projectile } from './types';
@@ -72,7 +72,7 @@ export function hitBoss(boss: Boss, startingProjectiles: readonly Projectile[]):
     const size = projectileSize(projectile);
     const noseX = projectile.x + size.widthPx / 2;
     if (overlaps(projectile, size, core, BOSS.core)) {
-      health -= projectile.kind === 'beam' ? BEAM.damage : SHOT.damage;
+      health -= projectile.kind === 'beam' ? BEAM.damage : WEAPONS[projectile.weapon].damage;
       events.push({ kind: 'coreHit', x: noseX, y: projectile.y, by: projectile.kind });
       return false;
     }

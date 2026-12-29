@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
-import { BOSS, FIELD } from './config';
+import { BOSS, FIELD, WEAPON_ORDER, WEAPONS } from './config';
 import { createPlayer } from './player';
 import { createRun, step } from './step';
-import { inputWith } from './testHelpers';
-import type { Beam, Boss, Bullet, Run, Shot } from './types';
+import { inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import type { Beam, Boss, Bullet, Run } from './types';
 
 const PLAYER_POSITION = { x: 140, y: 420 };
 const arrived: Boss = { ...createBoss(), x: BOSS.arrivalXPx };
 const core = bossCore(arrived);
 const coreFrontX = core.x - BOSS.core.widthPx / 2;
-const shotAtCore: Shot = { kind: 'shot', x: coreFrontX, y: core.y };
-const beamAtCore: Beam = { kind: 'beam', x: coreFrontX, y: core.y, hitEnemyIds: [] };
+const shotAtCore = shotWith({ x: coreFrontX, y: core.y });
+const beamAtCore: Beam = { kind: 'beam', volleyId: 0, x: coreFrontX, y: core.y, hitEnemyIds: [] };
 
 function advance(start: Boss, steps: number): { boss: Boss; ys: number[]; volleys: (readonly Bullet[])[] } {
   let boss = start;
@@ -73,8 +73,21 @@ describe('damage', () => {
     });
   });
 
+  it.each([
+    ['pulse', 1],
+    ['trident', 1],
+    ['rail', 7],
+    ['seeker', 2],
+    ['burst', 4],
+    ['arc', 3],
+  ] as const)('is, for %s, %i', (weapon, damage) => {
+    const { boss, projectiles } = hitBoss(arrived, [{ ...shotAtCore, weapon }]);
+    expect(boss.health).toBe(BOSS.health - damage);
+    expect(projectiles).toEqual([]);
+  });
+
   it('is nothing when the hull stops the shot', () => {
-    const shotAtHull: Shot = { kind: 'shot', x: arrived.x - BOSS.hull.widthPx / 2, y: arrived.y + 80 };
+    const shotAtHull = shotWith({ x: arrived.x - BOSS.hull.widthPx / 2, y: arrived.y + 80 });
     const result = hitBoss(arrived, [shotAtHull]);
     expect(result.boss.health).toBe(BOSS.health);
     expect(result.projectiles).toEqual([]);
@@ -82,7 +95,7 @@ describe('damage', () => {
   });
 
   it('leaves shots that miss, and the boss\'s own bullets, alone', () => {
-    const miss: Shot = { kind: 'shot', x: arrived.x, y: arrived.y + 200 };
+    const miss = shotWith({ x: arrived.x, y: arrived.y + 200 });
     const [bullet] = advance(arrived, 96).volleys[0] ?? [];
     if (bullet === undefined) throw new Error('Expected a bullet');
     expect(hitBoss(arrived, [miss, bullet]).projectiles).toEqual([miss, bullet]);
@@ -127,6 +140,28 @@ describe('half health', () => {
 });
 
 describe('in a run', () => {
+  it.each(WEAPON_ORDER)('a %s shot reaches the core from in front of it', (weapon) => {
+    const run: Run = {
+      ...createRun(1),
+      projectiles: [shotWith({ weapon, x: coreFrontX - 150, y: core.y })],
+      phase: { kind: 'boss', boss: arrived },
+    };
+    const { state } = playSteps(run, inputWith(), 30);
+    expect(runOf(state).phase).toMatchObject({
+      boss: { health: BOSS.health - WEAPONS[weapon].damage },
+    });
+  });
+
+  it('a seeker turns towards the core', () => {
+    const run: Run = {
+      ...createRun(1),
+      projectiles: [shotWith({ weapon: 'seeker', x: 300, y: core.y - 150 })],
+      phase: { kind: 'boss', boss: arrived },
+    };
+    const { state } = playSteps(run, inputWith(), 90);
+    expect(runOf(state).phase).toMatchObject({ boss: { health: BOSS.health - 2 } });
+  });
+
   const lastHit: Run = {
     ...createRun(1),
     score: 1000,

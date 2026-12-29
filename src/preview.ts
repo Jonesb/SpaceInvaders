@@ -1,7 +1,8 @@
 import { createBoss } from './game/boss';
-import { BOSS, STEP_SECONDS } from './game/config';
+import { BOSS, STEP_SECONDS, WEAPON_ORDER } from './game/config';
+import { createPlayer } from './game/player';
 import { createRun, createTitle, pause, step } from './game/step';
-import type { GameState, Input, NextPhase, Player, Run } from './game/types';
+import type { GameState, Input, NextPhase, Player, Run, WeaponKind } from './game/types';
 import { WAVES } from './game/waves';
 import { startLoop } from './loop';
 import { advanceView, createView, drawScene, fitCanvas } from './render/scene';
@@ -38,6 +39,8 @@ const IDLE: Input = {
   charge: false,
   confirm: false,
   pause: false,
+  nextWeapon: false,
+  previousWeapon: false,
 };
 const FIRE: Input = { ...IDLE, fire: true };
 const CHARGE: Input = { ...IDLE, charge: true };
@@ -56,13 +59,47 @@ function playFrom(name: string, start: GameState, input: Input, seconds: number)
 }
 
 /** A run that is about to enter a phase. Spare lives keep it going for as long as a screen needs. */
-function runBefore(next: NextPhase): GameState {
+function runBefore(next: NextPhase, changes: Partial<Run> = {}): GameState {
   const run: Run = {
     ...createRun(7),
     phase: { kind: 'intermission', secondsLeft: STEP_SECONDS, next },
+    ...changes,
   };
   return { kind: 'playing', run };
 }
+
+/** How long each weapon fires before its still, so that the still shows its shots. */
+const FIRING_SECONDS: Readonly<Record<WeaponKind, number>> = {
+  pulse: 2.4,
+  trident: 2.4,
+  rail: 1.95,
+  seeker: 2.4,
+  burst: 2.7,
+  arc: 2.4,
+};
+
+/** The arc reaches only 200 px, so its ship starts close to the formation. */
+function firing(selected: WeaponKind): Screen {
+  const start = runBefore(
+    { kind: 'wave', waveIndex: 3 },
+    {
+      arsenal: { owned: WEAPON_ORDER, selected },
+      player: { ...createPlayer(), x: selected === 'arc' ? 420 : 140 },
+    },
+  );
+  return playFrom(`Weapon: ${selected}`, start, FIRE, FIRING_SECONDS[selected]);
+}
+
+const allPickups = runBefore(
+  { kind: 'wave', waveIndex: 1 },
+  {
+    pickups: WEAPON_ORDER.filter((weapon) => weapon !== 'pulse').map((weapon, i) => ({
+      weapon,
+      x: 560 + (i % 2) * 90,
+      y: 120 + i * 84,
+    })),
+  },
+);
 
 /** A boss fight with the player in line with the core, so that the first shot or beam hits it. */
 function bossFight(health: number, player: Partial<Player> = {}): GameState {
@@ -87,8 +124,16 @@ const screens: readonly Screen[] = [
     playFrom(`Wave ${waveIndex + 1}`, runBefore({ kind: 'wave', waveIndex }), FIRE, 2.4),
   ),
   playFrom('Full charge', runBefore({ kind: 'wave', waveIndex: 0 }), CHARGE, 1.8),
+  ...WEAPON_ORDER.map(firing),
+  playFrom('All pickups', allPickups, IDLE, 2),
   playFrom('Boss cut-in', toBoss, IDLE, 0.9),
   playFrom('Boss', toBoss, FIRE, 4.6),
+  playFrom(
+    'Boss with every weapon',
+    runBefore({ kind: 'boss' }, { arsenal: { owned: WEAPON_ORDER, selected: 'seeker' } }),
+    FIRE,
+    4.6,
+  ),
   { ...paused, state: pause(paused.state) },
   playFrom('Game over', { kind: 'gameOver', score: 4200, seed: 1 }, IDLE, 1),
   playFrom('Victory', { kind: 'victory', score: 15250, seed: 1 }, IDLE, 1),

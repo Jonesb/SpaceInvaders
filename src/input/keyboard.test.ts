@@ -92,11 +92,13 @@ describe('taps', () => {
   });
 });
 
-describe('Enter and pause', () => {
+describe('Enter, pause and switching weapon', () => {
   it.each([
     ['Enter', { confirm: true }],
     ['KeyP', { pause: true }],
     ['Escape', { pause: true }],
+    ['KeyE', { nextWeapon: true }],
+    ['KeyQ', { previousWeapon: true }],
   ] as const)('%s counts once per press, even when held', (code, expected) => {
     const { keyboard, down, up } = setUp();
     down(code);

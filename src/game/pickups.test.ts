@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import { createArsenal } from './arsenal';
+import { FIELD, PLAYER, WEAPON_ORDER } from './config';
+import { createPerformance } from './performance';
+import { collectPickups, dropChance, movePickups, rollForPickup } from './pickups';
+import { createPlayer } from './player';
+import { createRun } from './step';
+import { bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import type { Performance, Pickup, Run, WeaponKind } from './types';
+import { createWave } from './waves';
+
+const performanceOf = (hitRate: number, killSpeed: number): Performance => ({
+  ...createPerformance(),
+  hitRate,
+  killSpeed,
+});
+const best = performanceOf(1, 1);
+const pickupAt = (x: number, y: number, weapon: WeaponKind = 'arc'): Pickup => ({ x, y, weapon });
+
+describe('drop chance', () => {
+  it('is 0 at a hit rate of 35% or below, and for slow kills', () => {
+    expect(dropChance(performanceOf(0.35, 1))).toBe(0);
+    expect(dropChance(performanceOf(0.1, 1))).toBe(0);
+    expect(dropChance(performanceOf(1, 0))).toBe(0);
+  });
+
+  it('peaks at 8%, from a hit rate of 85%', () => {
+    expect(dropChance(performanceOf(0.85, 1))).toBeCloseTo(0.08);
+    expect(dropChance(best)).toBeCloseTo(0.08);
+  });
+
+  it('needs both accuracy and speed', () => {
+    expect(dropChance(performanceOf(0.6, 0.5))).toBeCloseTo(0.02);
+  });
+
+  it('never falls when either score improves', () => {
+    const scores = Array.from({ length: 21 }, (_, i) => i / 20);
+    for (const fixed of scores) {
+      const byAccuracy = scores.map((score) => dropChance(performanceOf(score, fixed)));
+      const bySpeed = scores.map((score) => dropChance(performanceOf(fixed, score)));
+      expect(byAccuracy).toEqual([...byAccuracy].sort((a, b) => a - b));
+      expect(bySpeed).toEqual([...bySpeed].sort((a, b) => a - b));
+    }
+  });
+});
+
+describe('a roll', () => {
+  const destroyed = [enemyWith({ x: 500, y: 200 })];
+  const roll = (seed: number, owned: readonly WeaponKind[] = ['pulse']) =>
+    rollForPickup({ pickups: [], seed, owned, destroyed, performance: best });
+  const seeds = Array.from({ length: 4000 }, (_, i) => i * 7919);
+
+  it('drops as often as the chance says, where the enemy was, and evenly between missing weapons', () => {
+    const drops = seeds.flatMap((seed) => roll(seed, ['pulse', 'rail']).pickups);
+    expect(drops.length / seeds.length).toBeGreaterThan(0.065);
+    expect(drops.length / seeds.length).toBeLessThan(0.095);
+    expect(drops.every(({ x, y }) => x === 500 && y === 200)).toBe(true);
+    for (const weapon of ['trident', 'seeker', 'burst', 'arc']) {
+      const share = drops.filter((drop) => drop.weapon === weapon).length / drops.length;
+      expect(share).toBeGreaterThan(0.17);
+      expect(share).toBeLessThan(0.33);
+    }
+  });
+
+  it('never drops a weapon the player holds', () => {
+    const drops = seeds.flatMap((seed) => roll(seed, ['pulse', 'trident', 'rail', 'seeker']).pickups);
+    expect(new Set(drops.map((drop) => drop.weapon))).toEqual(new Set(['burst', 'arc']));
+  });
+
+  it('moves the seed on even when nothing drops', () => {
+    const empty = seeds.map((seed) => ({ seed, result: roll(seed) })).find(({ result }) => result.pickups.length === 0);
+    expect(empty?.result.seed).not.toBe(empty?.seed);
+  });
+
+  it('is skipped when a pickup is on the field or every weapon is held', () => {
+    const pickups = [pickupAt(300, 300)];
+    for (const seed of seeds.slice(0, 200)) {
+      expect(rollForPickup({ pickups, seed, owned: ['pulse'], destroyed, performance: best })).toEqual({ pickups, seed });
+      expect(roll(seed, WEAPON_ORDER)).toEqual({ pickups: [], seed });
+    }
+  });
+
+  it('leaves at most one pickup, however many enemies are destroyed at once', () => {
+    const crowd = Array.from({ length: 200 }, (_, id) => enemyWith({ id }));
+    const { pickups } = rollForPickup({ pickups: [], seed: 1, owned: ['pulse'], destroyed: crowd, performance: best });
+    expect(pickups).toHaveLength(1);
+  });
+});
+
+describe('movement', () => {
+  it('drifts left at 110 px/s, and off the left edge if nobody catches it', () => {
+    let pickups: Pickup[] = [pickupAt(500, 200)];
+    for (let i = 0; i < 60; i++) pickups = movePickups(pickups);
+    expect(pickups[0]?.x).toBeCloseTo(390);
+    for (let i = 0; i < 240; i++) pickups = movePickups(pickups);
+    expect(pickups).toEqual([]);
+  });
+});
+
+describe('collecting', () => {
+  const player = createPlayer();
+
+  it('takes any touch of the drawn ship, and leaves the selected weapon alone', () => {
+    // The pickup reaches the ship's drawing but not its hitbox.
+    const pickup = pickupAt(player.x, player.y + 33);
+    expect(collectPickups({ pickups: [pickup], player, arsenal: createArsenal() })).toEqual({
+      pickups: [],
+      arsenal: { owned: ['pulse', 'arc'], selected: 'pulse' },
+      events: [{ kind: 'weaponCollected', ...pickup }],
+    });
+  });
+
+  it('needs a touch', () => {
+    const pickups = [pickupAt(player.x, player.y + 34)];
+    const arsenal = createArsenal();
+    expect(collectPickups({ pickups, player, arsenal })).toEqual({ pickups, arsenal, events: [] });
+  });
+});
+
+describe('in a run', () => {
+  /** A skilled player's run with one enemy about to be destroyed. */
+  function aboutToKill(seed: number): Run {
+    const { formation } = createWave(0);
+    return {
+      ...createRun(seed),
+      performance: best,
+      enemies: [enemyWith({ id: 1 }), enemyWith({ id: 2, y: 400 })],
+      projectiles: [shotWith()],
+      phase: { kind: 'wave', waveIndex: 0, formation },
+    };
+  }
+  const dropFor = (seed: number): readonly Pickup[] =>
+    runOf(playSteps(aboutToKill(seed), inputWith(), 1).state).pickups;
+
+  it('drops the same weapon for the same seed, and not always the same one', () => {
+    const seeds = Array.from({ length: 400 }, (_, i) => i);
+    const drops = seeds.map(dropFor);
+    expect(seeds.map(dropFor)).toEqual(drops);
+    expect(new Set(drops.flat().map((drop) => drop.weapon)).size).toBe(5);
+  });
+
+  it('drops nothing for a player who has not hit much yet', () => {
+    const seeds = Array.from({ length: 400 }, (_, i) => i);
+    const drops = seeds.flatMap((seed) => {
+      const run = { ...aboutToKill(seed), performance: createPerformance() };
+      return runOf(playSteps(run, inputWith(), 1).state).pickups;
+    });
+    expect(drops).toEqual([]);
+  });
+
+  it('is caught between waves too, and reports it', () => {
+    const run: Run = { ...createRun(1), pickups: [pickupAt(PLAYER.startXPx + 60, PLAYER.startYPx)] };
+    const { state, events } = playSteps(run, inputWith(), 30);
+    expect(runOf(state)).toMatchObject({
+      pickups: [],
+      arsenal: { owned: ['pulse', 'arc'], selected: 'pulse' },
+    });
+    expect(events).toMatchObject([{ kind: 'weaponCollected', weapon: 'arc' }]);
+  });
+
+  it('stays on the field when a life is lost', () => {
+    const run = createRun(1);
+    const hit: Run = {
+      ...run,
+      pickups: [pickupAt(FIELD.widthPx / 2, 100)],
+      projectiles: [bulletAt(run.player.x, run.player.y)],
+    };
+    expect(runOf(playSteps(hit, inputWith(), 1).state)).toMatchObject({
+      lives: 2,
+      pickups: [{ weapon: 'arc' }],
+    });
+  });
+});

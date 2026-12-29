@@ -19,7 +19,7 @@ To add or change a dependency, use npm 10.9.4: `npx --yes npm@10.9.4 install <pa
 
 Randomness comes from `nextRandom` in `rng.ts`, with the seed kept in the state, so the same seed and inputs always give the same game.
 
-Tests sit beside the code they cover, as `name.test.ts`. `playthrough.test.ts` plays whole games, so run it after changing a tuning number.
+Tests sit beside the code they cover, as `name.test.ts`. `playthrough.test.ts` plays whole games. `pickupRates.test.ts` checks how many weapons players of three skill levels collect, using the simulated players in `testPlayers.ts`. Run both after changing a tuning number.
 
 ## Artwork
 

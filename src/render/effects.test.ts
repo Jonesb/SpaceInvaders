@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS, SHOT, STEP_SECONDS } from '../game/config';
+import { BOSS, STEP_SECONDS, WEAPONS } from '../game/config';
 import type { GameEvent } from '../game/types';
 import {
   advanceEffects,
@@ -57,6 +57,22 @@ describe('particles', () => {
   });
 });
 
+describe('a shell burst', () => {
+  it('is one ring as wide as its splash, with no flash', () => {
+    const burst: GameEvent = { kind: 'shellBurst', x: 300, y: 200, radiusPx: 72 };
+    const { particles } = advanceEffects(NO_EFFECTS, [burst], STEP_SECONDS);
+    expect(particles).toMatchObject([{ kind: 'ring', x: 300, y: 200, sizePx: 72 }]);
+  });
+});
+
+describe('collecting a weapon', () => {
+  it('is one ring, with no flash', () => {
+    const collected: GameEvent = { kind: 'weaponCollected', x: 300, y: 200, weapon: 'arc' };
+    const { particles } = advanceEffects(NO_EFFECTS, [collected], STEP_SECONDS);
+    expect(particles).toMatchObject([{ kind: 'ring', x: 300, y: 200 }]);
+  });
+});
+
 const shotHit: GameEvent = { kind: 'coreHit', x: 720, y: 290, by: 'shot' };
 const beamHit: GameEvent = { kind: 'coreHit', x: 720, y: 290, by: 'beam' };
 const angered: GameEvent = { kind: 'bossAngered', x: 734, y: 288 };
@@ -72,7 +88,7 @@ function flashesIn(particles: readonly Particle[]): readonly Particle[] {
 
 /** Refreshes the core with a shot as often as holding fire does. */
 function rapidFire(hits: number, onStep: (effects: Effects) => void): Effects {
-  const intervalSteps = Math.round(SHOT.intervalSeconds / STEP_SECONDS);
+  const intervalSteps = Math.round(WEAPONS.pulse.intervalSeconds / STEP_SECONDS);
   let effects = NO_EFFECTS;
   for (let i = 0; i < hits * intervalSteps; i++) {
     effects = advanceEffects(effects, i % intervalSteps === 0 ? [shotHit] : [], STEP_SECONDS);
@@ -117,7 +133,7 @@ describe('core hits', () => {
     const lastHit = rapidFire(6, (effects) => glows.add(coreGlow(effects)));
     expect(glows).toEqual(new Set([1]));
 
-    const secondsSinceHit = SHOT.intervalSeconds - STEP_SECONDS;
+    const secondsSinceHit = WEAPONS.pulse.intervalSeconds - STEP_SECONDS;
     expect(coreGlow(wait(lastHit, 0.3 - secondsSinceHit))).toBeGreaterThan(0);
     expect(coreGlow(wait(lastHit, 0.35 - secondsSinceHit))).toBe(0);
   });
