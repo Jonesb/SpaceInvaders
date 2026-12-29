@@ -1,6 +1,7 @@
-import { ENEMIES } from './config';
+import { ENEMIES, WEAPONS } from './config';
+import { velocityAtAngle } from './projectiles';
 import { step } from './step';
-import type { Bullet, Enemy, GameEvent, GameState, Input, Run } from './types';
+import type { Bullet, Enemy, GameEvent, GameState, Input, Run, Shot } from './types';
 
 export function inputWith(changes: Partial<Input> = {}): Input {
   return {
@@ -10,6 +11,8 @@ export function inputWith(changes: Partial<Input> = {}): Input {
     charge: false,
     confirm: false,
     pause: false,
+    nextWeapon: false,
+    previousWeapon: false,
     ...changes,
   };
 }
@@ -17,6 +20,23 @@ export function inputWith(changes: Partial<Input> = {}): Input {
 export function enemyWith(changes: Partial<Enemy> = {}): Enemy {
   const kind = changes.kind ?? 'drone';
   return { id: 0, kind, x: 600, y: 288, row: 0, health: ENEMIES[kind].health, isDiving: false, ...changes };
+}
+
+/** A shot flying straight right, as its weapon fires it. */
+export function shotWith(changes: Partial<Shot> = {}): Shot {
+  const weapon = changes.weapon ?? 'pulse';
+  const { speedPxPerSecond, rangePx } = WEAPONS[weapon];
+  return {
+    kind: 'shot',
+    weapon,
+    volleyId: 0,
+    x: 600,
+    y: 288,
+    ...velocityAtAngle(0, speedPxPerSecond),
+    rangeLeftPx: rangePx,
+    hitEnemyIds: [],
+    ...changes,
+  };
 }
 
 export function bulletAt(x: number, y: number): Bullet {

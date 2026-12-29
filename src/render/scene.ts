@@ -1,6 +1,7 @@
 import { isBossAngry } from '../game/boss';
 import { BEAM, FIELD, INTERMISSION_SECONDS, PLAYER, STEP_SECONDS } from '../game/config';
 import type { GameEvent, GameState, Player, Run } from '../game/types';
+import { drawPickup, drawWeaponName } from './arsenal';
 import { drawBackground, drawSpeedLines } from './background';
 import { drawBoss } from './boss';
 import {
@@ -100,6 +101,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
     drawSpeedLines(context, seconds, Math.sin(progress * Math.PI));
   }
   drawDefenceLine(context);
+  drawWeaponName(context, run.arsenal.selected);
 
   for (const projectile of run.projectiles) {
     if (projectile.kind === 'bullet') continue;
@@ -116,6 +118,11 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   for (const enemy of run.enemies) {
     drawAt(context, enemy.x, enemy.y, () => {
       drawEnemyShip(context, enemy, seconds);
+    });
+  }
+  for (const pickup of run.pickups) {
+    drawAt(context, pickup.x, pickup.y, () => {
+      drawPickup(context, pickup);
     });
   }
   drawPlayer(context, run.player, view);
@@ -222,7 +229,8 @@ function drawCutIn(context: CanvasRenderingContext2D, progress: number): void {
 
 const CONTROLS = [
   ['Arrows / WASD', 'Move'],
-  ['Space', 'Rapid fire'],
+  ['Space', 'Fire'],
+  ['Q / E', 'Switch weapon'],
   ['X / K', 'Hold to charge, release to fire'],
   ['P / Esc', 'Pause'],
 ] as const;
@@ -260,7 +268,7 @@ function drawTitle(context: CanvasRenderingContext2D, seconds: number): void {
   drawText(context, 'it reaches the defence line', 224, 244, { sizePx: 16, colour: PALETTE.mutedText });
 
   CONTROLS.forEach(([keys, action], i) => {
-    const y = 320 + i * 30;
+    const y = 314 + i * 28;
     drawText(context, keys, 48, y, { sizePx: 16, colour: PALETTE.cyan });
     drawText(context, action, 208, y, { sizePx: 16 });
   });

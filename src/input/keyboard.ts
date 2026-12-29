@@ -1,6 +1,16 @@
 import type { Input } from '../game/types';
 
-type Action = 'left' | 'right' | 'up' | 'down' | 'fire' | 'charge' | 'confirm' | 'pause';
+type Action =
+  | 'left'
+  | 'right'
+  | 'up'
+  | 'down'
+  | 'fire'
+  | 'charge'
+  | 'confirm'
+  | 'pause'
+  | 'nextWeapon'
+  | 'previousWeapon';
 
 const ACTION_BY_CODE: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['ArrowLeft', 'left'],
@@ -17,6 +27,8 @@ const ACTION_BY_CODE: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['Enter', 'confirm'],
   ['KeyP', 'pause'],
   ['Escape', 'pause'],
+  ['KeyE', 'nextWeapon'],
+  ['KeyQ', 'previousWeapon'],
 ]);
 
 export interface Keyboard {
@@ -62,6 +74,8 @@ export function createKeyboard(target: EventTarget): Keyboard {
         charge: active.has('charge'),
         confirm: pressed.has('confirm'),
         pause: pressed.has('pause'),
+        nextWeapon: pressed.has('nextWeapon'),
+        previousWeapon: pressed.has('previousWeapon'),
       };
       pressed.clear();
       return input;

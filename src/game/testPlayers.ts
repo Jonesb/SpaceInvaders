@@ -1,0 +1,256 @@
+import { bossCore } from './boss';
+import { overlaps } from './collisions';
+import { BOSS, DIVE, ENEMIES, PLAYER, STEP_SECONDS, WEAPONS } from './config';
+import type { SizePx } from './config';
+import { movePlayer } from './player';
+import { projectileSize } from './projectiles';
+import { nextRandom } from './rng';
+import { inputWith } from './testHelpers';
+import type { Input, Player, Point, Run, WeaponKind } from './types';
+
+export interface Skill {
+  readonly aimIntervalSteps: number;
+  /** The aim is off by up to this much, either way. */
+  readonly aimErrorPx: number;
+  /** How much of the target's movement the aim allows for, from 0 to 1. */
+  readonly leadShare: number;
+  /** Fires only this close to the aim. */
+  readonly fireWithinPx: number;
+  readonly lookAheadSteps: number;
+  readonly noticeChance: number;
+  readonly dodgeIntervalSteps: number;
+  readonly chaseChance: number;
+}
+
+export const SKILLS = {
+  weak: {
+    aimIntervalSteps: 30,
+    aimErrorPx: 50,
+    leadShare: 0,
+    fireWithinPx: Infinity,
+    lookAheadSteps: 14,
+    noticeChance: 0.3,
+    dodgeIntervalSteps: 6,
+    chaseChance: 0.5,
+  },
+  average: {
+    aimIntervalSteps: 15,
+    aimErrorPx: 18,
+    leadShare: 0.8,
+    fireWithinPx: 28,
+    lookAheadSteps: 26,
+    noticeChance: 0.75,
+    dodgeIntervalSteps: 6,
+    chaseChance: 0.8,
+  },
+  strong: {
+    aimIntervalSteps: 4,
+    aimErrorPx: 5,
+    leadShare: 1,
+    fireWithinPx: 12,
+    lookAheadSteps: 45,
+    noticeChance: 1,
+    dodgeIntervalSteps: 2,
+    chaseChance: 1,
+  },
+} as const satisfies Record<string, Skill>;
+
+const HOME_X_PX = PLAYER.startXPx;
+/** Close enough to the boss for the short-range arc. */
+const ARC_BOSS_X_PX = 560;
+const CHASE_FROM_X_PX = 520;
+
+const WAVE_WEAPONS: readonly WeaponKind[] = ['trident', 'seeker', 'burst', 'rail', 'pulse'];
+const BOSS_WEAPONS: readonly WeaponKind[] = ['arc', 'rail', 'seeker', 'pulse'];
+
+const STEP_PX = PLAYER.speedPxPerSecond * STEP_SECONDS;
+/** Stops the ship from shaking around a position that it can't match exactly. */
+const CLOSE_ENOUGH_PX = 4;
+
+const DIRECTIONS: readonly Point[] = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => ({ x, y })));
+
+/** Something moving that costs a life to touch. */
+interface Danger extends Point {
+  readonly size: SizePx;
+  readonly xPerStepPx: number;
+  readonly yPerStepPx: number;
+  readonly isHoming: boolean;
+}
+
+/**
+ * A stand-in for a person, for measuring how often players of different skill get something.
+ * It keeps its own random seed, so the same skill and seed always play the same way.
+ */
+export function createTestPlayer(skill: Skill, startingSeed: number): (run: Run) => Input {
+  let seed = startingSeed;
+  const random = (): number => {
+    const { value, nextSeed } = nextRandom(seed);
+    seed = nextSeed;
+    return value;
+  };
+
+  let stepCount = 0;
+  let previous: Run | undefined;
+  let aimY: number = PLAYER.startYPx;
+  let isChasing = false;
+  let dodge: Point | undefined;
+
+  return (run) => {
+    const { player } = run;
+
+    if (stepCount % skill.aimIntervalSteps === 0) {
+      const target = targetOf(run);
+      if (target !== undefined) {
+        const { speedPxPerSecond } = WEAPONS[run.arsenal.selected];
+        const flightSteps = (target.x - player.x) / (speedPxPerSecond * STEP_SECONDS);
+        const movedPx = movementOf(target, previous).y * flightSteps * skill.leadShare;
+        aimY = target.y + movedPx + (random() * 2 - 1) * skill.aimErrorPx;
+      }
+    }
+
+    const [pickup] = run.pickups;
+    if (pickup !== undefined && previous?.pickups.length === 0) {
+      isChasing = random() < skill.chaseChance;
+    }
+    const isCatching = pickup !== undefined && isChasing && pickup.x < CHASE_FROM_X_PX;
+
+    const weapon = preferredWeapon(run);
+    const goal: Point = {
+      x: run.phase.kind === 'boss' && weapon === 'arc' ? ARC_BOSS_X_PX : HOME_X_PX,
+      y: isCatching ? pickup.y : aimY,
+    };
+
+    if (stepCount % skill.dodgeIntervalSteps === 0) {
+      dodge =
+        random() < skill.noticeChance
+          ? chooseDodge(player, goal, dangersIn(run, previous), skill.lookAheadSteps)
+          : undefined;
+    }
+    const direction = dodge ?? towards(player, goal);
+
+    stepCount += 1;
+    previous = run;
+    return inputWith({
+      moveX: direction.x,
+      moveY: direction.y,
+      fire: Math.abs(player.y - aimY) <= skill.fireWithinPx,
+      nextWeapon: run.arsenal.selected !== weapon,
+    });
+  };
+}
+
+type Target = Point & { readonly id?: number };
+
+/** The leftmost enemy ahead, or the boss's core. */
+function targetOf(run: Run): Target | undefined {
+  if (run.phase.kind === 'boss') return bossCore(run.phase.boss);
+  return run.enemies
+    .filter((enemy) => enemy.x > run.player.x)
+    .sort((a, b) => a.x - b.x)[0];
+}
+
+/** How far a target moved in the last step. Enemies are told apart by their id. */
+function movementOf(target: Target, previous: Run | undefined): Point {
+  const before =
+    target.id === undefined
+      ? previous?.phase.kind === 'boss'
+        ? bossCore(previous.phase.boss)
+        : undefined
+      : previous?.enemies.find((enemy) => enemy.id === target.id);
+  return before === undefined ? { x: 0, y: 0 } : { x: target.x - before.x, y: target.y - before.y };
+}
+
+function preferredWeapon({ phase, arsenal }: Run): WeaponKind {
+  const order = phase.kind === 'boss' ? BOSS_WEAPONS : WAVE_WEAPONS;
+  return order.find((weapon) => arsenal.owned.includes(weapon)) ?? 'pulse';
+}
+
+function towards(from: Point, goal: Point): Point {
+  const along = (distancePx: number): number =>
+    Math.abs(distancePx) < CLOSE_ENOUGH_PX ? 0 : Math.sign(distancePx);
+  return { x: along(goal.x - from.x), y: along(goal.y - from.y) };
+}
+
+function dangersIn(run: Run, previous: Run | undefined): Danger[] {
+  const dangers: Danger[] = run.enemies.map((enemy) => {
+    const { x, y } = movementOf(enemy, previous);
+    return {
+      x: enemy.x,
+      y: enemy.y,
+      size: ENEMIES[enemy.kind].size,
+      xPerStepPx: x,
+      yPerStepPx: y,
+      isHoming: enemy.isDiving,
+    };
+  });
+  for (const projectile of run.projectiles) {
+    if (projectile.kind !== 'bullet') continue;
+    dangers.push({
+      x: projectile.x,
+      y: projectile.y,
+      size: projectileSize(projectile),
+      xPerStepPx: projectile.velocityXPxPerSecond * STEP_SECONDS,
+      yPerStepPx: projectile.velocityYPxPerSecond * STEP_SECONDS,
+      isHoming: false,
+    });
+  }
+  if (run.phase.kind === 'boss') {
+    const { x, y } = run.phase.boss;
+    dangers.push({ x, y, size: BOSS.hull, xPerStepPx: 0, yPerStepPx: 0, isHoming: false });
+  }
+  return dangers;
+}
+
+/** Nothing if the planned move is safe, or else the direction that stays safe for longest. */
+function chooseDodge(
+  player: Player,
+  goal: Point,
+  allDangers: readonly Danger[],
+  lookAheadSteps: number,
+): Point | undefined {
+  const dangers = allDangers.filter((danger) => canMeet(player, danger, lookAheadSteps));
+  const planned = safeSteps(player, dangers, lookAheadSteps, (at) => towards(at, goal));
+  if (planned >= lookAheadSteps) return undefined;
+
+  const [best] = DIRECTIONS.map((direction) => ({
+    direction,
+    steps: safeSteps(player, dangers, lookAheadSteps, () => direction),
+    distancePx: Math.hypot(
+      goal.x - player.x - direction.x * STEP_PX,
+      goal.y - player.y - direction.y * STEP_PX,
+    ),
+  })).sort((a, b) => b.steps - a.steps || a.distancePx - b.distancePx);
+  return best?.direction;
+}
+
+/** Leaves out dangers that are too far away to matter, because checking them all is slow. */
+function canMeet(player: Player, danger: Danger, steps: number): boolean {
+  const touchingPx = (PLAYER.hitbox.widthPx + danger.size.widthPx) / 2;
+  const closingPx = (STEP_PX + Math.abs(danger.xPerStepPx)) * steps;
+  return Math.abs(danger.x - player.x) < touchingPx + closingPx;
+}
+
+function safeSteps(
+  start: Player,
+  dangers: readonly Danger[],
+  lookAheadSteps: number,
+  chooseDirection: (at: Point) => Point,
+): number {
+  let at = start;
+  let moving = dangers;
+  for (let i = 0; i < lookAheadSteps; i++) {
+    const { x, y } = chooseDirection(at);
+    at = movePlayer(at, inputWith({ moveX: x, moveY: y }));
+    moving = moving.map((danger) => moveDanger(danger, at));
+    if (moving.some((danger) => overlaps(at, PLAYER.hitbox, danger, danger.size))) return i;
+  }
+  return lookAheadSteps;
+}
+
+function moveDanger(danger: Danger, player: Point): Danger {
+  const limitPx = DIVE.maxVerticalSpeedPxPerSecond * STEP_SECONDS;
+  const yPx = danger.isHoming
+    ? Math.max(-limitPx, Math.min(limitPx, player.y - danger.y))
+    : danger.yPerStepPx;
+  return { ...danger, x: danger.x + danger.xPerStepPx, y: danger.y + yPx };
+}

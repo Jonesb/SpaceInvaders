@@ -1,4 +1,4 @@
-import type { EnemyKind } from './types';
+import type { EnemyKind, WeaponKind } from './types';
 
 /** Positions are the centre of the thing they describe. Sizes are full widths and heights. */
 export interface SizePx {
@@ -27,18 +27,120 @@ export const PLAYER = {
   invulnerableSeconds: 2,
 } as const;
 
-export const SHOT = {
-  damage: 1,
-  intervalSeconds: 0.15,
-  speedPxPerSecond: 720,
-  size: { widthPx: 20, heightPx: 6 },
-} as const;
+export interface Weapon {
+  readonly damage: number;
+  readonly intervalSeconds: number;
+  readonly speedPxPerSecond: number;
+  readonly size: SizePx;
+  readonly rangePx: number;
+  /** Each trigger pull fires one shot at each of these angles. */
+  readonly anglesDegrees: readonly number[];
+  /** How fast a shot can turn towards a target. */
+  readonly turnDegreesPerSecond: number;
+  /** A piercing shot flies on through every enemy it hits. */
+  readonly isPiercing: boolean;
+  readonly splash?: { readonly damage: number; readonly radiusPx: number };
+}
+
+/** Farther than any shot can fly before it leaves the field. */
+const UNLIMITED_RANGE_PX = 1200;
+
+export const WEAPONS: Record<WeaponKind, Weapon> = {
+  pulse: {
+    damage: 1,
+    intervalSeconds: 0.15,
+    speedPxPerSecond: 720,
+    size: { widthPx: 20, heightPx: 6 },
+    rangePx: UNLIMITED_RANGE_PX,
+    anglesDegrees: [0],
+    turnDegreesPerSecond: 0,
+    isPiercing: false,
+  },
+  trident: {
+    damage: 1,
+    intervalSeconds: 0.2,
+    speedPxPerSecond: 660,
+    size: { widthPx: 18, heightPx: 8 },
+    rangePx: UNLIMITED_RANGE_PX,
+    anglesDegrees: [-12, 0, 12],
+    turnDegreesPerSecond: 0,
+    isPiercing: false,
+  },
+  rail: {
+    damage: 7,
+    intervalSeconds: 0.9,
+    speedPxPerSecond: 2400,
+    size: { widthPx: 120, heightPx: 6 },
+    rangePx: UNLIMITED_RANGE_PX,
+    anglesDegrees: [0],
+    turnDegreesPerSecond: 0,
+    isPiercing: true,
+  },
+  seeker: {
+    damage: 2,
+    intervalSeconds: 0.3,
+    speedPxPerSecond: 480,
+    size: { widthPx: 18, heightPx: 10 },
+    rangePx: UNLIMITED_RANGE_PX,
+    anglesDegrees: [0],
+    turnDegreesPerSecond: 220,
+    isPiercing: false,
+  },
+  burst: {
+    damage: 4,
+    intervalSeconds: 0.55,
+    speedPxPerSecond: 600,
+    size: { widthPx: 18, heightPx: 18 },
+    rangePx: UNLIMITED_RANGE_PX,
+    anglesDegrees: [0],
+    turnDegreesPerSecond: 0,
+    isPiercing: false,
+    splash: { damage: 1, radiusPx: 72 },
+  },
+  arc: {
+    damage: 3,
+    intervalSeconds: 0.25,
+    speedPxPerSecond: 900,
+    size: { widthPx: 36, heightPx: 28 },
+    rangePx: 200,
+    anglesDegrees: [0],
+    turnDegreesPerSecond: 0,
+    isPiercing: false,
+  },
+};
+
+/** The order of the slots on screen, and of switching between weapons. */
+export const WEAPON_ORDER: readonly WeaponKind[] = [
+  'pulse',
+  'trident',
+  'rail',
+  'seeker',
+  'burst',
+  'arc',
+];
 
 export const BEAM = {
   damage: 8,
   chargeSeconds: 1,
   speedPxPerSecond: 1080,
   size: { widthPx: 140, heightPx: 36 },
+} as const;
+
+export const PICKUP = {
+  size: { widthPx: 36, heightPx: 36 },
+  driftSpeedPxPerSecond: 110,
+  /** The chance for each enemy destroyed, at a top hit rate and kill speed. */
+  peakChance: 0.08,
+  /** A hit rate this low never earns a pickup. */
+  minHitRate: 0.35,
+  /** A hit rate this high earns the full chance. */
+  fullHitRate: 0.85,
+  /** Kills this far apart score 0. */
+  slowKillSeconds: 1.5,
+  /** Kills this close together score 1. */
+  fastKillSeconds: 0.3,
+  /** How far each new result moves its running average. */
+  averageWeight: 0.1,
 } as const;
 
 export const BULLET = {

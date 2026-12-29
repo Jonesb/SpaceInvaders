@@ -1,11 +1,14 @@
-import { createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
+import { createArsenal, loseSelected, selectNext, selectPrevious } from './arsenal';
+import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
 import { hitEnemies, isPlayerHit } from './collisions';
 import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
 import { updateFormation } from './formation';
+import { createPerformance, updatePerformance } from './performance';
+import { collectPickups, movePickups, rollForPickup } from './pickups';
 import { createPlayer, updatePlayer } from './player';
 import { moveProjectiles } from './projectiles';
 import { countDown } from './timers';
-import type { GameEvent, GameState, Input, NextPhase, Run, StepResult } from './types';
+import type { Arsenal, Enemy, GameEvent, GameState, Input, NextPhase, Point, Run, StepResult } from './types';
 import { createWave, WAVES, waveAt } from './waves';
 
 export function createTitle(seed: number): GameState {
@@ -18,8 +21,12 @@ export function createRun(seed: number): Run {
     score: 0,
     lives: PLAYER.lives,
     player: createPlayer(),
+    arsenal: createArsenal(),
     enemies: [],
     projectiles: [],
+    nextVolleyId: 0,
+    performance: createPerformance(),
+    pickups: [],
     phase: {
       kind: 'intermission',
       secondsLeft: INTERMISSION_SECONDS,
@@ -51,15 +58,49 @@ export function step(state: GameState, input: Input): StepResult {
 }
 
 function stepRun(run: Run, input: Input): StepResult {
-  const { player, fired, events: playerEvents } = updatePlayer(run.player, input);
+  const arsenal = switchWeapon(run.arsenal, input);
+  const { player, fired, events: playerEvents } = updatePlayer(run.player, input, {
+    weapon: arsenal.selected,
+    volleyId: run.nextVolleyId,
+  });
   const advanced = advancePhase({
     ...run,
     player,
-    projectiles: [...moveProjectiles(run.projectiles), ...fired],
+    arsenal,
+    projectiles: [...moveProjectiles(run.projectiles, targetsOf(run)), ...fired],
+    nextVolleyId: run.nextVolleyId + (fired.length > 0 ? 1 : 0),
   });
   const resolved = resolveHits(advanced.run);
-  const next = resolved.run;
-  const events: GameEvent[] = [...playerEvents, ...advanced.events, ...resolved.events];
+  const collected = collectPickups({
+    pickups: movePickups(resolved.run.pickups),
+    player,
+    arsenal,
+  });
+  const performance = updatePerformance(resolved.run.performance, {
+    phase: resolved.run.phase,
+    projectiles: resolved.run.projectiles,
+    firedVolleyId: fired[0]?.volleyId,
+    hitVolleyIds: resolved.hitVolleyIds,
+    killCount: resolved.destroyed.length,
+  });
+  const next: Run = {
+    ...resolved.run,
+    performance,
+    arsenal: collected.arsenal,
+    ...rollForPickup({
+      pickups: collected.pickups,
+      seed: resolved.run.seed,
+      owned: collected.arsenal.owned,
+      destroyed: resolved.destroyed,
+      performance,
+    }),
+  };
+  const events: GameEvent[] = [
+    ...playerEvents,
+    ...advanced.events,
+    ...resolved.events,
+    ...collected.events,
+  ];
 
   if (next.phase.kind === 'boss' && next.phase.boss.health <= 0) {
     const { x, y } = next.phase.boss;
@@ -79,6 +120,16 @@ function stepRun(run: Run, input: Input): StepResult {
     return loseLife(next, events);
   }
   return { state: { kind: 'playing', run: next }, events };
+}
+
+function switchWeapon(arsenal: Arsenal, input: Input): Arsenal {
+  const forwards = input.nextWeapon ? selectNext(arsenal) : arsenal;
+  return input.previousWeapon ? selectPrevious(forwards) : forwards;
+}
+
+/** What a shot that turns can aim for. */
+function targetsOf(run: Run): readonly Point[] {
+  return run.phase.kind === 'boss' ? [bossCore(run.phase.boss)] : run.enemies;
 }
 
 interface PhaseUpdate {
@@ -165,14 +216,26 @@ function startPhase(run: Run, next: NextPhase): { run: Run; events: GameEvent[] 
   };
 }
 
+interface HitsUpdate {
+  readonly run: Run;
+  readonly events: readonly GameEvent[];
+  readonly destroyed: readonly Enemy[];
+  readonly hitVolleyIds: readonly number[];
+}
+
 /** Applies the player's fire to whatever this phase puts in front of it. */
-function resolveHits(run: Run): { run: Run; events: readonly GameEvent[] } {
+function resolveHits(run: Run): HitsUpdate {
   if (run.phase.kind === 'boss') {
     const { boss, projectiles, events } = hitBoss(run.phase.boss, run.projectiles);
-    return { run: { ...run, projectiles, phase: { kind: 'boss', boss } }, events };
+    return {
+      run: { ...run, projectiles, phase: { kind: 'boss', boss } },
+      events,
+      destroyed: [],
+      hitVolleyIds: [],
+    };
   }
-  const { enemies, projectiles, points, events } = hitEnemies(run.enemies, run.projectiles);
-  return { run: { ...run, enemies, projectiles, score: run.score + points }, events };
+  const { enemies, projectiles, points, ...hits } = hitEnemies(run.enemies, run.projectiles);
+  return { run: { ...run, enemies, projectiles, score: run.score + points }, ...hits };
 }
 
 function loseLife(run: Run, earlierEvents: readonly GameEvent[]): StepResult {
@@ -189,6 +252,7 @@ function loseLife(run: Run, earlierEvents: readonly GameEvent[]): StepResult {
         ...run,
         lives,
         player: createPlayer(PLAYER.invulnerableSeconds),
+        arsenal: loseSelected(run.arsenal),
         projectiles: run.projectiles.filter((projectile) => projectile.kind !== 'bullet'),
       },
     },

@@ -3,11 +3,11 @@ import { hitEnemies, isPlayerHit, overlaps } from './collisions';
 import { PLAYER } from './config';
 import { createPlayer } from './player';
 import { createRun } from './step';
-import { bulletAt, enemyWith, inputWith, playSteps, runOf } from './testHelpers';
+import { bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
 import type { Beam, Run, Shot } from './types';
 
-const shotAt = (x: number, y: number): Shot => ({ kind: 'shot', x, y });
-const beamAt = (x: number, y: number): Beam => ({ kind: 'beam', x, y, hitEnemyIds: [] });
+const shotAt = (x: number, y: number): Shot => shotWith({ x, y });
+const beamAt = (x: number, y: number): Beam => ({ kind: 'beam', volleyId: 0, x, y, hitEnemyIds: [] });
 
 describe('overlaps', () => {
   it('ignores boxes that only share an edge', () => {
@@ -41,6 +41,69 @@ describe('shots', () => {
     const result = hitEnemies([enemyWith()], [shotAt(600, 340)]);
     expect(result.enemies).toHaveLength(1);
     expect(result.projectiles).toHaveLength(1);
+  });
+});
+
+describe('a report of the hits', () => {
+  it('lists the enemies destroyed and the volleys that hit, but not the ones that missed', () => {
+    const enemies = [
+      enemyWith({ id: 1, x: 400 }),
+      enemyWith({ id: 2, x: 600, kind: 'gunner' }),
+      enemyWith({ id: 3, x: 800 }),
+    ];
+    const result = hitEnemies(enemies, [
+      shotWith({ volleyId: 5, x: 400 }),
+      shotWith({ volleyId: 6, x: 600 }),
+      shotWith({ volleyId: 7, x: 700 }),
+      { ...beamAt(800, 288), volleyId: 8 },
+    ]);
+    expect(result.destroyed.map((enemy) => enemy.id)).toEqual([1, 3]);
+    expect(result.hitVolleyIds).toEqual([5, 6, 8]);
+  });
+
+  it('counts enemies destroyed by splash', () => {
+    const enemies = [enemyWith({ id: 1 }), enemyWith({ id: 2, y: 344 })];
+    const { destroyed } = hitEnemies(enemies, [shotWith({ weapon: 'burst' })]);
+    expect(destroyed.map((enemy) => enemy.id)).toEqual([1, 2]);
+  });
+});
+
+describe('rail gun', () => {
+  it('goes through every enemy in its path and hits each once', () => {
+    const enemies = [
+      enemyWith({ id: 1, x: 400 }),
+      enemyWith({ id: 2, x: 464, health: 20 }),
+      enemyWith({ id: 3, x: 700, kind: 'gunner' }),
+    ];
+    const { state } = playSteps(
+      { ...createRun(1), enemies, projectiles: [shotWith({ weapon: 'rail', x: 250 })] },
+      inputWith(),
+      30,
+    );
+    expect(runOf(state).enemies).toMatchObject([{ id: 2, health: 13 }]);
+  });
+});
+
+describe('burst', () => {
+  const shell = shotWith({ weapon: 'burst', x: 600, y: 288 });
+
+  it('does 4 to the enemy it hits and 1 to the others within 72 px', () => {
+    const enemies = [
+      enemyWith({ id: 1, x: 600, health: 10 }),
+      enemyWith({ id: 2, x: 672, health: 10 }),
+      enemyWith({ id: 3, x: 673, health: 10 }),
+      enemyWith({ id: 4, x: 600, y: 344, health: 10 }),
+      enemyWith({ id: 5, x: 660, y: 344, health: 10 }),
+    ];
+    const result = hitEnemies(enemies, [shell]);
+    expect(result.enemies.map((enemy) => enemy.health)).toEqual([6, 9, 10, 9, 10]);
+    expect(result.projectiles).toEqual([]);
+    expect(result.events).toContainEqual({ kind: 'shellBurst', x: 600, y: 288, radiusPx: 72 });
+  });
+
+  it('scores the enemies that its splash destroys', () => {
+    const enemies = [enemyWith({ id: 1 }), enemyWith({ id: 2, y: 344 })];
+    expect(hitEnemies(enemies, [shell])).toMatchObject({ enemies: [], points: 200 });
   });
 });
 
