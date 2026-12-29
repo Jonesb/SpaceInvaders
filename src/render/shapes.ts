@@ -9,6 +9,8 @@ export interface CelShape {
   readonly light: Path2D;
   readonly colours: CelColours;
   readonly marks: readonly CelMark[];
+  /** Whether the outline has to cut off detail that spills over it. */
+  readonly needsClip: boolean;
 }
 
 /** A hard-edged surface detail, such as a panel line or a vent. */
@@ -39,7 +41,17 @@ export function celShape(
     light: new Path2D(light),
     colours,
     marks: marks.map((mark) => ({ ...mark, path: new Path2D(mark.path) })),
+    needsClip: true,
   };
+}
+
+/**
+ * A shape that is drawn without a clip, because clipping is the slowest part of drawing one.
+ * Every detail has to end at the outline. The line around the shape hides an overlap of up to
+ * a third of its width.
+ */
+export function trimmedCelShape(...args: Parameters<typeof celShape>): CelShape {
+  return { ...celShape(...args), needsClip: false };
 }
 
 export function drawCel(
@@ -50,7 +62,7 @@ export function drawCel(
   context.fillStyle = shape.colours.base;
   context.fill(shape.outline);
   context.save();
-  context.clip(shape.outline);
+  if (shape.needsClip) context.clip(shape.outline);
   context.fillStyle = shape.colours.shade;
   context.fill(shape.shade);
   context.fillStyle = shape.colours.light;
