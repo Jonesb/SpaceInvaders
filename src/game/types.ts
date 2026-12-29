@@ -1,0 +1,122 @@
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface Input {
+  /** From -1 (left) to 1 (right). */
+  readonly moveX: number;
+  /** From -1 (up) to 1 (down). */
+  readonly moveY: number;
+  readonly fire: boolean;
+  readonly charge: boolean;
+  /** True for one step per key press. */
+  readonly confirm: boolean;
+  /** True for one step per key press. */
+  readonly pause: boolean;
+}
+
+export interface Player extends Point {
+  readonly shotCooldownSeconds: number;
+  readonly chargedSeconds: number;
+  readonly invulnerableSeconds: number;
+}
+
+export type EnemyKind = 'drone' | 'gunner' | 'diver';
+
+export interface Enemy extends Point {
+  readonly id: number;
+  readonly kind: EnemyKind;
+  readonly row: number;
+  readonly health: number;
+  /** A diving enemy has left the formation for good. */
+  readonly isDiving: boolean;
+}
+
+export interface Shot extends Point {
+  readonly kind: 'shot';
+}
+
+export interface Beam extends Point {
+  readonly kind: 'beam';
+  readonly hitEnemyIds: readonly number[];
+}
+
+export interface Bullet extends Point {
+  readonly kind: 'bullet';
+  readonly velocityXPxPerSecond: number;
+  readonly velocityYPxPerSecond: number;
+}
+
+export type Projectile = Shot | Beam | Bullet;
+
+export type VerticalDirection = 1 | -1;
+
+export type FormationMotion =
+  | { readonly kind: 'arriving'; readonly distanceLeftPx: number }
+  | { readonly kind: 'marching'; readonly direction: VerticalDirection }
+  | {
+      readonly kind: 'steppingLeft';
+      readonly distanceLeftPx: number;
+      readonly nextDirection: VerticalDirection;
+    };
+
+export interface Formation {
+  readonly motion: FormationMotion;
+  readonly startingCount: number;
+  readonly fireCooldownSeconds: number;
+  readonly diveCooldownSeconds: number;
+}
+
+export interface Boss extends Point {
+  readonly health: number;
+  readonly direction: VerticalDirection;
+  readonly fireCooldownSeconds: number;
+}
+
+/** What follows an intermission: a wave, or the boss once every wave is cleared. */
+export type NextPhase =
+  | { readonly kind: 'wave'; readonly waveIndex: number }
+  | { readonly kind: 'boss' };
+
+export type Phase =
+  | {
+      readonly kind: 'intermission';
+      readonly secondsLeft: number;
+      readonly next: NextPhase;
+    }
+  | { readonly kind: 'wave'; readonly waveIndex: number; readonly formation: Formation }
+  | { readonly kind: 'boss'; readonly boss: Boss };
+
+export interface Run {
+  readonly seed: number;
+  readonly score: number;
+  readonly lives: number;
+  readonly player: Player;
+  readonly enemies: readonly Enemy[];
+  readonly projectiles: readonly Projectile[];
+  readonly phase: Phase;
+}
+
+/** The screens outside a run carry the seed that the next run starts from. */
+export type GameState =
+  | { readonly kind: 'title'; readonly seed: number }
+  | { readonly kind: 'playing'; readonly run: Run }
+  | { readonly kind: 'paused'; readonly run: Run }
+  | { readonly kind: 'gameOver'; readonly score: number; readonly seed: number }
+  | { readonly kind: 'victory'; readonly score: number; readonly seed: number };
+
+export type GameEvent =
+  | { readonly kind: 'shotFired'; readonly x: number; readonly y: number }
+  | { readonly kind: 'beamFired'; readonly x: number; readonly y: number }
+  | { readonly kind: 'hit'; readonly x: number; readonly y: number }
+  | { readonly kind: 'explosion'; readonly x: number; readonly y: number; readonly sizePx: number }
+  | { readonly kind: 'playerLost'; readonly x: number; readonly y: number }
+  | { readonly kind: 'waveStarted'; readonly waveIndex: number }
+  | { readonly kind: 'bossArrived' }
+  | { readonly kind: 'bossDefeated'; readonly x: number; readonly y: number };
+
+export interface StepResult {
+  readonly state: GameState;
+  readonly events: readonly GameEvent[];
+}

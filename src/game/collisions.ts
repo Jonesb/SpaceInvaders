@@ -1,0 +1,92 @@
+import { BEAM, ENEMIES, PLAYER, SHOT } from './config';
+import type { SizePx } from './config';
+import { projectileSize } from './projectiles';
+import type { Enemy, GameEvent, Player, Point, Projectile } from './types';
+
+export function overlaps(a: Point, aSize: SizePx, b: Point, bSize: SizePx): boolean {
+  return (
+    Math.abs(a.x - b.x) < (aSize.widthPx + bSize.widthPx) / 2 &&
+    Math.abs(a.y - b.y) < (aSize.heightPx + bSize.heightPx) / 2
+  );
+}
+
+export interface EnemyHits {
+  readonly enemies: readonly Enemy[];
+  readonly projectiles: readonly Projectile[];
+  readonly points: number;
+  readonly events: readonly GameEvent[];
+}
+
+/** Applies the player's shots and beams to the enemies. A shot stops at the first enemy it meets. */
+export function hitEnemies(
+  startingEnemies: readonly Enemy[],
+  startingProjectiles: readonly Projectile[],
+): EnemyHits {
+  let enemies = startingEnemies;
+  let points = 0;
+  const projectiles: Projectile[] = [];
+  const events: GameEvent[] = [];
+
+  const damage = (target: Enemy, amount: number): void => {
+    const health = target.health - amount;
+    if (health > 0) {
+      enemies = enemies.map((enemy) => (enemy.id === target.id ? { ...enemy, health } : enemy));
+      events.push({ kind: 'hit', x: target.x, y: target.y });
+      return;
+    }
+    const { points: reward, size } = ENEMIES[target.kind];
+    enemies = enemies.filter((enemy) => enemy.id !== target.id);
+    points += reward;
+    events.push({ kind: 'explosion', x: target.x, y: target.y, sizePx: size.widthPx });
+  };
+
+  for (const projectile of startingProjectiles) {
+    if (projectile.kind === 'bullet') {
+      projectiles.push(projectile);
+      continue;
+    }
+
+    const touched = enemies.filter((enemy) =>
+      overlaps(projectile, projectileSize(projectile), enemy, ENEMIES[enemy.kind].size),
+    );
+
+    if (projectile.kind === 'beam') {
+      const newlyHit = touched.filter((enemy) => !projectile.hitEnemyIds.includes(enemy.id));
+      for (const enemy of newlyHit) damage(enemy, BEAM.damage);
+      projectiles.push({
+        ...projectile,
+        hitEnemyIds: [...projectile.hitEnemyIds, ...newlyHit.map((enemy) => enemy.id)],
+      });
+      continue;
+    }
+
+    const [first, ...others] = touched;
+    if (first === undefined) {
+      projectiles.push(projectile);
+    } else {
+      damage(
+        others.reduce((leftmost, enemy) => (enemy.x < leftmost.x ? enemy : leftmost), first),
+        SHOT.damage,
+      );
+    }
+  }
+
+  return { enemies, projectiles, points, events };
+}
+
+/** True when a bullet or an enemy touches a player who can be hurt. */
+export function isPlayerHit(
+  player: Player,
+  enemies: readonly Enemy[],
+  projectiles: readonly Projectile[],
+): boolean {
+  if (player.invulnerableSeconds > 0) return false;
+  return (
+    enemies.some((enemy) => overlaps(player, PLAYER.hitbox, enemy, ENEMIES[enemy.kind].size)) ||
+    projectiles.some(
+      (projectile) =>
+        projectile.kind === 'bullet' &&
+        overlaps(player, PLAYER.hitbox, projectile, projectileSize(projectile)),
+    )
+  );
+}

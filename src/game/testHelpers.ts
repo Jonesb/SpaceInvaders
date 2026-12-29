@@ -1,0 +1,53 @@
+import { ENEMIES } from './config';
+import { step } from './step';
+import type { Bullet, Enemy, GameEvent, GameState, Input, Run } from './types';
+
+export function inputWith(changes: Partial<Input> = {}): Input {
+  return {
+    moveX: 0,
+    moveY: 0,
+    fire: false,
+    charge: false,
+    confirm: false,
+    pause: false,
+    ...changes,
+  };
+}
+
+export function enemyWith(changes: Partial<Enemy> = {}): Enemy {
+  const kind = changes.kind ?? 'drone';
+  return { id: 0, kind, x: 600, y: 288, row: 0, health: ENEMIES[kind].health, isDiving: false, ...changes };
+}
+
+export function bulletAt(x: number, y: number): Bullet {
+  return { kind: 'bullet', x, y, velocityXPxPerSecond: 0, velocityYPxPerSecond: 0 };
+}
+
+export function runOf(state: GameState): Run {
+  if (state.kind !== 'playing') throw new Error(`Expected a run in play, but the screen is ${state.kind}`);
+  return state.run;
+}
+
+/** Repeats one input, and stops early if the run ends. */
+export function playSteps(
+  start: Run,
+  input: Input,
+  count: number,
+): { state: GameState; events: GameEvent[] } {
+  let state: GameState = { kind: 'playing', run: start };
+  const events: GameEvent[] = [];
+  for (let i = 0; i < count && state.kind === 'playing'; i++) {
+    const result = step(state, input);
+    state = result.state;
+    events.push(...result.events);
+  }
+  return { state, events };
+}
+
+export function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(deepFreeze);
+  }
+  return value;
+}

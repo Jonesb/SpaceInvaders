@@ -1,0 +1,197 @@
+import { createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
+import { hitEnemies, isPlayerHit } from './collisions';
+import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
+import { updateFormation } from './formation';
+import { createPlayer, updatePlayer } from './player';
+import { moveProjectiles } from './projectiles';
+import { countDown } from './timers';
+import type { GameEvent, GameState, Input, NextPhase, Run, StepResult } from './types';
+import { createWave, WAVES, waveAt } from './waves';
+
+export function createTitle(seed: number): GameState {
+  return { kind: 'title', seed };
+}
+
+export function createRun(seed: number): Run {
+  return {
+    seed,
+    score: 0,
+    lives: PLAYER.lives,
+    player: createPlayer(),
+    enemies: [],
+    projectiles: [],
+    phase: {
+      kind: 'intermission',
+      secondsLeft: INTERMISSION_SECONDS,
+      next: { kind: 'wave', waveIndex: 0 },
+    },
+  };
+}
+
+/** Pauses a run in play. Every other screen stays as it is. */
+export function pause(state: GameState): GameState {
+  return state.kind === 'playing' ? { kind: 'paused', run: state.run } : state;
+}
+
+/** Advances the game by one fixed step. The same state and input always give the same result. */
+export function step(state: GameState, input: Input): StepResult {
+  switch (state.kind) {
+    case 'title':
+    case 'gameOver':
+    case 'victory':
+      return {
+        state: input.confirm ? { kind: 'playing', run: createRun(state.seed) } : state,
+        events: [],
+      };
+    case 'paused':
+      return { state: input.pause ? { kind: 'playing', run: state.run } : state, events: [] };
+    case 'playing':
+      return input.pause ? { state: pause(state), events: [] } : stepRun(state.run, input);
+  }
+}
+
+function stepRun(run: Run, input: Input): StepResult {
+  const { player, fired, events: playerEvents } = updatePlayer(run.player, input);
+  const advanced = advancePhase({
+    ...run,
+    player,
+    projectiles: [...moveProjectiles(run.projectiles), ...fired],
+  });
+  const resolved = resolveHits(advanced.run);
+  const next = resolved.run;
+  const events: GameEvent[] = [...playerEvents, ...advanced.events, ...resolved.events];
+
+  if (next.phase.kind === 'boss' && next.phase.boss.health <= 0) {
+    const { x, y } = next.phase.boss;
+    events.push({ kind: 'bossDefeated', x, y });
+    return {
+      state: { kind: 'victory', score: next.score + BOSS.points, seed: next.seed },
+      events,
+    };
+  }
+  if (advanced.hasBreached) {
+    return { state: { kind: 'gameOver', score: next.score, seed: next.seed }, events };
+  }
+  if (
+    isPlayerHit(player, next.enemies, next.projectiles) ||
+    (next.phase.kind === 'boss' && isPlayerTouchingBoss(player, next.phase.boss))
+  ) {
+    return loseLife(next, events);
+  }
+  return { state: { kind: 'playing', run: next }, events };
+}
+
+interface PhaseUpdate {
+  readonly run: Run;
+  readonly events: readonly GameEvent[];
+  readonly hasBreached: boolean;
+}
+
+/** Moves the enemies, and moves on to the next phase when this one is over. */
+function advancePhase(run: Run): PhaseUpdate {
+  const { phase } = run;
+  switch (phase.kind) {
+    case 'intermission': {
+      const secondsLeft = countDown(phase.secondsLeft);
+      if (secondsLeft > 0) {
+        return { run: { ...run, phase: { ...phase, secondsLeft } }, events: [], hasBreached: false };
+      }
+      return { ...startPhase(run, phase.next), hasBreached: false };
+    }
+
+    case 'wave': {
+      if (run.enemies.length === 0) {
+        const nextWaveIndex = phase.waveIndex + 1;
+        const next: NextPhase =
+          nextWaveIndex < WAVES.length
+            ? { kind: 'wave', waveIndex: nextWaveIndex }
+            : { kind: 'boss' };
+        return {
+          run: {
+            ...run,
+            phase: { kind: 'intermission', secondsLeft: INTERMISSION_SECONDS, next },
+          },
+          events: [],
+          hasBreached: false,
+        };
+      }
+      const { formation, enemies, bullets, seed, hasBreached } = updateFormation({
+        formation: phase.formation,
+        enemies: run.enemies,
+        player: run.player,
+        seed: run.seed,
+        fireIntervalSeconds: waveAt(phase.waveIndex).fireIntervalSeconds,
+      });
+      return {
+        run: {
+          ...run,
+          seed,
+          enemies,
+          projectiles: [...run.projectiles, ...bullets],
+          phase: { ...phase, formation },
+        },
+        events: [],
+        hasBreached,
+      };
+    }
+
+    case 'boss': {
+      const { boss, bullets } = updateBoss(phase.boss, run.player);
+      return {
+        run: {
+          ...run,
+          projectiles: [...run.projectiles, ...bullets],
+          phase: { kind: 'boss', boss },
+        },
+        events: [],
+        hasBreached: false,
+      };
+    }
+  }
+}
+
+function startPhase(run: Run, next: NextPhase): { run: Run; events: GameEvent[] } {
+  if (next.kind === 'boss') {
+    return {
+      run: { ...run, phase: { kind: 'boss', boss: createBoss() } },
+      events: [{ kind: 'bossArrived' }],
+    };
+  }
+  const { waveIndex } = next;
+  const { enemies, formation } = createWave(waveIndex);
+  return {
+    run: { ...run, enemies, phase: { kind: 'wave', waveIndex, formation } },
+    events: [{ kind: 'waveStarted', waveIndex }],
+  };
+}
+
+/** Applies the player's fire to whatever this phase puts in front of it. */
+function resolveHits(run: Run): { run: Run; events: readonly GameEvent[] } {
+  if (run.phase.kind === 'boss') {
+    const { boss, projectiles, events } = hitBoss(run.phase.boss, run.projectiles);
+    return { run: { ...run, projectiles, phase: { kind: 'boss', boss } }, events };
+  }
+  const { enemies, projectiles, points, events } = hitEnemies(run.enemies, run.projectiles);
+  return { run: { ...run, enemies, projectiles, score: run.score + points }, events };
+}
+
+function loseLife(run: Run, earlierEvents: readonly GameEvent[]): StepResult {
+  const { x, y } = run.player;
+  const events: GameEvent[] = [...earlierEvents, { kind: 'playerLost', x, y }];
+  const lives = run.lives - 1;
+  if (lives <= 0) {
+    return { state: { kind: 'gameOver', score: run.score, seed: run.seed }, events };
+  }
+  return {
+    state: {
+      kind: 'playing',
+      run: {
+        ...run,
+        lives,
+        player: createPlayer(PLAYER.invulnerableSeconds),
+        projectiles: run.projectiles.filter((projectile) => projectile.kind !== 'bullet'),
+      },
+    },
+    events,
+  };
+}

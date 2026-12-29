@@ -1,0 +1,245 @@
+import { isBossAngry } from '../game/boss';
+import { BEAM, FIELD, INTERMISSION_SECONDS, PLAYER, STEP_SECONDS } from '../game/config';
+import type { GameEvent, GameState, Player, Run } from '../game/types';
+import { drawBackground, drawSpeedLines } from './background';
+import { drawBoss } from './boss';
+import { advanceEffects, CUT_IN_SECONDS, drawParticles, NO_EFFECTS } from './effects';
+import type { Effects } from './effects';
+import { drawDefenceLine, drawHud } from './hud';
+import { PALETTE } from './palette';
+import { drawPilot } from './pilot';
+import { drawAt, drawText, fillPolygon } from './shapes';
+import { drawEnemyShip, drawPlayerShip } from './ships';
+import { drawCharge, drawProjectile } from './weapons';
+
+/** What the renderer remembers between frames. The game rules never see it. */
+export interface View {
+  readonly seconds: number;
+  readonly effects: Effects;
+}
+
+export function createView(): View {
+  return { seconds: 0, effects: NO_EFFECTS };
+}
+
+/** Follows the game by one step. Everything on screen holds still while a run is paused. */
+export function advanceView(view: View, state: GameState, events: readonly GameEvent[]): View {
+  if (state.kind === 'paused') return view;
+  return {
+    seconds: view.seconds + STEP_SECONDS,
+    effects: advanceEffects(view.effects, events, STEP_SECONDS),
+  };
+}
+
+/** Matches the canvas resolution to its size on screen, so that lines stay sharp. */
+export function fitCanvas(canvas: HTMLCanvasElement, pixelRatio: number): void {
+  const widthPx = Math.max(1, Math.round(canvas.clientWidth * pixelRatio));
+  const heightPx = Math.max(1, Math.round(canvas.clientHeight * pixelRatio));
+  if (canvas.width !== widthPx) canvas.width = widthPx;
+  if (canvas.height !== heightPx) canvas.height = heightPx;
+}
+
+/** Draws a whole frame, scaled to fill the canvas. */
+export function drawScene(context: CanvasRenderingContext2D, state: GameState, view: View): void {
+  const { canvas } = context;
+  context.setTransform(canvas.width / FIELD.widthPx, 0, 0, canvas.height / FIELD.heightPx, 0, 0);
+  drawBackground(context, view.seconds);
+
+  switch (state.kind) {
+    case 'title':
+      drawTitle(context, view.seconds);
+      return;
+    case 'playing':
+      drawRun(context, state.run, view);
+      return;
+    case 'paused':
+      drawRun(context, state.run, view);
+      drawBanner(context, 'PAUSED', PALETTE.cyan, ['Press P or Esc to carry on']);
+      return;
+    case 'gameOver':
+      drawParticles(context, view.effects.particles);
+      drawBanner(context, 'GAME OVER', PALETTE.coral, [
+        `Score ${state.score}`,
+        'Press Enter to fly again',
+      ]);
+      return;
+    case 'victory':
+      drawParticles(context, view.effects.particles);
+      drawBanner(context, 'VICTORY', PALETTE.cyan, [
+        `Score ${state.score}`,
+        'Press Enter to fly again',
+      ]);
+      return;
+  }
+}
+
+function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void {
+  const { seconds, effects } = view;
+  const { phase } = run;
+
+  if (phase.kind === 'intermission') {
+    const progress = 1 - phase.secondsLeft / INTERMISSION_SECONDS;
+    drawSpeedLines(context, seconds, Math.sin(progress * Math.PI));
+  }
+  drawDefenceLine(context);
+
+  for (const projectile of run.projectiles) {
+    if (projectile.kind === 'bullet') continue;
+    drawAt(context, projectile.x, projectile.y, () => {
+      drawProjectile(context, projectile, seconds);
+    });
+  }
+  if (phase.kind === 'boss') {
+    const { boss } = phase;
+    drawAt(context, boss.x, boss.y, () => {
+      drawBoss(context, isBossAngry(boss), seconds);
+    });
+  }
+  for (const enemy of run.enemies) {
+    drawAt(context, enemy.x, enemy.y, () => {
+      drawEnemyShip(context, enemy.kind, enemy.isDiving, seconds);
+    });
+  }
+  drawPlayer(context, run.player, seconds);
+  drawParticles(context, effects.particles);
+  // Bullets go on top of everything that moves, because the player has to see them.
+  for (const projectile of run.projectiles) {
+    if (projectile.kind !== 'bullet') continue;
+    drawAt(context, projectile.x, projectile.y, () => {
+      drawProjectile(context, projectile, seconds);
+    });
+  }
+
+  if (phase.kind === 'intermission') {
+    const text = phase.next.kind === 'boss' ? 'CARRIER AHEAD' : `WAVE ${phase.next.waveIndex + 1}`;
+    drawText(context, text, FIELD.widthPx / 2, 200, {
+      sizePx: 48,
+      align: 'center',
+      isItalic: true,
+      outlineWidthPx: 10,
+    });
+  }
+  if (phase.kind === 'boss' && effects.cutInSecondsLeft > 0) {
+    drawCutIn(context, 1 - effects.cutInSecondsLeft / CUT_IN_SECONDS);
+  }
+  drawHud(context, run);
+}
+
+function drawPlayer(context: CanvasRenderingContext2D, player: Player, seconds: number): void {
+  drawAt(context, player.x, player.y, () => {
+    context.save();
+    if (player.invulnerableSeconds > 0) {
+      context.globalAlpha = 0.65 + Math.sin(seconds * 14) * 0.25;
+    }
+    drawPlayerShip(context, seconds);
+    context.restore();
+
+    if (player.invulnerableSeconds > 0) {
+      context.beginPath();
+      context.ellipse(0, 0, 44, 27, 0, 0, Math.PI * 2);
+      context.strokeStyle = PALETTE.cyanLight;
+      context.lineWidth = 2;
+      context.stroke();
+    }
+    context.translate(PLAYER.drawing.widthPx / 2 + 8, 0);
+    drawCharge(context, player.chargedSeconds / BEAM.chargeSeconds, seconds);
+  });
+}
+
+/** A diagonal strip with the pilot, which slides in from the left and out to the right. */
+function drawCutIn(context: CanvasRenderingContext2D, progress: number): void {
+  const slideIn = Math.min(1, progress / 0.15);
+  const slideOut = Math.max(0, (progress - 0.85) / 0.15);
+  context.save();
+  context.translate((slideIn - 1 + slideOut) * 1200, 0);
+
+  fillPolygon(context, [[-60, 118], [1020, 58], [1020, 246], [-60, 306]], PALETTE.outline);
+  context.beginPath();
+  for (const [x, y] of [[-60, 126], [1020, 66], [1020, 238], [-60, 298]] as const) context.lineTo(x, y);
+  context.closePath();
+  context.clip();
+  context.fillStyle = PALETTE.violet;
+  context.fillRect(-60, 50, 1080, 260);
+  for (let x = -40; x < 1020; x += 70) {
+    fillPolygon(context, [[x + 40, 50], [x + 66, 50], [x + 6, 310], [x - 20, 310]], PALETTE.violetShade);
+  }
+  drawAt(
+    context,
+    270,
+    172,
+    () => {
+      drawPilot(context);
+    },
+    1.45,
+  );
+  drawText(context, 'CARRIER SIGHTED', 440, 150, { sizePx: 38, isItalic: true, outlineWidthPx: 10 });
+  drawText(context, 'Aim for the core!', 444, 194, { sizePx: 22, isItalic: true, outlineWidthPx: 8 });
+  context.restore();
+}
+
+const CONTROLS = [
+  ['Arrows / WASD', 'Move'],
+  ['Space', 'Rapid fire'],
+  ['X / K', 'Hold to charge, release to fire'],
+  ['P / Esc', 'Pause'],
+] as const;
+
+function drawTitle(context: CanvasRenderingContext2D, seconds: number): void {
+  fillPolygon(context, [[640, 0], [960, 0], [960, 540], [500, 540]], PALETTE.violetShade);
+  fillPolygon(context, [[664, 0], [676, 0], [536, 540], [524, 540]], PALETTE.coral);
+  drawAt(
+    context,
+    776,
+    236,
+    () => {
+      drawPilot(context);
+    },
+    2.05,
+  );
+
+  drawText(context, 'HOSHIKAZE', 44, 118, {
+    sizePx: 76,
+    isItalic: true,
+    colour: PALETTE.hullLight,
+    outlineWidthPx: 16,
+  });
+  fillPolygon(context, [[48, 166], [540, 166], [534, 174], [46, 174]], PALETTE.cyan);
+  drawAt(
+    context,
+    130,
+    232 + Math.sin(seconds * 2) * 5,
+    () => {
+      drawPlayerShip(context, seconds);
+    },
+    1.9,
+  );
+  drawText(context, 'Stop the formation before', 224, 220, { sizePx: 16, colour: PALETTE.mutedText });
+  drawText(context, 'it reaches the defence line', 224, 244, { sizePx: 16, colour: PALETTE.mutedText });
+
+  CONTROLS.forEach(([keys, action], i) => {
+    const y = 320 + i * 30;
+    drawText(context, keys, 48, y, { sizePx: 16, colour: PALETTE.cyan });
+    drawText(context, action, 208, y, { sizePx: 16 });
+  });
+  drawText(context, 'PRESS ENTER TO START', 48, 480, {
+    sizePx: 26,
+    isItalic: true,
+    colour: PALETTE.coralLight,
+    outlineWidthPx: 8,
+  });
+}
+
+function drawBanner(
+  context: CanvasRenderingContext2D,
+  heading: string,
+  colour: string,
+  lines: readonly string[],
+): void {
+  const centreX = FIELD.widthPx / 2;
+  fillPolygon(context, [[0, 196], [960, 164], [960, 366], [0, 398]], colour);
+  fillPolygon(context, [[0, 204], [960, 172], [960, 358], [0, 390]], PALETTE.outline);
+  drawText(context, heading, centreX, 244, { sizePx: 60, align: 'center', isItalic: true, colour });
+  lines.forEach((line, i) => {
+    drawText(context, line, centreX, 302 + i * 30, { sizePx: 20, align: 'center' });
+  });
+}

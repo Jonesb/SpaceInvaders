@@ -1,0 +1,96 @@
+import type { EnemyKind } from './types';
+
+/** Positions are the centre of the thing they describe. Sizes are full widths and heights. */
+export interface SizePx {
+  readonly widthPx: number;
+  readonly heightPx: number;
+}
+
+export const STEP_SECONDS = 1 / 60;
+
+export const FIELD = {
+  widthPx: 960,
+  heightPx: 540,
+  playTopPx: 48,
+  playBottomPx: 528,
+  /** A formation enemy that gets this far left ends the run. */
+  defenceLineXPx: 70,
+} as const;
+
+export const PLAYER = {
+  startXPx: 140,
+  startYPx: 288,
+  speedPxPerSecond: 320,
+  lives: 3,
+  hitbox: { widthPx: 28, heightPx: 12 },
+  drawing: { widthPx: 64, heightPx: 32 },
+  invulnerableSeconds: 2,
+} as const;
+
+export const SHOT = {
+  damage: 1,
+  intervalSeconds: 0.15,
+  speedPxPerSecond: 720,
+  size: { widthPx: 20, heightPx: 6 },
+} as const;
+
+export const BEAM = {
+  damage: 8,
+  chargeSeconds: 1,
+  speedPxPerSecond: 1080,
+  size: { widthPx: 140, heightPx: 36 },
+} as const;
+
+export const BULLET = {
+  size: { widthPx: 10, heightPx: 10 },
+  droneSpeedPxPerSecond: 220,
+  gunnerSpeedPxPerSecond: 240,
+  bossFanSpeedPxPerSecond: 220,
+  bossAimedSpeedPxPerSecond: 260,
+} as const;
+
+export const ENEMIES: Record<
+  EnemyKind,
+  { readonly health: number; readonly points: number; readonly size: SizePx }
+> = {
+  drone: { health: 1, points: 100, size: { widthPx: 36, heightPx: 32 } },
+  gunner: { health: 2, points: 200, size: { widthPx: 40, heightPx: 36 } },
+  diver: { health: 1, points: 150, size: { widthPx: 44, heightPx: 28 } },
+};
+
+export const FORMATION = {
+  rowSpacingPx: 56,
+  columnSpacingPx: 64,
+  spawnXPx: 1000,
+  arrivalXPx: 620,
+  arrivalSpeedPxPerSecond: 320,
+  minMarchSpeedPxPerSecond: 60,
+  maxMarchSpeedPxPerSecond: 180,
+  stepLeftPx: 28,
+  stepLeftSpeedPxPerSecond: 180,
+  edgeMarginPx: 20,
+} as const;
+
+export const DIVE = {
+  speedPxPerSecond: 260,
+  maxVerticalSpeedPxPerSecond: 150,
+  intervalSeconds: 2.2,
+} as const;
+
+export const INTERMISSION_SECONDS = 2;
+
+export const BOSS = {
+  health: 120,
+  points: 5000,
+  spawnXPx: 1080,
+  arrivalXPx: 820,
+  arrivalSpeedPxPerSecond: 110,
+  driftSpeedPxPerSecond: 70,
+  hull: { widthPx: 200, heightPx: 240 },
+  core: { widthPx: 40, heightPx: 56 },
+  /** The core sits slightly proud of the hull's left side. */
+  coreOffsetXPx: -86,
+  fanAnglesDegrees: [-30, -15, 0, 15, 30],
+  calmFireIntervalSeconds: 1.6,
+  angryFireIntervalSeconds: 1.1,
+} as const;
