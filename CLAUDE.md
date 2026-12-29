@@ -15,7 +15,7 @@ To add or change a dependency, use npm 10.9.4: `npx --yes npm@10.9.4 install <pa
 - `src/game`: the rules. They are pure functions with no browser APIs, no clock and no `Math.random`. `step(state, input)` returns the next state and a list of events, and never changes its argument.
 - `src/game/config.ts`: every tuning number, with its unit in the name.
 - `src/input`, `src/loop.ts`, `src/main.ts`: the keyboard, the fixed 1/60 s step, and the code that joins everything up.
-- `src/render`: the drawing. It reads game state and never changes it. Particles, the boss cut-in, the glow of a hit core and the boss's finale start from events, not from comparing states.
+- `src/render`: the drawing. It reads game state and never changes it. Particles, the boss cut-in, the glow of a hit core and the boss's finale start from events, not from comparing states. The one thing taken from comparing states is the player's bank, because the rules keep no vertical speed.
 
 Randomness comes from `nextRandom` in `rng.ts`, with the seed kept in the state, so the same seed and inputs always give the same game.
 
@@ -28,6 +28,7 @@ Everything must be original and drawn in code. Don't add image files, trace anyt
 - **Cel shading:** a flat base colour, one hard-edged shadow and one hard-edged highlight, inside a dark indigo outline of 2 to 3 px. No soft gradients on ships. `celShape` and `drawCel` in `shapes.ts` do this.
 - **Colour:** take colours from `palette.ts`. Space is indigo and magenta, the player is white, cyan and coral, and enemies are violet and amber. Enemy bullets are the brightest warm colour and are drawn on top of everything that moves.
 - **Shapes:** each enemy type must be recognisable by its outline alone.
+- **Movement:** ships move in stepped poses from `poses.ts`, 12 a second. Pose 0 is the resting drawing. Hit areas never follow a pose.
 - **Effects:** no full-screen flashes, for photosensitive players.
 
 Check drawing changes on `/preview.html`, which plays the real rules from fixed starts and draws them with the real renderer. When you add a screen, add it to `src/preview.ts`.
