@@ -72,6 +72,7 @@ function particlesFor(event: GameEvent): Particle[] {
     case 'beamFired':
       return [flash(event.x, event.y, 30, PALETTE.cyanLight), ring(event.x, event.y, 40, PALETTE.cyan)];
     case 'hit':
+    case 'coreHit':
       return [flash(event.x, event.y, 16, PALETTE.hullLight)];
     case 'explosion':
       return explosion(event.x, event.y, event.sizePx, [PALETTE.amberLight, PALETTE.violetLight]);
@@ -82,6 +83,7 @@ function particlesFor(event: GameEvent): Particle[] {
         ([dx = 0, dy = 0, sizePx = 0]) =>
           explosion(event.x + dx, event.y + dy, sizePx, [PALETTE.amberLight, PALETTE.plumLight]),
       );
+    case 'bossAngered':
     case 'waveStarted':
     case 'bossArrived':
       return [];

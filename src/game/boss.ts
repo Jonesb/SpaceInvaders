@@ -73,12 +73,16 @@ export function hitBoss(boss: Boss, startingProjectiles: readonly Projectile[]):
     const noseX = projectile.x + size.widthPx / 2;
     if (overlaps(projectile, size, core, BOSS.core)) {
       health -= projectile.kind === 'beam' ? BEAM.damage : SHOT.damage;
-      events.push({ kind: 'hit', x: noseX, y: projectile.y });
+      events.push({ kind: 'coreHit', x: noseX, y: projectile.y, by: projectile.kind });
       return false;
     }
     return !overlaps(projectile, size, boss, BOSS.hull);
   });
-  return { boss: { ...boss, health: Math.max(0, health) }, projectiles, events };
+  const damaged: Boss = { ...boss, health: Math.max(0, health) };
+  if (!isBossAngry(boss) && isBossAngry(damaged) && damaged.health > 0) {
+    events.push({ kind: 'bossAngered', ...core });
+  }
+  return { boss: damaged, projectiles, events };
 }
 
 export function isPlayerTouchingBoss(player: Player, boss: Boss): boolean {
