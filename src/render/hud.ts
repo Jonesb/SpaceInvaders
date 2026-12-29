@@ -1,6 +1,7 @@
 import { BEAM, BOSS, FIELD } from '../game/config';
 import type { Run } from '../game/types';
 import { WAVES } from '../game/waves';
+import { drawWeaponSlots } from './arsenal';
 import { PALETTE } from './palette';
 import { drawAt, drawText, fillPolygon } from './shapes';
 import { drawPlayerShip } from './ships';
@@ -20,18 +21,20 @@ export function drawHud(context: CanvasRenderingContext2D, run: Run): void {
   drawLabel(context, 'SCORE', 16);
   drawText(context, String(run.score).padStart(6, '0'), 74, MIDDLE_Y, { sizePx: 20 });
 
-  drawLabel(context, 'LIVES', 196);
+  drawLabel(context, 'LIVES', 172);
   drawLives(context, run.lives);
 
-  drawText(context, waveLabel(run), 386, MIDDLE_Y, { sizePx: 15, colour: PALETTE.cyan });
+  drawText(context, waveLabel(run), 336, MIDDLE_Y, { sizePx: 15, colour: PALETTE.cyan });
 
   const charge = run.player.chargedSeconds / BEAM.chargeSeconds;
-  drawLabel(context, charge >= 1 ? 'RELEASE' : 'CHARGE', 500);
-  drawMeter(context, 566, 130, charge, charge >= 1 ? PALETTE.hullLight : PALETTE.cyan);
+  drawLabel(context, charge >= 1 ? 'RELEASE' : 'CHARGE', 436);
+  drawMeter(context, 500, 64, charge, charge >= 1 ? PALETTE.hullLight : PALETTE.cyan);
+
+  drawWeaponSlots(context, run.arsenal);
 
   if (run.phase.kind === 'boss') {
-    drawLabel(context, 'CARRIER', 722);
-    drawMeter(context, 790, 154, run.phase.boss.health / BOSS.health, PALETTE.coral);
+    drawLabel(context, 'CARRIER', 776);
+    drawMeter(context, 840, 100, run.phase.boss.health / BOSS.health, PALETTE.coral);
   }
 }
 
@@ -60,7 +63,7 @@ function drawLives(context: CanvasRenderingContext2D, lives: number): void {
   for (let i = 0; i < Math.min(lives, MAX_LIFE_ICONS); i++) {
     drawAt(
       context,
-      266 + i * 36,
+      236 + i * 32,
       MIDDLE_Y,
       () => {
         drawPlayerShip(context, 0);
