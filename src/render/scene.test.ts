@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createBoss } from '../game/boss';
 import { BOSS } from '../game/config';
 import { createRun, pause, step } from '../game/step';
-import { enemyWith, inputWith } from '../game/testHelpers';
+import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
 import type { GameState, Input, Run } from '../game/types';
 import type { View } from './scene';
 import { createRecorder } from './testHelpers';
@@ -55,6 +55,7 @@ describe('drawScene', () => {
     ['drone', 2],
     ['gunner', 3],
     ['diver', 2],
+    ['turret', 1],
   ] as const)('moves the parts of a %s as time passes', (kind, partCount) => {
     // The player is drawn after the enemies, so its poses come last.
     const enemyPosesAt = (seconds: number): Transform[] => {
@@ -68,6 +69,38 @@ describe('drawScene', () => {
     later.forEach((pose, part) => {
       expect(pose).not.toEqual(resting[part]);
     });
+  });
+
+  /** The angles that the enemies of a run add to its drawing. */
+  function enemyRotationsIn(shown: Run): number[] {
+    const { context, takeRotations } = createRecorder();
+    drawScene(context, { kind: 'playing', run: { ...shown, enemies: [] } }, createView());
+    const others = takeRotations();
+    drawScene(context, { kind: 'playing', run: shown }, createView());
+    const rotations = takeRotations();
+    for (const other of others) rotations.splice(rotations.indexOf(other), 1);
+    return rotations;
+  }
+
+  it('points the barrel of a turret at the player, in steps and above the ground', () => {
+    const barrelAt = (x: number, y: number): number[] =>
+      enemyRotationsIn({ ...run, player: { ...run.player, x, y }, enemies: [turretWith(1)] }).map(
+        (radians) => Math.round((radians * 180) / Math.PI),
+      );
+    expect(barrelAt(140, 34)).toEqual([45]);
+    expect(barrelAt(140, 54)).toEqual([45]);
+    expect(barrelAt(600, 100)).toEqual([90]);
+    expect(barrelAt(900, 194)).toEqual([135]);
+    expect(barrelAt(140, 510)).toEqual([15]);
+    expect(barrelAt(900, 510)).toEqual([165]);
+  });
+
+  it('turns a flying ship to face where it is going', () => {
+    const heading = (distancePx: number): number[] =>
+      enemyRotationsIn({ ...run, enemies: [flyerWith({ path: 'hook', distancePx })] });
+    // The drawings face left, so straight down is a quarter turn back.
+    expect(heading(100)[0]).toBeCloseTo(-Math.PI / 2);
+    expect(heading(640)[0]).toBeCloseTo(Math.PI / 2);
   });
 
   it('draws two ships of a kind out of step', () => {

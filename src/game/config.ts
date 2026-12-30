@@ -167,6 +167,7 @@ export const ENEMIES: Record<
   drone: { health: 1, points: 100, size: { widthPx: 36, heightPx: 32 } },
   gunner: { health: 2, points: 200, size: { widthPx: 40, heightPx: 36 } },
   diver: { health: 1, points: 150, size: { widthPx: 44, heightPx: 28 } },
+  turret: { health: 3, points: 250, size: { widthPx: 44, heightPx: 32 } },
 };
 
 export const FORMATION = {
@@ -179,7 +180,10 @@ export const FORMATION = {
   maxMarchSpeedPxPerSecond: 180,
   stepLeftPx: 28,
   stepLeftSpeedPxPerSecond: 180,
+  /** How close to the top of the play area a formation gets before it turns back. */
   edgeMarginPx: 20,
+  /** The same for the bottom, where it leaves room for the turrets. */
+  groundMarginPx: 52,
 } as const;
 
 export const DIVE = {
@@ -194,6 +198,21 @@ export const FLIGHT = {
   spacingPx: 56,
   /** Ships any higher are still coming in from the top, so they hold their fire. */
   minFireYPx: 60,
+} as const;
+
+export const TURRET = {
+  yPx: 512,
+  enterXPx: 980,
+  /** The ground moves at this speed too, so that turrets look fixed to it. */
+  scrollSpeedPxPerSecond: 60,
+  /** The countdown to the first shot starts once a turret is this far in. */
+  wakeXPx: 940,
+  firstShotSeconds: 1,
+  fireIntervalSeconds: 2.4,
+  bulletSpeedPxPerSecond: 200,
+  /** A shot from any closer can't be dodged. */
+  minRangePx: 120,
+  muzzleOffsetYPx: -18,
 } as const;
 
 export const INTERMISSION_SECONDS = 2;

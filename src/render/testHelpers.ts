@@ -7,15 +7,19 @@ export function createRecorder(): {
   context: CanvasRenderingContext2D;
   /** The transforms since the last call, one for each posed part. */
   takePoses: () => Transform[];
+  /** The angles that the drawing was rotated by since the last call. */
+  takeRotations: () => number[];
 } {
   const transform = vi.fn<(...values: number[]) => void>();
+  const rotate = vi.fn<(radians: number) => void>();
   const canvas = { width: 960, height: 540 };
   const context: object = new Proxy(
-    { transform, canvas },
+    { transform, rotate, canvas },
     {
       has: () => true,
       get: (target, name) => {
         if (name === 'transform') return target.transform;
+        if (name === 'rotate') return target.rotate;
         return name === 'canvas' ? target.canvas : () => undefined;
       },
       set: () => true,
@@ -28,6 +32,11 @@ export function createRecorder(): {
       const poses = transform.mock.calls.map((values) => [...values]);
       transform.mockClear();
       return poses;
+    },
+    takeRotations: () => {
+      const rotations = rotate.mock.calls.map(([radians]) => radians);
+      rotate.mockClear();
+      return rotations;
     },
   };
 }

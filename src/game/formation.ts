@@ -1,8 +1,9 @@
-import { BULLET, DIVE, ENEMIES, FIELD, FLIGHT, FORMATION, STEP_SECONDS } from './config';
+import { BULLET, DIVE, ENEMIES, FIELD, FLIGHT, FORMATION, STEP_SECONDS, TURRET } from './config';
 import { flightAt, flightLengthPx } from './flight';
 import { aimedBullet } from './projectiles';
 import { nextRandom } from './rng';
 import { countDown } from './timers';
+import { fireTurrets, moveTurrets } from './turrets';
 import type { Bullet, Enemy, Formation, Point } from './types';
 
 export interface FormationUpdate {
@@ -38,7 +39,8 @@ export function updateFormation(scene: FormationScene): FormationUpdate {
     .map((diver) => moveDiver(diver, player))
     .filter((diver) => diver.x > -ENEMIES.diver.size.widthPx / 2);
   const flyers = enemies.flatMap(moveFlyer);
-  const waiting = scene.waiting.flatMap(moveFlyer);
+  const turretFire = fireTurrets(moveTurrets(enemies), player);
+  const waiting = [...scene.waiting.flatMap(moveFlyer), ...moveTurrets(scene.waiting)];
   const hasArrived = formation.motion.kind !== 'arriving';
 
   const volley = fire(
@@ -54,9 +56,15 @@ export function updateFormation(scene: FormationScene): FormationUpdate {
     : { formation: volley.formation, ships, seed: volley.seed };
   return {
     formation: launch.formation,
-    enemies: [...launch.ships, ...divers, ...flyers, ...waiting.filter(hasEntered)],
+    enemies: [
+      ...launch.ships,
+      ...divers,
+      ...flyers,
+      ...turretFire.turrets,
+      ...waiting.filter(hasEntered),
+    ],
     waiting: waiting.filter((enemy) => !hasEntered(enemy)),
-    bullets: volley.bullets,
+    bullets: [...volley.bullets, ...turretFire.bullets],
     seed: launch.seed,
     hasBreached: ships.some((ship) => ship.x <= FIELD.defenceLineXPx),
   };
@@ -104,7 +112,7 @@ function moveFormation(
       const ys = ships.map((ship) => ship.y);
       const roomPx =
         direction === 1
-          ? FIELD.playBottomPx - FORMATION.edgeMarginPx - Math.max(...ys)
+          ? FIELD.playBottomPx - FORMATION.groundMarginPx - Math.max(...ys)
           : Math.min(...ys) - FIELD.playTopPx - FORMATION.edgeMarginPx;
       const marchPx =
         marchSpeedPxPerSecond(ships.length, formation.startingCount) *
@@ -170,8 +178,8 @@ function moveFlyer(enemy: Enemy): Enemy[] {
   return [{ ...enemy, x, y, course: { ...course, distancePx } }];
 }
 
-function hasEntered({ course }: Enemy): boolean {
-  return course.kind !== 'flying' || course.distancePx >= 0;
+function hasEntered({ x, course }: Enemy): boolean {
+  return course.kind === 'flying' ? course.distancePx >= 0 : x <= TURRET.enterXPx;
 }
 
 /** Only gunners fire in flight, because a drone's bullet would hide on top of the drone. */

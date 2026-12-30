@@ -36,6 +36,7 @@ export const LEVELS: readonly Level[] = [
           [D, D, D, D],
         ],
         flights: [],
+        turretDelaysSeconds: [],
         fireIntervalSeconds: 1.2,
       },
       {
@@ -47,6 +48,7 @@ export const LEVELS: readonly Level[] = [
           [G, D, D, D],
         ],
         flights: [],
+        turretDelaysSeconds: [],
         fireIntervalSeconds: 1.1,
       },
       {
@@ -58,6 +60,7 @@ export const LEVELS: readonly Level[] = [
           [D, D, V, V],
         ],
         flights: [],
+        turretDelaysSeconds: [],
         fireIntervalSeconds: 1.1,
       },
       {
@@ -69,6 +72,7 @@ export const LEVELS: readonly Level[] = [
           [D, G, D, D, V],
         ],
         flights: [],
+        turretDelaysSeconds: [],
         fireIntervalSeconds: 0.9,
       },
     ],

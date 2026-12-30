@@ -70,7 +70,7 @@ describe('march', () => {
   });
 
   it.each([
-    { edge: 'bottom', direction: 1, y: 500, next: -1 },
+    { edge: 'bottom', direction: 1, y: 470, next: -1 },
     { edge: 'top', direction: -1, y: 76, next: 1 },
   ] as const)('steps 28 px left at the $edge edge and turns back', ({ direction, y, next }) => {
     const start = sceneWith({
@@ -79,7 +79,7 @@ describe('march', () => {
     });
     const updates = advance(start, 60);
     const ys = updates.map((update) => firstShip(update).y);
-    expect(Math.max(...ys)).toBeLessThanOrEqual(FIELD.playBottomPx - FORMATION.edgeMarginPx);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(FIELD.playBottomPx - FORMATION.groundMarginPx);
     expect(Math.min(...ys)).toBeGreaterThanOrEqual(FIELD.playTopPx + FORMATION.edgeMarginPx);
 
     const last = updates.at(-1);

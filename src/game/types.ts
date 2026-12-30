@@ -29,7 +29,9 @@ export interface Player extends Point {
   readonly shieldSeconds: number;
 }
 
-export type EnemyKind = 'drone' | 'gunner' | 'diver';
+/** The enemies that fly. */
+export type ShipKind = 'drone' | 'gunner' | 'diver';
+export type EnemyKind = ShipKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
 
@@ -45,7 +47,9 @@ export type Course =
       readonly isMirrored: boolean;
       /** How far along its path the ship is. Below 0 while it waits to enter. */
       readonly distancePx: number;
-    };
+    }
+  /** Stands on the ground and moves with it. */
+  | { readonly kind: 'ground'; readonly fireCooldownSeconds: number };
 
 export interface Enemy extends Point {
   readonly id: number;

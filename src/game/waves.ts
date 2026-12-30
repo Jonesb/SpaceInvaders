@@ -1,13 +1,13 @@
-import { DIVE, ENEMIES, FIELD, FLIGHT, FORMATION } from './config';
+import { DIVE, ENEMIES, FIELD, FLIGHT, FORMATION, TURRET } from './config';
 import { flightAt } from './flight';
-import type { Enemy, EnemyKind, FlightPathName, Formation } from './types';
+import type { Enemy, FlightPathName, Formation, ShipKind } from './types';
 
 /** Ships that fly along a path in single file. */
 export interface FlightGroup {
   readonly path: FlightPathName;
   readonly isMirrored: boolean;
   /** From the ship in front to the one at the back. */
-  readonly kinds: readonly EnemyKind[];
+  readonly kinds: readonly ShipKind[];
   /** From the start of the wave until the first ship enters. */
   readonly delaySeconds: number;
 }
@@ -17,8 +17,10 @@ export interface Wave {
    * The formation's rows from top to bottom, each listed from left to right. Every row of a
    * formation is equally long. A wave without a formation has no rows.
    */
-  readonly rows: readonly (readonly (EnemyKind | 'gap')[])[];
+  readonly rows: readonly (readonly (ShipKind | 'gap')[])[];
   readonly flights: readonly FlightGroup[];
+  /** For each turret, the time from the start of the wave until it enters. */
+  readonly turretDelaysSeconds: readonly number[];
   readonly fireIntervalSeconds: number;
 }
 
@@ -29,7 +31,12 @@ export interface NewWave {
 }
 
 /** Places the formation off the right of the field, ready to slide in, and lines up the rest. */
-export function createWave({ rows, flights, fireIntervalSeconds }: Wave): NewWave {
+export function createWave({
+  rows,
+  flights,
+  turretDelaysSeconds,
+  fireIntervalSeconds,
+}: Wave): NewWave {
   const centreYPx = (FIELD.playTopPx + FIELD.playBottomPx) / 2;
   const topYPx = centreYPx - ((rows.length - 1) * FORMATION.rowSpacingPx) / 2;
   const columnCount = Math.max(0, ...rows.map((row) => row.length));
@@ -56,9 +63,9 @@ export function createWave({ rows, flights, fireIntervalSeconds }: Wave): NewWav
 
   return {
     enemies,
-    waiting: flights
-      .flatMap(createFlight)
-      .map((enemy, i): Enemy => ({ ...enemy, id: firstWaitingId + i })),
+    waiting: [...flights.flatMap(createFlight), ...turretDelaysSeconds.map(createTurret)].map(
+      (enemy, i): Enemy => ({ ...enemy, id: firstWaitingId + i }),
+    ),
     formation: {
       motion: { kind: 'arriving', distanceLeftPx: FORMATION.spawnXPx - FORMATION.arrivalXPx },
       startingCount: enemies.length,
@@ -83,4 +90,15 @@ function createFlight({ path, isMirrored, kinds, delaySeconds }: FlightGroup): O
       distancePx: -delaySeconds * FLIGHT.speedPxPerSecond - i * FLIGHT.spacingPx,
     },
   }));
+}
+
+function createTurret(delaySeconds: number): Omit<Enemy, 'id'> {
+  return {
+    kind: 'turret',
+    x: TURRET.enterXPx + delaySeconds * TURRET.scrollSpeedPxPerSecond,
+    y: TURRET.yPx,
+    row: 0,
+    health: ENEMIES.turret.health,
+    course: { kind: 'ground', fireCooldownSeconds: TURRET.firstShotSeconds },
+  };
 }

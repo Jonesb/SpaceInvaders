@@ -118,7 +118,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   }
   for (const enemy of run.enemies) {
     drawAt(context, enemy.x, enemy.y, () => {
-      drawEnemyShip(context, enemy, seconds);
+      drawEnemyShip(context, enemy, seconds, run.player);
     });
   }
   for (const pickup of run.pickups) {

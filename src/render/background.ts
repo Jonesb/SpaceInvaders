@@ -1,4 +1,4 @@
-import { FIELD } from '../game/config';
+import { FIELD, TURRET } from '../game/config';
 import { nextRandom } from '../game/rng';
 import { PALETTE } from './palette';
 import { drawAt, fillCircle, fillCircles, fillPolygon, fillStar } from './shapes';
@@ -95,6 +95,35 @@ export function drawBackground(context: CanvasRenderingContext2D, seconds: numbe
       );
     }
   }
+  drawGround(context, seconds);
+}
+
+/** How far apart the bumps of the ground repeat, and the heights along one repeat of its top. */
+const GROUND_TILE_PX = 160;
+const GROUND_TOP = [[0, 2], [14, 0], [33, 1], [41, 4], [58, 3], [70, 0], [96, 1], [108, 4], [131, 2], [143, 3]] as const;
+
+/** One repeat wider than the field, so that it can slide by one before it starts again. */
+const GROUND_LINE = groundLine(FIELD.widthPx + GROUND_TILE_PX);
+const GROUND = new Path2D(`${GROUND_LINE} V12 H0 Z`);
+const GROUND_EDGE = new Path2D(GROUND_LINE);
+
+function groundLine(widthPx: number): string {
+  const tiles = Array.from({ length: widthPx / GROUND_TILE_PX }, (_, i) => i * GROUND_TILE_PX);
+  const points = tiles.flatMap((left) => GROUND_TOP.map(([x, y]) => `${left + x} ${y}`));
+  return `M${points.join(' L')} L${widthPx} ${GROUND_TOP[0][1]}`;
+}
+
+/** Slides along at the speed of the turrets, so that they look fixed to it. */
+function drawGround(context: CanvasRenderingContext2D, seconds: number): void {
+  const x = -wrap(seconds * TURRET.scrollSpeedPxPerSecond, GROUND_TILE_PX);
+  drawAt(context, x, FIELD.playBottomPx, () => {
+    context.fillStyle = PALETTE.nearCloud;
+    context.fill(GROUND);
+    context.strokeStyle = PALETTE.cloudEdge;
+    context.lineWidth = 2;
+    context.lineJoin = 'miter';
+    context.stroke(GROUND_EDGE);
+  });
 }
 
 /** Bright streaks between waves, faded in and out by `strength` from 0 to 1. */
