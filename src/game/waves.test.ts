@@ -31,6 +31,7 @@ describe('a new wave', () => {
     ],
     flights: [],
     turretDelaysSeconds: [],
+    solos: [],
     fireIntervalSeconds: 1,
   };
 
@@ -48,7 +49,7 @@ describe('a new wave', () => {
     expect(gappy.formation.startingCount).toBe(5);
   });
 
-  it('lines up flying groups 56 px apart and turrets on the ground, with ids of their own', () => {
+  it('lines up flying groups 56 px apart, turrets on the ground and ships that enter alone, with ids of their own', () => {
     const { enemies, waiting, formation, nextEnemyId } = createWave({
       ...full,
       flights: [
@@ -56,14 +57,16 @@ describe('a new wave', () => {
         { path: 'hook', isMirrored: false, kinds: ['diver'], delaySeconds: 0 },
       ],
       turretDelaysSeconds: [3],
+      solos: [{ kind: 'needle', delaySeconds: 4, yPx: 200 }],
     });
     expect(formation.startingCount).toBe(enemies.length);
-    expect(nextEnemyId).toBe(12);
+    expect(nextEnemyId).toBe(13);
     expect(waiting).toMatchObject([
       { id: 8, kind: 'drone', course: { path: 'ribbon', isMirrored: true, distancePx: -380 } },
       { id: 9, kind: 'gunner', health: 2, course: { path: 'ribbon', distancePx: -436 } },
       { id: 10, kind: 'diver', course: { path: 'hook', isMirrored: false } },
       { id: 11, kind: 'turret', health: 3, x: 980 + 3 * 60, y: 512, course: { kind: 'ground' } },
+      { id: 12, kind: 'needle', health: 1, x: 1020, y: 200, act: { step: 'waiting', seconds: -4 } },
     ]);
   });
 });

@@ -1,8 +1,20 @@
 import { ENEMIES, TURRET, WEAPONS } from './config';
 import { flightAt } from './flight';
 import { velocityAtAngle } from './projectiles';
+import { updateByKind } from './solos';
 import { step } from './step';
-import type { Bullet, Course, Enemy, FlightPathName, GameEvent, GameState, Input, Run, Shot } from './types';
+import type {
+  Bullet,
+  Course,
+  Enemy,
+  FlightPathName,
+  GameEvent,
+  GameState,
+  Input,
+  Point,
+  Run,
+  Shot,
+} from './types';
 
 export function inputWith(changes: Partial<Input> = {}): Input {
   return {
@@ -67,6 +79,36 @@ export function shotWith(changes: Partial<Shot> = {}): Shot {
 
 export function bulletAt(x: number, y: number): Bullet {
   return { kind: 'bullet', x, y, velocityXPxPerSecond: 0, velocityYPxPerSecond: 0 };
+}
+
+export interface Followed {
+  /** After each step, for as long as the enemy is there. */
+  readonly path: readonly Enemy[];
+  readonly events: readonly { readonly stepIndex: number; readonly event: GameEvent }[];
+  readonly shots: readonly { readonly stepIndex: number; readonly bullet: Bullet }[];
+  readonly seed: number;
+}
+
+/** Applies only the rules of an enemy's own kind. The first step has index 0. */
+export function follow(
+  start: Enemy,
+  steps: number,
+  player: Point = { x: 140, y: 288 },
+  startingSeed = 1,
+): Followed {
+  let enemies: readonly Enemy[] = [start];
+  let seed = startingSeed;
+  const path: Enemy[] = [];
+  const events: { stepIndex: number; event: GameEvent }[] = [];
+  const shots: { stepIndex: number; bullet: Bullet }[] = [];
+  for (let stepIndex = 0; stepIndex < steps; stepIndex++) {
+    const update = updateByKind(enemies, { player, seed });
+    ({ enemies, seed } = update);
+    path.push(...enemies);
+    events.push(...update.events.map((event) => ({ stepIndex, event })));
+    shots.push(...update.bullets.map((bullet) => ({ stepIndex, bullet })));
+  }
+  return { path, events, shots, seed };
 }
 
 export function runOf(state: GameState): Run {

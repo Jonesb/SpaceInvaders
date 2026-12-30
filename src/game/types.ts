@@ -29,9 +29,13 @@ export interface Player extends Point {
   readonly shieldSeconds: number;
 }
 
-/** The enemies that fly. */
-export type ShipKind = 'drone' | 'gunner' | 'diver';
-export type EnemyKind = ShipKind | 'turret';
+/** The enemies that can fly along a path. */
+export type FlightKind = 'drone' | 'gunner' | 'diver';
+/** The enemies that can have a place in a formation. */
+export type RowKind = FlightKind | 'bombardier';
+/** The enemies that enter on their own and go their own way. */
+export type SoloKind = 'needle';
+export type EnemyKind = RowKind | SoloKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
 
@@ -49,12 +53,22 @@ export type Course =
       readonly distancePx: number;
     }
   /** Stands on the ground and moves with it. */
-  | { readonly kind: 'ground'; readonly fireCooldownSeconds: number };
+  | { readonly kind: 'ground'; readonly fireCooldownSeconds: number }
+  /** Moves to the player's height, and holds still while it warns of its charge. */
+  | { readonly kind: 'lining'; readonly chargesLeft: number }
+  /** Charges, and turns for nothing. */
+  | {
+      readonly kind: 'straight';
+      readonly velocityXPxPerSecond: number;
+      readonly velocityYPxPerSecond: number;
+      /** How many more charges follow this one. */
+      readonly chargesLeft: number;
+    };
 
 /** The step of its own cycle that an enemy is in. Kinds without a cycle stay in `waiting`. */
 export interface Act {
   readonly step: 'waiting' | 'warning' | 'attacking' | 'resting';
-  /** How long this step has lasted. */
+  /** How long this step has lasted. Below 0 while the enemy waits to enter or to take its turn. */
   readonly seconds: number;
 }
 
@@ -231,6 +245,9 @@ export type GameEvent =
       readonly y: number;
       readonly by: 'shot' | 'beam';
     }
+  /** An enemy has started the warning before its attack. */
+  | { readonly kind: 'enemyWarning'; readonly x: number; readonly y: number }
+  | { readonly kind: 'enemyCharged'; readonly x: number; readonly y: number }
   | { readonly kind: 'bossAngered'; readonly x: number; readonly y: number }
   | { readonly kind: 'explosion'; readonly x: number; readonly y: number; readonly sizePx: number }
   | {

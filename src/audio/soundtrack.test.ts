@@ -42,6 +42,8 @@ describe('effects', () => {
     [{ kind: 'shieldCollected', ...at }, 'shieldCollected'],
     [{ kind: 'playerLost', ...at }, 'playerLost'],
     [{ kind: 'waveStarted', waveIndex: 0 }, 'waveStarted'],
+    [{ kind: 'enemyWarning', ...at }, 'enemyWarning'],
+    [{ kind: 'enemyCharged', ...at }, 'enemyCharged'],
     [{ kind: 'bossArrived' }, 'bossArrived'],
     [{ kind: 'bossAngered', ...at }, 'bossAngered'],
     [{ kind: 'bossDefeated', ...at }, 'bossDefeated'],

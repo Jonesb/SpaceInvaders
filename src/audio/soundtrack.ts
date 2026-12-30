@@ -36,6 +36,8 @@ function effectFor(event: GameEvent): EffectName {
     case 'shieldCollected':
     case 'playerLost':
     case 'waveStarted':
+    case 'enemyWarning':
+    case 'enemyCharged':
     case 'bossArrived':
     case 'bossAngered':
     case 'bossDefeated':

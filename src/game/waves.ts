@@ -1,15 +1,31 @@
-import { DIVE, ENEMIES, FIELD, FLIGHT, FORMATION, TURRET } from './config';
+import { CYCLE_TURNS, DIVE, ENEMIES, FIELD, FLIGHT, FORMATION, NEEDLE, SOLO, TURRET } from './config';
 import { flightAt } from './flight';
-import type { Act, Enemy, FlightPathName, Formation, ShipKind } from './types';
+import type {
+  Act,
+  Enemy,
+  FlightKind,
+  FlightPathName,
+  Formation,
+  RowKind,
+  SoloKind,
+} from './types';
 
 /** Ships that fly along a path in single file. */
 export interface FlightGroup {
   readonly path: FlightPathName;
   readonly isMirrored: boolean;
   /** From the ship in front to the one at the back. */
-  readonly kinds: readonly ShipKind[];
+  readonly kinds: readonly FlightKind[];
   /** From the start of the wave until the first ship enters. */
   readonly delaySeconds: number;
+}
+
+/** An enemy that enters on its own and then follows the rules of its kind. */
+export interface SoloGroup {
+  readonly kind: SoloKind;
+  /** From the start of the wave until it enters. */
+  readonly delaySeconds: number;
+  readonly yPx: number;
 }
 
 export interface Wave {
@@ -17,10 +33,11 @@ export interface Wave {
    * The formation's rows from top to bottom, each listed from left to right. Every row of a
    * formation is equally long. A wave without a formation has no rows.
    */
-  readonly rows: readonly (readonly (ShipKind | 'gap')[])[];
+  readonly rows: readonly (readonly (RowKind | 'gap')[])[];
   readonly flights: readonly FlightGroup[];
   /** For each turret, the time from the start of the wave until it enters. */
   readonly turretDelaysSeconds: readonly number[];
+  readonly solos: readonly SoloGroup[];
   readonly fireIntervalSeconds: number;
 }
 
@@ -39,6 +56,7 @@ export function createWave({
   rows,
   flights,
   turretDelaysSeconds,
+  solos,
   fireIntervalSeconds,
 }: Wave): NewWave {
   const centreYPx = (FIELD.playTopPx + FIELD.playBottomPx) / 2;
@@ -47,27 +65,33 @@ export function createWave({
 
   // Gaps take up an id too, so that they don't shift the animation of the ships after them.
   const enemies = rows.flatMap((cells, row) =>
-    cells.flatMap((kind, column): Enemy[] =>
-      kind === 'gap'
+    cells.flatMap((kind, column): Enemy[] => {
+      const id = row * columnCount + column;
+      return kind === 'gap'
         ? []
         : [
             {
-              id: row * columnCount + column,
+              id,
               kind,
               x: FORMATION.spawnXPx + column * FORMATION.columnSpacingPx,
               y: topYPx + row * FORMATION.rowSpacingPx,
               row,
               health: ENEMIES[kind].health,
               course: { kind: 'formation' },
-              act: START_OF_CYCLE,
+              act: {
+                step: 'waiting',
+                seconds: 0 - (id % CYCLE_TURNS.count) * CYCLE_TURNS.delaySeconds,
+              },
             },
-          ],
-    ),
+          ];
+    }),
   );
   const firstWaitingId = rows.length * columnCount;
-  const waiting = [...flights.flatMap(createFlight), ...turretDelaysSeconds.map(createTurret)].map(
-    (enemy, i): Enemy => ({ ...enemy, id: firstWaitingId + i }),
-  );
+  const waiting = [
+    ...flights.flatMap(createFlight),
+    ...turretDelaysSeconds.map(createTurret),
+    ...solos.map(createSolo),
+  ].map((enemy, i): Enemy => ({ ...enemy, id: firstWaitingId + i }));
 
   return {
     enemies,
@@ -109,5 +133,17 @@ function createTurret(delaySeconds: number): Omit<Enemy, 'id'> {
     health: ENEMIES.turret.health,
     course: { kind: 'ground', fireCooldownSeconds: TURRET.firstShotSeconds },
     act: START_OF_CYCLE,
+  };
+}
+
+function createSolo({ kind, delaySeconds, yPx }: SoloGroup): Omit<Enemy, 'id'> {
+  return {
+    kind,
+    x: SOLO.enterXPx,
+    y: yPx,
+    row: 0,
+    health: ENEMIES[kind].health,
+    course: { kind: 'lining', chargesLeft: NEEDLE.chargeCount },
+    act: { step: 'waiting', seconds: 0 - delaySeconds },
   };
 }

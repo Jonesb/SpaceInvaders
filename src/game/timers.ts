@@ -1,4 +1,5 @@
 import { STEP_SECONDS } from './config';
+import type { Act } from './types';
 
 /** Absorbs rounding, so a timer of 9 steps ends on step 9 and not step 10. */
 const ROUNDING_SECONDS = 1e-9;
@@ -6,6 +7,12 @@ const ROUNDING_SECONDS = 1e-9;
 export function countDown(secondsLeft: number): number {
   const next = secondsLeft - STEP_SECONDS;
   return next <= ROUNDING_SECONDS ? 0 : next;
+}
+
+/** Runs an enemy's cycle on by one step of the game. After its full length, the next step starts. */
+export function tickAct(act: Act, lengthSeconds: number, next: Act['step']): Act {
+  const seconds = countUp(act.seconds, lengthSeconds);
+  return seconds === lengthSeconds ? { step: next, seconds: 0 } : { step: act.step, seconds };
 }
 
 export function countUp(seconds: number, limitSeconds: number): number {

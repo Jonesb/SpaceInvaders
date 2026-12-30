@@ -1,10 +1,12 @@
 import { flightAt } from '../game/flight';
-import type { Enemy, Point } from '../game/types';
+import type { Enemy, FlightKind, Point } from '../game/types';
 import { PALETTE } from './palette';
 import { barrelDegrees, enemyPose, playerPose, poseFrame } from './poses';
 import { AMBER, drawEye, drawPart, PLUM, VIOLET } from './shipParts';
+import { drawBombardier } from './shooters';
 import { drawCel, drawPosed, fillCircle, fillPolygon, trimmedCelShape } from './shapes';
 import type { CelColours, CelShape } from './shapes';
+import { drawNeedle } from './swarm';
 
 const WHITE: CelColours = { base: PALETTE.hull, shade: PALETTE.hullShade, light: PALETTE.hullLight };
 const STEEL: CelColours = { base: PALETTE.hullShade, shade: PALETTE.hullLine, light: PALETTE.hull };
@@ -236,20 +238,40 @@ export function drawEnemyShip(
   seconds: number,
   player: Point,
 ): void {
-  const isDiving = enemy.course.kind === 'diving';
   if (enemy.course.kind === 'flying') {
     const { path, isMirrored, distancePx } = enemy.course;
     // The drawings face left, which is a heading of 180 degrees.
     context.rotate(flightAt(path, isMirrored, distancePx).headingRadians - Math.PI);
   }
-  if (isDiving) {
+  if (enemy.course.kind === 'diving') {
     const flamePx = 10 + Math.sin(seconds * 40) * 3;
     fillPolygon(context, [[17, -4.5], [23 + flamePx, 0], [17, 4.5]], PALETTE.plum);
     fillPolygon(context, [[17, -3], [20 + flamePx * 0.6, 0], [17, 3]], PALETTE.plumLight);
   }
 
   // Neighbours get different offsets, so a ripple runs diagonally across the formation.
-  const pose = enemyPose(enemy.kind, isDiving, poseFrame(seconds, enemy.id + enemy.row));
+  const frame = poseFrame(seconds, enemy.id + enemy.row);
+  switch (enemy.kind) {
+    case 'needle':
+      drawNeedle(context, enemy.act, frame);
+      return;
+    case 'bombardier':
+      drawBombardier(context, enemy.act, frame);
+      return;
+    default:
+      drawFirstFleet(context, enemy, enemy.kind, frame, player);
+  }
+}
+
+/** The ships whose drawings are in this file. */
+function drawFirstFleet(
+  context: CanvasRenderingContext2D,
+  enemy: Enemy,
+  kind: FlightKind | 'turret',
+  frame: number,
+  player: Point,
+): void {
+  const pose = enemyPose(kind, enemy.course.kind === 'diving', frame);
   switch (pose.kind) {
     case 'drone':
       drawPart(context, DRONE.legs, pose.legs);

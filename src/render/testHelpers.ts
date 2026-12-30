@@ -28,6 +28,8 @@ export function createRecorder(): {
   takeRotations: () => number[];
   /** The texts written since the last call. */
   takeTexts: () => string[];
+  /** The dashed lines drawn since the last call, each as its two ends. */
+  takeDashedLines: () => (readonly [from: readonly number[], to: readonly number[]])[];
   /** The fill colours chosen since the last call. */
   takeFillColours: () => unknown[];
 } {
@@ -35,17 +37,29 @@ export function createRecorder(): {
   const transform = vi.fn<(...values: number[]) => void>();
   const rotate = vi.fn<(radians: number) => void>();
   const fillText = vi.fn<(text: string) => void>();
+  let dashedLines: (readonly [readonly number[], readonly number[]])[] = [];
+  let isDashed = false;
+  let pen: readonly number[] = [];
+  const setLineDash = (segments: readonly number[]): void => {
+    isDashed = segments.length > 0;
+  };
+  const restore = (): void => {
+    isDashed = false;
+  };
+  const moveTo = (...point: number[]): void => {
+    pen = point;
+  };
+  const lineTo = (...point: number[]): void => {
+    if (isDashed) dashedLines.push([pen, point]);
+    pen = point;
+  };
   const canvas = { width: 960, height: 540 };
   const context: object = new Proxy(
-    { transform, rotate, fillText, canvas },
+    { transform, rotate, fillText, canvas, setLineDash, restore, moveTo, lineTo },
     {
       has: () => true,
-      get: (target, name) => {
-        if (name === 'transform') return target.transform;
-        if (name === 'rotate') return target.rotate;
-        if (name === 'fillText') return target.fillText;
-        return name === 'canvas' ? target.canvas : () => undefined;
-      },
+      get: (target, name): unknown =>
+        name in target ? Reflect.get(target, name) : () => undefined,
       set: (_, name, value: unknown) => {
         if (name === 'fillStyle') fillColours.push(value);
         return true;
@@ -69,6 +83,11 @@ export function createRecorder(): {
       const texts = fillText.mock.calls.map(([text]) => text);
       fillText.mockClear();
       return texts;
+    },
+    takeDashedLines: () => {
+      const lines = dashedLines;
+      dashedLines = [];
+      return lines;
     },
     takeFillColours: () => {
       const colours = fillColours;

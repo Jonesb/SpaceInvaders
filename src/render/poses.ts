@@ -1,6 +1,6 @@
-import { STEP_SECONDS } from '../game/config';
+import { BOMBARDIER, STEP_SECONDS } from '../game/config';
 import { turretMuzzle } from '../game/turrets';
-import type { EnemyKind, GameState, Point } from '../game/types';
+import type { Act, FlightKind, GameState, Point } from '../game/types';
 
 /** How far one part of a ship is from its resting drawing. */
 export interface PartPose {
@@ -58,6 +58,9 @@ const GUNNER_ARMOUR_SCALE_Y = [1, 1, 0.94, 0.88, 0.82, 0.82, 0.88, 0.94];
 const DIVER_WINGS_SCALE_Y = [1, 0.85, 0.65, 0.85];
 const DIVER_ANTENNAE_SCALE_Y = [1, 1.08, 1.15, 1.08];
 const TURRET_BARREL_SHIFT_X_PX = [0, 0, 0, 0, 4, 3, 2, 1];
+const NEEDLE_WINGS_SCALE_Y = [1, 0.8, 0.55, 0.8];
+const BOMBARDIER_LEGS_SKEW_X = [0, 0.1, 0, -0.1];
+const BOMBARDIER_BODY_SCALE = [1, 1.02, 1.05, 1.02];
 const CARRIER_WINGS_SCALE_Y = [1, 0.98, 0.95, 0.93, 0.93, 0.95, 0.98, 1];
 /** The jaws only ever open, because the core between them is the only target. */
 const CARRIER_JAWS_SCALE_Y = [1, 1, 1.05, 1.1, 1.1, 1.05];
@@ -88,7 +91,7 @@ export function playerPose(frame: number, bank: number, isCharging: boolean): Pl
   };
 }
 
-export function enemyPose(kind: EnemyKind, isDiving: boolean, frame: number): EnemyPose {
+export function enemyPose(kind: FlightKind | 'turret', isDiving: boolean, frame: number): EnemyPose {
   switch (kind) {
     case 'drone':
       return {
@@ -121,6 +124,44 @@ export function enemyPose(kind: EnemyKind, isDiving: boolean, frame: number): En
         barrel: { ...REST, shiftXPx: valueAt(TURRET_BARREL_SHIFT_X_PX, frame) },
       };
   }
+}
+
+const FRAMES_PER_WARNING_BEAT = 4;
+
+/**
+ * 0 or 1, for the size or colour of a warning. It changes 3 times a second, which is slow enough
+ * for photosensitive players.
+ */
+export function warningBeat(frame: number): number {
+  return Math.floor(frame / FRAMES_PER_WARNING_BEAT) % 2;
+}
+
+/** The wings beat until the charge, and then fold back. */
+export function needlePose({ step }: Act, frame: number): { readonly wings: PartPose } {
+  return {
+    wings:
+      step === 'attacking'
+        ? { ...REST, scaleY: 0.55, shiftXPx: 8 }
+        : { ...REST, scaleY: valueAt(NEEDLE_WINGS_SCALE_Y, frame) },
+  };
+}
+
+export interface BombardierPose {
+  readonly legs: PartPose;
+  readonly body: PartPose;
+  readonly horn: PartPose;
+}
+
+/** The body swells and the horn narrows before the shots. Then the horn flares, and the body jolts back. */
+export function bombardierPose({ step, seconds }: Act, frame: number): BombardierPose {
+  const isSwollen = step === 'warning';
+  const isRecoiling = step === 'resting' && seconds < BOMBARDIER.recoilSeconds;
+  const bodyScale = isSwollen ? 1.14 : valueAt(BOMBARDIER_BODY_SCALE, frame);
+  return {
+    legs: { ...REST, skewX: valueAt(BOMBARDIER_LEGS_SKEW_X, frame) },
+    body: { ...REST, scaleX: bodyScale, scaleY: bodyScale, shiftXPx: isRecoiling ? 4 : 0 },
+    horn: { ...REST, scaleY: isRecoiling ? 1.25 : isSwollen ? 0.75 : 1 },
+  };
 }
 
 const BARREL_STEP_DEGREES = 15;

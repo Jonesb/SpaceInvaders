@@ -4,7 +4,7 @@ import { BOSS } from '../game/config';
 import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
-import type { GameState, Input, NextPhase, Run } from '../game/types';
+import type { Act, GameState, Input, NextPhase, Run } from '../game/types';
 import type { View } from './scene';
 import { createRecorder, FakePath2D } from './testHelpers';
 import type { Transform } from './testHelpers';
@@ -62,6 +62,7 @@ describe('drawScene', () => {
     ['gunner', 3],
     ['diver', 2],
     ['turret', 1],
+    ['needle', 1],
   ] as const)('moves the parts of a %s as time passes', (kind, partCount) => {
     // The player is drawn after the enemies, so its poses come last.
     const enemyPosesAt = (seconds: number): Transform[] => {
@@ -75,6 +76,33 @@ describe('drawScene', () => {
     later.forEach((pose, part) => {
       expect(pose).not.toEqual(resting[part]);
     });
+  });
+
+  it('moves the legs and the body of a bombardier, and its horn only when it fires', () => {
+    const posesAt = (act: Act, seconds: number): Transform[] =>
+      posesIn({ ...run, enemies: [enemyWith({ kind: 'bombardier', act })] }, { ...createView(), seconds });
+    const waiting: Act = { step: 'waiting', seconds: 0 };
+    const [legs, body, horn] = posesAt(waiting, 0);
+    const later = posesAt(waiting, 5 / 12);
+    expect(later[0]).not.toEqual(legs);
+    expect(later[1]).not.toEqual(body);
+    expect(later[2]).toEqual(horn);
+    for (const step of ['warning', 'resting'] as const) {
+      expect(posesAt({ step, seconds: 0 }, 0)[2]).not.toEqual(horn);
+    }
+  });
+
+  it('shows the path of a needle only while it warns of its charge', () => {
+    const linesFor = (step: Act['step']): readonly unknown[] => {
+      const { context, takeDashedLines } = createRecorder();
+      const enemies = [enemyWith({ kind: 'needle', x: 860, y: 200, act: { step, seconds: 0 } })];
+      drawScene(context, { kind: 'playing', run: { ...run, enemies } }, createView());
+      return takeDashedLines();
+    };
+    // The defence line is dashed too.
+    const others = linesFor('waiting');
+    expect(linesFor('warning')).toEqual([...others, [[0, 200], [822, 200]]]);
+    expect(linesFor('attacking')).toEqual(others);
   });
 
   /** The angles that the enemies of a run add to its drawing. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIELD, FORMATION } from './config';
+import { ENEMIES, FIELD, FORMATION } from './config';
 import { enemyCountAt, levelAt, LEVELS, waveAt } from './levels';
 import { createWave } from './waves';
 import type { Wave } from './waves';
@@ -16,6 +16,16 @@ function shipCount({ rows, flights }: Wave): number {
   const inFormation = rows.flat().filter((cell) => cell !== 'gap').length;
   return flights.reduce((total, { kinds }) => total + kinds.length, inFormation);
 }
+
+describe('the enemies', () => {
+  // The figures of the design, written out so that tuning one by accident is noticed.
+  it.each([
+    ['needle', 1, 180, 60, 14],
+    ['bombardier', 3, 250, 46, 36],
+  ] as const)('give a %s %i health, %i points and a hit area of %i x %i px', (kind, health, points, widthPx, heightPx) => {
+    expect(ENEMIES[kind]).toEqual({ health, points, size: { widthPx, heightPx } });
+  });
+});
 
 describe('the levels', () => {
   it('are five, with four waves each', () => {

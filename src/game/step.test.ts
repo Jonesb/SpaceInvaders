@@ -16,6 +16,7 @@ import {
 } from './testHelpers';
 import type { Arsenal, GameEvent, GameState, Input, Run } from './types';
 import { createWave } from './waves';
+import type { Wave } from './waves';
 
 const confirm = inputWith({ confirm: true });
 const pressPause = inputWith({ pause: true });
@@ -370,6 +371,40 @@ describe('determinism', () => {
   it('gives the same states and events for the same seed and inputs, and never changes its argument', () => {
     const inputs = randomInputs(3000);
     expect(play(start, inputs)).toEqual(play(start, inputs));
+  });
+
+  /** Plays with random inputs from the start of a wave made for the test. */
+  function playWave(wave: Partial<Wave>, stepCount: number): { states: GameState[]; events: GameEvent[] } {
+    const { enemies, waiting, formation, nextEnemyId } = createWave({
+      rows: [],
+      flights: [],
+      turretDelaysSeconds: [],
+      solos: [],
+      fireIntervalSeconds: 1,
+      ...wave,
+    });
+    const run: Run = {
+      ...start,
+      enemies,
+      nextEnemyId,
+      phase: { kind: 'wave', waveIndex: 0, formation, waiting },
+    };
+    const inputs = randomInputs(stepCount);
+    const played = play(run, inputs);
+    expect(play(run, inputs)).toEqual(played);
+    return played;
+  }
+
+  it('holds for ships with a cycle of their own', () => {
+    const { events } = playWave(
+      {
+        rows: [['bombardier', 'gap', 'gap', 'bombardier']],
+        solos: [{ kind: 'needle', delaySeconds: 1, yPx: 100 }],
+      },
+      900,
+    );
+    const kinds = events.map(({ kind }) => kind);
+    expect(kinds).toEqual(expect.arrayContaining(['enemyWarning', 'enemyCharged']));
   });
 
   it('holds across a summary and into a level with flying ships and turrets', () => {

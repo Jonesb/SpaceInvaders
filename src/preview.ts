@@ -229,6 +229,7 @@ function customWave(changes: Partial<Wave>): GameState {
     rows: [],
     flights: [],
     turretDelaysSeconds: [],
+    solos: [],
     fireIntervalSeconds: 1.2,
     ...changes,
   });

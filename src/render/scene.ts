@@ -17,6 +17,7 @@ import {
 } from './effects';
 import type { Effects } from './effects';
 import { drawDefenceLine, drawHud } from './hud';
+import { drawLinks } from './links';
 import { PALETTE } from './palette';
 import { drawPilot } from './pilot';
 import { advanceFlight, LEVEL_FLIGHT } from './poses';
@@ -139,6 +140,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
       drawBoss(context, isBossAngry(boss), coreGlow(effects), seconds);
     });
   }
+  drawLinks(context, run.enemies, seconds);
   for (const enemy of run.enemies) {
     drawAt(context, enemy.x, enemy.y, () => {
       drawEnemyShip(context, enemy, seconds, run.player);

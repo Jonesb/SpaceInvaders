@@ -220,7 +220,7 @@ function advancePhase(run: Run): PhaseUpdate {
           hasBreached: false,
         };
       }
-      const { formation, enemies, waiting, bullets, seed, hasBreached } = updateFormation({
+      const { formation, enemies, waiting, bullets, events, seed, hasBreached } = updateFormation({
         formation: phase.formation,
         enemies: run.enemies,
         waiting: phase.waiting,
@@ -237,7 +237,7 @@ function advancePhase(run: Run): PhaseUpdate {
           projectiles: [...run.projectiles, ...bullets],
           phase: { ...phase, formation, waiting },
         },
-        events: [],
+        events,
         hasBreached,
       };
     }

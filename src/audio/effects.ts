@@ -179,6 +179,22 @@ export const EFFECTS = {
       { kind: 'tone', wave: 'saw', pitchesHz: [600, 80], seconds: 0.9, level: 0.8, decayPerSecond: 2, releaseSeconds: 0.3 },
     ],
   },
+  enemyWarning: {
+    seconds: 0.1,
+    peak: 0.12,
+    voices: [
+      { kind: 'tone', wave: 'sine', pitchesHz: [620, 1240], seconds: 0.1, level: 1, attackSeconds: 0.01, releaseSeconds: 0.04 },
+      { kind: 'tone', wave: 'softSquare', pitchesHz: [1240], startSeconds: 0.05, seconds: 0.05, level: 0.4, decayPerSecond: 50 },
+    ],
+  },
+  enemyCharged: {
+    seconds: 0.35,
+    peak: 0.18,
+    voices: [
+      { kind: 'noise', keeps: 'low', cutoffsHz: [300, 1600, 250], seconds: 0.35, level: 1, attackSeconds: 0.06, releaseSeconds: 0.18 },
+      { kind: 'tone', wave: 'sine', pitchesHz: [70, 150, 60], seconds: 0.35, level: 0.7, attackSeconds: 0.05, releaseSeconds: 0.15 },
+    ],
+  },
   waveStarted: {
     seconds: 0.35,
     peak: 0.2,

@@ -1,16 +1,32 @@
 import { PALETTE } from './palette';
 import type { PartPose } from './poses';
-import { drawCel, drawPosed, fillCircle } from './shapes';
-import type { CelColours, CelShape } from './shapes';
+import { drawCel, drawPosed, fillCircle, fillPolygon } from './shapes';
+import type { CelColours, CelShape, MarkData } from './shapes';
 
 export const VIOLET: CelColours = { base: PALETTE.violet, shade: PALETTE.violetShade, light: PALETTE.violetLight };
 export const PLUM: CelColours = { base: PALETTE.plum, shade: PALETTE.plumShade, light: PALETTE.plumLight };
 export const AMBER: CelColours = { base: PALETTE.amber, shade: PALETTE.amberShade, light: PALETTE.amberLight };
 
+export function panelLines(path: string, lineWidthPx = 1.3): MarkData {
+  return { path, colour: PALETTE.outline, lineWidthPx };
+}
+
 export function drawPart(context: CanvasRenderingContext2D, part: CelShape, pose: PartPose): void {
   drawPosed(context, pose, () => {
     drawCel(context, part, 2);
   });
+}
+
+/** A jet behind a ship that charges. It starts at `x` and grows and shrinks from pose to pose. */
+export function drawFlame(
+  context: CanvasRenderingContext2D,
+  x: number,
+  lengthPx: number,
+  frame: number,
+): void {
+  const reachPx = lengthPx + (frame % 2) * 4;
+  fillPolygon(context, [[x, -4.5], [x + 6 + reachPx, 0], [x, 4.5]], PALETTE.plum);
+  fillPolygon(context, [[x, -3], [x + 3 + reachPx * 0.6, 0], [x, 3]], PALETTE.plumLight);
 }
 
 export function drawEye(context: CanvasRenderingContext2D, x: number, y: number, radiusPx: number): void {

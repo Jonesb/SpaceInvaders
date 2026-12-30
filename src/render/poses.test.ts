@@ -3,16 +3,19 @@ import { STEP_SECONDS } from '../game/config';
 import { LEVELS } from '../game/levels';
 import { createRun } from '../game/step';
 import { inputWith, playSteps } from '../game/testHelpers';
-import type { GameState, Input, Point, Run } from '../game/types';
+import type { Act, GameState, Input, Point, Run } from '../game/types';
 import { createWave } from '../game/waves';
 import {
   advanceFlight,
+  bombardierPose,
   carrierPose,
   enemyPose,
   LEVEL_FLIGHT,
+  needlePose,
   playerPose,
   poseFrame,
   REST,
+  warningBeat,
 } from './poses';
 import type { EnemyPose, Flight, PartPose } from './poses';
 
@@ -20,9 +23,9 @@ import type { EnemyPose, Flight, PartPose } from './poses';
 const FRAMES = Array.from({ length: 48 }, (_, frame) => frame);
 
 /** Leaves out the parts of a pose that none of these ships use. */
-function posed(tip: Point, { scaleY, pivotYPx, shiftXPx, skewX }: PartPose): Point {
+function posed(tip: Point, { scaleX, scaleY, pivotYPx, shiftXPx, skewX }: PartPose): Point {
   return {
-    x: tip.x + skewX * tip.y + shiftXPx,
+    x: tip.x * scaleX + skewX * tip.y + shiftXPx,
     y: pivotYPx + (tip.y - pivotYPx) * scaleY,
   };
 }
@@ -59,6 +62,8 @@ function diver(frame: number, isDiving: boolean): PoseOf<'diver'> {
   return pose;
 }
 
+const WAITING: Act = { step: 'waiting', seconds: 0 };
+
 describe('every ship animates in its own body', () => {
   // The tips are the outermost points of the outlines in ships.ts and boss.ts.
   it.each([
@@ -72,6 +77,9 @@ describe('every ship animates in its own body', () => {
     ['diver wings in a dive', 1.5, { x: 10, y: -14 }, (f: number) => diver(f, true).wings],
     ['calm carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, false).wings],
     ['angry carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, true).wings],
+    ['needle wings', 5, { x: -6, y: -25 }, (f: number) => needlePose(WAITING, f).wings],
+    ['bombardier legs', 3, { x: 0, y: 22 }, (f: number) => bombardierPose(WAITING, f).legs],
+    ['bombardier body', 1, { x: 24, y: 0 }, (f: number) => bombardierPose(WAITING, f).body],
   ])('%s: at least %d px', (_, leastPx, tip, poseAt) => {
     expect(travelPx(tip, poseAt)).toBeGreaterThanOrEqual(leastPx);
   });
@@ -86,6 +94,8 @@ describe('every ship animates in its own body', () => {
     expect(enemyPose('gunner', false, 0)).toEqual({ kind: 'gunner', barrel: REST, armour: REST });
     expect(enemyPose('diver', false, 0)).toEqual({ kind: 'diver', wings: REST, antennae: REST });
     expect(enemyPose('turret', false, 0)).toEqual({ kind: 'turret', barrel: REST });
+    expect(needlePose(WAITING, 0)).toEqual({ wings: REST });
+    expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
     expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
   });
 });
@@ -216,6 +226,29 @@ describe('a diver that dives', () => {
       ) ?? Infinity;
     expect(cycleFrames(false)).toBe(4);
     expect(cycleFrames(true)).toBe(2);
+  });
+});
+
+describe('warnings', () => {
+  it('change at most 3 times a second', () => {
+    const beats = Array.from({ length: 12 }, (_, frame) => warningBeat(frame));
+    expect(beats).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0]);
+  });
+
+  it('swell a bombardier until it fires, and then throw it back for 0.25 s', () => {
+    const swollen = bombardierPose({ step: 'warning', seconds: 0.1 }, 0);
+    expect(swollen).toMatchObject({ body: { scaleX: 1.14, scaleY: 1.14 }, horn: { scaleY: 0.75 } });
+    const fired = bombardierPose({ step: 'resting', seconds: 0.1 }, 0);
+    expect(fired).toMatchObject({ body: { scaleX: 1, shiftXPx: 4 }, horn: { scaleY: 1.25 } });
+    const resting = bombardierPose({ step: 'resting', seconds: 0.25 }, 0);
+    expect(resting).toEqual(bombardierPose(WAITING, 0));
+  });
+
+  it('fold the wings of a needle once it charges', () => {
+    for (const frame of FRAMES) {
+      const { wings } = needlePose({ step: 'attacking', seconds: 0 }, frame);
+      expect(wings).toEqual({ ...REST, scaleY: 0.55, shiftXPx: 8 });
+    }
   });
 });
 

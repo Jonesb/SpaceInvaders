@@ -1,4 +1,4 @@
-import type { FlightPathName, ShipKind } from './types';
+import type { FlightKind, FlightPathName } from './types';
 import { createWave } from './waves';
 import type { FlightGroup, Wave } from './waves';
 
@@ -25,13 +25,13 @@ const V = 'diver';
 /** An empty place in a formation. */
 const _ = 'gap';
 
-function lineOf(count: number, kind: ShipKind): ShipKind[] {
-  return Array<ShipKind>(count).fill(kind);
+function lineOf(count: number, kind: FlightKind): FlightKind[] {
+  return Array<FlightKind>(count).fill(kind);
 }
 
 function flight(
   path: FlightPathName,
-  kinds: readonly ShipKind[],
+  kinds: readonly FlightKind[],
   delaySeconds: number,
 ): FlightGroup {
   return { path, isMirrored: false, kinds, delaySeconds };
@@ -61,6 +61,7 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [],
         turretDelaysSeconds: [],
+        solos: [],
         fireIntervalSeconds: 1.2,
       },
       {
@@ -71,6 +72,7 @@ export const LEVELS: readonly Level[] = [
           mirrored(flight('ribbon', lineOf(6, D), 9)),
         ],
         turretDelaysSeconds: [2],
+        solos: [],
         fireIntervalSeconds: 1.1,
       },
       {
@@ -83,6 +85,7 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [],
         turretDelaysSeconds: [1, 6],
+        solos: [],
         fireIntervalSeconds: 1.1,
       },
       {
@@ -96,6 +99,7 @@ export const LEVELS: readonly Level[] = [
           flight('crescent', lineOf(4, V), 9),
         ],
         turretDelaysSeconds: [2, 7],
+        solos: [],
         fireIntervalSeconds: 1,
       },
     ],
@@ -116,6 +120,7 @@ export const LEVELS: readonly Level[] = [
           flight('loop', lineOf(6, V), 8),
         ],
         turretDelaysSeconds: [1],
+        solos: [],
         fireIntervalSeconds: 1.2,
       },
       {
@@ -128,6 +133,7 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [],
         turretDelaysSeconds: [2, 5],
+        solos: [],
         fireIntervalSeconds: 1.2,
       },
       {
@@ -141,6 +147,7 @@ export const LEVELS: readonly Level[] = [
           flight('hook', lineOf(4, V), 8),
         ],
         turretDelaysSeconds: [3],
+        solos: [],
         fireIntervalSeconds: 1.1,
       },
       {
@@ -154,6 +161,7 @@ export const LEVELS: readonly Level[] = [
           mirrored(flight('loop', lineOf(5, D), 6)),
         ],
         turretDelaysSeconds: [2, 4, 9],
+        solos: [],
         fireIntervalSeconds: 1.1,
       },
     ],
@@ -175,6 +183,7 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [],
         turretDelaysSeconds: [1, 4, 8],
+        solos: [],
         fireIntervalSeconds: 1.2,
       },
       {
@@ -186,6 +195,7 @@ export const LEVELS: readonly Level[] = [
           flight('hook', [G, D, D, G], 12),
         ],
         turretDelaysSeconds: [2, 6],
+        solos: [],
         fireIntervalSeconds: 1.1,
       },
       {
@@ -200,6 +210,7 @@ export const LEVELS: readonly Level[] = [
           flight('crescent', lineOf(6, D), 5),
         ],
         turretDelaysSeconds: [3, 8],
+        solos: [],
         fireIntervalSeconds: 1.2,
       },
       {
@@ -213,6 +224,7 @@ export const LEVELS: readonly Level[] = [
           mirrored(flight('ribbon', lineOf(6, V), 5)),
         ],
         turretDelaysSeconds: [1, 2, 8],
+        solos: [],
         fireIntervalSeconds: 1.1,
       },
     ],
@@ -234,6 +246,7 @@ export const LEVELS: readonly Level[] = [
           mirrored(flight('loop', lineOf(5, V), 11)),
         ],
         turretDelaysSeconds: [3, 6],
+        solos: [],
         fireIntervalSeconds: 1.1,
       },
       {
@@ -247,6 +260,7 @@ export const LEVELS: readonly Level[] = [
           flight('hook', [D, G, G, D], 10),
         ],
         turretDelaysSeconds: [2, 3],
+        solos: [],
         fireIntervalSeconds: 1,
       },
       {
@@ -259,6 +273,7 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [],
         turretDelaysSeconds: [1, 3, 5, 7],
+        solos: [],
         fireIntervalSeconds: 1,
       },
       {
@@ -273,6 +288,7 @@ export const LEVELS: readonly Level[] = [
           flight('crescent', lineOf(4, V), 12),
         ],
         turretDelaysSeconds: [2, 8],
+        solos: [],
         fireIntervalSeconds: 1,
       },
     ],
@@ -294,6 +310,7 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [],
         turretDelaysSeconds: [1, 2, 6, 7],
+        solos: [],
         fireIntervalSeconds: 1,
       },
       {
@@ -306,6 +323,7 @@ export const LEVELS: readonly Level[] = [
           flight('crescent', lineOf(5, V), 14),
         ],
         turretDelaysSeconds: [2, 5, 8],
+        solos: [],
         fireIntervalSeconds: 1,
       },
       {
@@ -319,6 +337,7 @@ export const LEVELS: readonly Level[] = [
           mirrored(flight('ribbon', lineOf(6, D), 8)),
         ],
         turretDelaysSeconds: [1, 4, 7],
+        solos: [],
         fireIntervalSeconds: 1,
       },
       {
@@ -334,6 +353,7 @@ export const LEVELS: readonly Level[] = [
           flight('crescent', lineOf(5, D), 11),
         ],
         turretDelaysSeconds: [2, 3, 8, 9],
+        solos: [],
         fireIntervalSeconds: 1,
       },
     ],

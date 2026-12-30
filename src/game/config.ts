@@ -168,6 +168,8 @@ export const ENEMIES: Record<
   gunner: { health: 2, points: 200, size: { widthPx: 40, heightPx: 36 } },
   diver: { health: 1, points: 150, size: { widthPx: 44, heightPx: 28 } },
   turret: { health: 3, points: 250, size: { widthPx: 44, heightPx: 32 } },
+  needle: { health: 1, points: 180, size: { widthPx: 60, heightPx: 14 } },
+  bombardier: { health: 3, points: 250, size: { widthPx: 46, heightPx: 36 } },
 };
 
 export const FORMATION = {
@@ -184,6 +186,39 @@ export const FORMATION = {
   edgeMarginPx: 20,
   /** The same for the bottom, where it leaves room for the turrets. */
   groundMarginPx: 52,
+} as const;
+
+/** Ships in a formation whose attacks follow a cycle take turns, so that they don't all fire at once. */
+export const CYCLE_TURNS = { count: 3, delaySeconds: 0.5 } as const;
+
+/** Ships that enter on their own keep to the same heights as a formation. */
+export const SOLO = {
+  enterXPx: 1020,
+  minYPx: FIELD.playTopPx + FORMATION.edgeMarginPx,
+  maxYPx: FIELD.playBottomPx - FORMATION.groundMarginPx,
+} as const;
+
+export const NEEDLE = {
+  holdXPx: 860,
+  liningSpeedPxPerSecond: 190,
+  liningSeconds: 1.9,
+  warningSeconds: 0.5,
+  chargeSpeedPxPerSecond: 640,
+  exitXPx: -70,
+  /** It leaves for good after the last one. */
+  chargeCount: 3,
+} as const;
+
+export const BOMBARDIER = {
+  waitSeconds: 1.6,
+  swellSeconds: 0.55,
+  /** An angle of 0 is straight left. */
+  fanAnglesDegrees: [-30, -15, 0, 15, 30],
+  bulletSpeedPxPerSecond: 220,
+  muzzleOffsetXPx: -26,
+  restSeconds: 0.6,
+  /** How much of the rest shows the recoil. */
+  recoilSeconds: 0.25,
 } as const;
 
 export const DIVE = {
