@@ -1,5 +1,6 @@
 import { overlaps } from './collisions';
 import { BEAM, BOSS, BULLET, FIELD, PLAYER, STEP_SECONDS, WEAPONS } from './config';
+import { canBeHurt } from './player';
 import { aimedBullet, bulletAtAngle, projectileSize } from './projectiles';
 import { countDown } from './timers';
 import type { Boss, Bullet, GameEvent, Player, Point, Projectile } from './types';
@@ -87,7 +88,7 @@ export function hitBoss(boss: Boss, startingProjectiles: readonly Projectile[]):
 
 export function isPlayerTouchingBoss(player: Player, boss: Boss): boolean {
   return (
-    player.invulnerableSeconds === 0 &&
+    canBeHurt(player) &&
     (overlaps(player, PLAYER.hitbox, boss, BOSS.hull) ||
       overlaps(player, PLAYER.hitbox, bossCore(boss), BOSS.core))
   );

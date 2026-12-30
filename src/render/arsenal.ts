@@ -1,5 +1,5 @@
 import { FIELD, WEAPON_ORDER } from '../game/config';
-import type { Arsenal, Pickup, Shot, WeaponKind } from '../game/types';
+import type { Arsenal, Shot, WeaponKind, WeaponPickup } from '../game/types';
 import { PALETTE } from './palette';
 import { celShape, drawAt, drawCel, drawText, fillPolygon } from './shapes';
 import type { CelColours, CelShape } from './shapes';
@@ -169,7 +169,7 @@ function drawWeaponIcon(context: CanvasRenderingContext2D, weapon: WeaponKind): 
 }
 
 /** A capsule with its weapon's icon behind a dark window. */
-export function drawPickup(context: CanvasRenderingContext2D, pickup: Pickup): void {
+export function drawPickup(context: CanvasRenderingContext2D, pickup: WeaponPickup): void {
   drawCel(context, CAPSULE);
   fillPolygon(context, [[16, 0], [8, -14], [-8, -14], [-16, 0], [-8, 14], [8, 14]], PALETTE.cyan);
   fillPolygon(context, [[14, 0], [7, -12], [-7, -12], [-14, 0], [-7, 12], [7, 12]], PALETTE.outline);
