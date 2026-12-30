@@ -115,7 +115,7 @@ export interface Boss extends Point {
   readonly fireCooldownSeconds: number;
 }
 
-/** What follows an intermission: a wave, or the boss once every wave is cleared. */
+/** What follows an intermission: a wave of the level, or the boss once every wave is cleared. */
 export type NextPhase =
   | { readonly kind: 'wave'; readonly waveIndex: number }
   | { readonly kind: 'boss' };
@@ -131,6 +131,7 @@ export type Phase =
 
 export interface Run {
   readonly seed: number;
+  readonly levelIndex: number;
   readonly score: number;
   readonly lives: number;
   readonly player: Player;

@@ -3,21 +3,23 @@ import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from 
 import { hitEnemies, isPlayerHit } from './collisions';
 import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
 import { updateFormation } from './formation';
+import { levelAt, waveAt } from './levels';
 import { createPerformance, updatePerformance } from './performance';
 import { collectPickups, movePickups, rollForPickup, rollForShield } from './pickups';
 import { createPlayer, updatePlayer } from './player';
 import { moveProjectiles } from './projectiles';
 import { countDown } from './timers';
 import type { Arsenal, Enemy, GameEvent, GameState, Input, NextPhase, Point, Run, StepResult } from './types';
-import { createWave, WAVES, waveAt } from './waves';
+import { createWave } from './waves';
 
 export function createTitle(seed: number): GameState {
   return { kind: 'title', seed };
 }
 
-export function createRun(seed: number): Run {
+export function createRun(seed: number, levelIndex = 0): Run {
   return {
     seed,
+    levelIndex,
     score: 0,
     lives: PLAYER.lives,
     player: createPlayer(),
@@ -147,6 +149,7 @@ interface PhaseUpdate {
 /** Moves the enemies, and moves on to the next phase when this one is over. */
 function advancePhase(run: Run): PhaseUpdate {
   const { phase } = run;
+  const level = levelAt(run.levelIndex);
   switch (phase.kind) {
     case 'intermission': {
       const secondsLeft = countDown(phase.secondsLeft);
@@ -160,7 +163,7 @@ function advancePhase(run: Run): PhaseUpdate {
       if (run.enemies.length === 0) {
         const nextWaveIndex = phase.waveIndex + 1;
         const next: NextPhase =
-          nextWaveIndex < WAVES.length
+          nextWaveIndex < level.waves.length
             ? { kind: 'wave', waveIndex: nextWaveIndex }
             : { kind: 'boss' };
         return {
@@ -177,7 +180,8 @@ function advancePhase(run: Run): PhaseUpdate {
         enemies: run.enemies,
         player: run.player,
         seed: run.seed,
-        fireIntervalSeconds: waveAt(phase.waveIndex).fireIntervalSeconds,
+        fireIntervalSeconds: waveAt(run.levelIndex, phase.waveIndex).fireIntervalSeconds,
+        marchSpeedScale: level.marchSpeedScale,
       });
       return {
         run: {
@@ -193,7 +197,7 @@ function advancePhase(run: Run): PhaseUpdate {
     }
 
     case 'boss': {
-      const { boss, bullets } = updateBoss(phase.boss, run.player);
+      const { boss, bullets } = updateBoss(phase.boss, run.player, level.bossAttack);
       return {
         run: {
           ...run,
@@ -215,7 +219,7 @@ function startPhase(run: Run, next: NextPhase): { run: Run; events: GameEvent[] 
     };
   }
   const { waveIndex } = next;
-  const { enemies, formation } = createWave(waveIndex);
+  const { enemies, formation } = createWave(waveAt(run.levelIndex, waveIndex));
   return {
     run: { ...run, enemies, phase: { kind: 'wave', waveIndex, formation } },
     events: [{ kind: 'waveStarted', waveIndex }],

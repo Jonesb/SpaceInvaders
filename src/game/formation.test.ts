@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DIVE, FIELD, FORMATION, STEP_SECONDS } from './config';
 import { marchSpeedPxPerSecond, updateFormation } from './formation';
 import type { FormationScene, FormationUpdate } from './formation';
+import { waveAt } from './levels';
 import { createRun, step } from './step';
 import { enemyWith, inputWith } from './testHelpers';
 import type { Enemy, Formation, FormationMotion, GameState } from './types';
@@ -20,6 +21,7 @@ function sceneWith(changes: Partial<FormationScene> = {}): FormationScene {
     player: PLAYER_POSITION,
     seed: 1,
     fireIntervalSeconds: 1,
+    marchSpeedScale: 1,
     ...changes,
   };
 }
@@ -43,7 +45,7 @@ function firstShip(update: FormationUpdate | undefined): Enemy {
 
 describe('arrival', () => {
   it('slides in until the first column is at x = 620, then marches', () => {
-    const { enemies, formation } = createWave(0);
+    const { enemies, formation } = createWave(waveAt(0, 0));
     const updates = advance(sceneWith({ enemies, formation }), 120);
     const arrived = updates.find((update) => update.formation.motion.kind === 'marching');
     expect(Math.min(...(arrived?.enemies ?? []).map((ship) => ship.x))).toBeCloseTo(
@@ -52,7 +54,7 @@ describe('arrival', () => {
   });
 
   it('holds its fire on the way in', () => {
-    const { enemies, formation } = createWave(0);
+    const { enemies, formation } = createWave(waveAt(0, 0));
     const ready = { ...formation, fireCooldownSeconds: 0 };
     expect(updateFormation(sceneWith({ enemies, formation: ready })).bullets).toEqual([]);
   });
@@ -90,6 +92,12 @@ describe('march', () => {
 
     const survivor = sceneWith({ enemies: [enemyWith()] });
     expect(firstShip(advance(survivor, 1)[0]).y).toBeCloseTo(288 + 180 * STEP_SECONDS);
+  });
+
+  it('is faster in a level with a higher march speed', () => {
+    const distancePx = (marchSpeedScale: number): number =>
+      firstShip(updateFormation(sceneWith({ marchSpeedScale }))).y - 288;
+    expect(distancePx(1.2)).toBeCloseTo(distancePx(1) * 1.2);
   });
 });
 

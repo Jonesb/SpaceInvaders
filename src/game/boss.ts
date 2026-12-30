@@ -1,5 +1,6 @@
 import { overlaps } from './collisions';
 import { BEAM, BOSS, BULLET, FIELD, PLAYER, STEP_SECONDS, WEAPONS } from './config';
+import type { BossAttack } from './levels';
 import { canBeHurt } from './player';
 import { aimedBullet, bulletAtAngle, projectileSize } from './projectiles';
 import { countDown } from './timers';
@@ -24,19 +25,23 @@ export function isBossAngry(boss: Boss): boolean {
   return boss.health <= BOSS.health / 2;
 }
 
-export function updateBoss(boss: Boss, player: Point): { boss: Boss; bullets: readonly Bullet[] } {
+export function updateBoss(
+  boss: Boss,
+  player: Point,
+  attack: BossAttack,
+): { boss: Boss; bullets: readonly Bullet[] } {
   if (boss.x > BOSS.arrivalXPx) {
     const x = Math.max(BOSS.arrivalXPx, boss.x - BOSS.arrivalSpeedPxPerSecond * STEP_SECONDS);
     return { boss: { ...boss, x }, bullets: [] };
   }
 
-  const moved = drift(boss);
+  const moved = drift(boss, attack.driftSpeedPxPerSecond);
   const fireCooldownSeconds = countDown(boss.fireCooldownSeconds);
   if (fireCooldownSeconds > 0) return { boss: { ...moved, fireCooldownSeconds }, bullets: [] };
 
   const angry = isBossAngry(boss);
   const muzzle = bossCore(moved);
-  const fan = BOSS.fanAnglesDegrees.map((degrees) =>
+  const fan = attack.fanAnglesDegrees.map((degrees) =>
     bulletAtAngle(muzzle, Math.PI + (degrees * Math.PI) / 180, BULLET.bossFanSpeedPxPerSecond),
   );
   return {
@@ -48,10 +53,10 @@ export function updateBoss(boss: Boss, player: Point): { boss: Boss; bullets: re
   };
 }
 
-function drift(boss: Boss): Boss {
+function drift(boss: Boss, speedPxPerSecond: number): Boss {
   const top = FIELD.playTopPx + BOSS.hull.heightPx / 2;
   const bottom = FIELD.playBottomPx - BOSS.hull.heightPx / 2;
-  const y = boss.y + boss.direction * BOSS.driftSpeedPxPerSecond * STEP_SECONDS;
+  const y = boss.y + boss.direction * speedPxPerSecond * STEP_SECONDS;
   if (y >= bottom) return { ...boss, y: bottom, direction: -1 };
   if (y <= top) return { ...boss, y: top, direction: 1 };
   return { ...boss, y };

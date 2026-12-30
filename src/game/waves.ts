@@ -7,62 +7,9 @@ export interface Wave {
   readonly fireIntervalSeconds: number;
 }
 
-const D = 'drone';
-const G = 'gunner';
-const V = 'diver';
-
-export const WAVES: readonly Wave[] = [
-  {
-    rows: [
-      [D, D, D, D],
-      [D, D, D, D],
-      [D, D, D, D],
-      [D, D, D, D],
-      [D, D, D, D],
-    ],
-    fireIntervalSeconds: 1.2,
-  },
-  {
-    rows: [
-      [G, D, D, D],
-      [G, D, D, D],
-      [G, D, D, D],
-      [G, D, D, D],
-      [G, D, D, D],
-    ],
-    fireIntervalSeconds: 1.1,
-  },
-  {
-    rows: [
-      [D, D, V, V],
-      [D, D, D, V],
-      [D, D, V, V],
-      [D, D, D, V],
-      [D, D, V, V],
-    ],
-    fireIntervalSeconds: 1.1,
-  },
-  {
-    rows: [
-      [D, G, D, D, V],
-      [G, D, D, V, V],
-      [D, G, D, D, V],
-      [G, D, D, V, V],
-      [D, G, D, D, V],
-    ],
-    fireIntervalSeconds: 0.9,
-  },
-];
-
-export function waveAt(waveIndex: number): Wave {
-  const wave = WAVES[waveIndex];
-  if (wave === undefined) throw new Error(`There is no wave ${waveIndex}`);
-  return wave;
-}
-
 /** Places a wave off the right of the field, ready to slide in. */
-export function createWave(waveIndex: number): { enemies: Enemy[]; formation: Formation } {
-  const { rows, fireIntervalSeconds } = waveAt(waveIndex);
+export function createWave(wave: Wave): { enemies: Enemy[]; formation: Formation } {
+  const { rows, fireIntervalSeconds } = wave;
   const centreYPx = (FIELD.playTopPx + FIELD.playBottomPx) / 2;
   const topYPx = centreYPx - ((rows.length - 1) * FORMATION.rowSpacingPx) / 2;
 

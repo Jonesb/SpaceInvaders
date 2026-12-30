@@ -1,9 +1,9 @@
 import { createBoss } from './game/boss';
 import { BOSS, SHIELD, STEP_SECONDS, WEAPON_ORDER } from './game/config';
+import { levelAt } from './game/levels';
 import { createPlayer } from './game/player';
 import { createRun, createTitle, pause, step } from './game/step';
 import type { GameState, Input, NextPhase, Player, Run, WeaponKind } from './game/types';
-import { WAVES } from './game/waves';
 import { startLoop } from './loop';
 import { advanceView, createView, drawScene, fitCanvas } from './render/scene';
 import type { View } from './render/scene';
@@ -141,7 +141,7 @@ function bossFight(health: number, player: Partial<Player> = {}): GameState {
 
 /** The last wave as it starts to march, with a diver about to launch and nothing in the air. */
 function marchingFormation(): GameState {
-  let state = runBefore({ kind: 'wave', waveIndex: WAVES.length - 1 });
+  let state = runBefore({ kind: 'wave', waveIndex: levelAt(0).waves.length - 1 });
   while (state.kind === 'playing') {
     const { run } = state;
     if (run.phase.kind === 'wave' && run.phase.formation.motion.kind === 'marching') {
@@ -170,7 +170,7 @@ const paused = playFrom('Paused', runBefore({ kind: 'wave', waveIndex: 1 }), FIR
 const screens: readonly Screen[] = [
   playFrom('Title', createTitle(1), IDLE, 1),
   playFrom('Intermission', { kind: 'playing', run: createRun(7) }, IDLE, 1),
-  ...WAVES.map((_, waveIndex) =>
+  ...levelAt(0).waves.map((_, waveIndex) =>
     playFrom(`Wave ${waveIndex + 1}`, runBefore({ kind: 'wave', waveIndex }), FIRE, 2.4),
   ),
   playFrom('Full charge', runBefore({ kind: 'wave', waveIndex: 0 }), CHARGE, 1.8),

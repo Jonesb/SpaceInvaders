@@ -1,6 +1,6 @@
 import { BEAM, BOSS, FIELD } from '../game/config';
+import { levelAt } from '../game/levels';
 import type { Run } from '../game/types';
-import { WAVES } from '../game/waves';
 import { drawWeaponSlots } from './arsenal';
 import { PALETTE } from './palette';
 import { drawAt, drawText, fillPolygon } from './shapes';
@@ -77,7 +77,7 @@ function drawTrim(context: CanvasRenderingContext2D): void {
 
 function waveLabel(run: Run): string {
   const next = run.phase.kind === 'intermission' ? run.phase.next : run.phase;
-  return next.kind === 'boss' ? 'BOSS' : `WAVE ${next.waveIndex + 1}/${WAVES.length}`;
+  return next.kind === 'boss' ? 'BOSS' : `WAVE ${next.waveIndex + 1}/${levelAt(run.levelIndex).waves.length}`;
 }
 
 function drawLives(context: CanvasRenderingContext2D, lives: number): void {

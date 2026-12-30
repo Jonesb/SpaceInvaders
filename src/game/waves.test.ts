@@ -1,24 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { FIELD, FORMATION } from './config';
+import { levelAt, waveAt } from './levels';
 import { createRun } from './step';
 import { inputWith, playSteps, runOf } from './testHelpers';
 import type { EnemyKind, Run } from './types';
-import { createWave, WAVES } from './waves';
+import { createWave } from './waves';
 
 const INTERMISSION_STEPS = 120;
 
 function kindsIn(waveIndex: number): Set<EnemyKind> {
-  return new Set(createWave(waveIndex).enemies.map((enemy) => enemy.kind));
+  return new Set(createWave(waveAt(0, waveIndex)).enemies.map((enemy) => enemy.kind));
 }
 
 function clearedWave(waveIndex: number): Run {
-  const { formation } = createWave(waveIndex);
+  const { formation } = createWave(waveAt(0, waveIndex));
   return { ...createRun(1), phase: { kind: 'wave', waveIndex, formation } };
 }
 
 describe('wave data', () => {
   it('starts with 4 columns by 5 rows of drones', () => {
-    const { enemies } = createWave(0);
+    const { enemies } = createWave(waveAt(0, 0));
     expect(enemies).toHaveLength(20);
     expect(new Set(enemies.map((enemy) => enemy.x)).size).toBe(4);
     expect(new Set(enemies.map((enemy) => enemy.y)).size).toBe(5);
@@ -32,8 +33,8 @@ describe('wave data', () => {
   });
 
   it('gives every wave unique ids and a place inside the play area', () => {
-    WAVES.forEach((_, waveIndex) => {
-      const { enemies } = createWave(waveIndex);
+    levelAt(0).waves.forEach((_, waveIndex) => {
+      const { enemies } = createWave(waveAt(0, waveIndex));
       expect(new Set(enemies.map((enemy) => enemy.id)).size).toBe(enemies.length);
       for (const { x, y } of enemies) {
         expect(x - (FORMATION.spawnXPx - FORMATION.arrivalXPx)).toBeLessThan(FIELD.widthPx - 32);
@@ -64,7 +65,7 @@ describe('order of play', () => {
 
   it('follows the last wave with the boss', () => {
     const { state, events } = playSteps(
-      clearedWave(WAVES.length - 1),
+      clearedWave(levelAt(0).waves.length - 1),
       inputWith(),
       INTERMISSION_STEPS + 1,
     );

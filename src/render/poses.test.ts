@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { STEP_SECONDS } from '../game/config';
+import { levelAt } from '../game/levels';
 import { createRun } from '../game/step';
 import { inputWith, playSteps } from '../game/testHelpers';
 import type { GameState, Input, Point, Run } from '../game/types';
-import { createWave, WAVES } from '../game/waves';
+import { createWave } from '../game/waves';
 import {
   advanceFlight,
   carrierPose,
@@ -92,9 +93,9 @@ describe('poseFrame', () => {
   it('keeps neighbours in every wave out of step', () => {
     // The shortest cycle of a ship in formation. Every longer one is a multiple of it.
     const cycleFrames = 4;
-    WAVES.forEach(({ rows }, waveIndex) => {
-      const { enemies } = createWave(waveIndex);
-      const phases = rows.map((_, row) =>
+    levelAt(0).waves.forEach((wave) => {
+      const { enemies } = createWave(wave);
+      const phases = wave.rows.map((_, row) =>
         enemies
           .filter((enemy) => enemy.row === row)
           .map((enemy) => poseFrame(0, enemy.id + enemy.row) % cycleFrames),

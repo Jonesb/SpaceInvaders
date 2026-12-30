@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createArsenal } from './arsenal';
 import { FIELD, PLAYER, SHIELD, WEAPON_ORDER } from './config';
+import { waveAt } from './levels';
 import { createPerformance } from './performance';
 import { collectPickups, dropChance, movePickups, rollForPickup, rollForShield } from './pickups';
 import { createPlayer } from './player';
@@ -181,7 +182,7 @@ describe('collecting', () => {
 describe('in a run', () => {
   /** A skilled player's run with one enemy about to be destroyed. */
   function aboutToKill(seed: number): Run {
-    const { formation } = createWave(0);
+    const { formation } = createWave(waveAt(0, 0));
     return {
       ...createRun(seed),
       performance: best,

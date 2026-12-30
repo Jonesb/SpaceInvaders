@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
 import { BOSS, FIELD, WEAPON_ORDER, WEAPONS } from './config';
+import { levelAt } from './levels';
 import { createPlayer } from './player';
 import { createRun, step } from './step';
 import { inputWith, playSteps, runOf, shotWith } from './testHelpers';
 import type { Beam, Boss, Bullet, Run } from './types';
 
+const { bossAttack } = levelAt(0);
 const PLAYER_POSITION = { x: 140, y: 420 };
 const arrived: Boss = { ...createBoss(), x: BOSS.arrivalXPx };
 const core = bossCore(arrived);
@@ -18,7 +20,7 @@ function advance(start: Boss, steps: number): { boss: Boss; ys: number[]; volley
   const ys: number[] = [];
   const volleys: (readonly Bullet[])[] = [];
   for (let i = 0; i < steps; i++) {
-    const update = updateBoss(boss, PLAYER_POSITION);
+    const update = updateBoss(boss, PLAYER_POSITION, bossAttack);
     boss = update.boss;
     ys.push(boss.y);
     if (update.bullets.length > 0) volleys.push(update.bullets);

@@ -19,11 +19,16 @@ export interface FormationScene {
   readonly player: Point;
   readonly seed: number;
   readonly fireIntervalSeconds: number;
+  readonly marchSpeedScale: number;
 }
 
 /** Moves the formation and its divers by one step, then lets them fire and dive. */
 export function updateFormation(scene: FormationScene): FormationUpdate {
-  const moved = moveFormation(scene.formation, scene.enemies.filter((enemy) => !enemy.isDiving));
+  const moved = moveFormation(
+    scene.formation,
+    scene.enemies.filter((enemy) => !enemy.isDiving),
+    scene.marchSpeedScale,
+  );
   const divers = scene.enemies
     .filter((enemy) => enemy.isDiving)
     .map((diver) => moveDiver(diver, scene.player))
@@ -61,6 +66,7 @@ export function marchSpeedPxPerSecond(remainingCount: number, startingCount: num
 function moveFormation(
   formation: Formation,
   ships: readonly Enemy[],
+  marchSpeedScale: number,
 ): { formation: Formation; ships: readonly Enemy[] } {
   if (ships.length === 0) return { formation, ships };
   const { motion } = formation;
@@ -92,7 +98,9 @@ function moveFormation(
           ? FIELD.playBottomPx - FORMATION.edgeMarginPx - Math.max(...ys)
           : Math.min(...ys) - FIELD.playTopPx - FORMATION.edgeMarginPx;
       const marchPx =
-        marchSpeedPxPerSecond(ships.length, formation.startingCount) * STEP_SECONDS;
+        marchSpeedPxPerSecond(ships.length, formation.startingCount) *
+        marchSpeedScale *
+        STEP_SECONDS;
       if (marchPx < roomPx) {
         return { formation, ships: shift(ships, 0, direction * marchPx) };
       }

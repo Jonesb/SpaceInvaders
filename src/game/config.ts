@@ -196,12 +196,10 @@ export const BOSS = {
   spawnXPx: 1080,
   arrivalXPx: 820,
   arrivalSpeedPxPerSecond: 110,
-  driftSpeedPxPerSecond: 70,
   hull: { widthPx: 200, heightPx: 240 },
   core: { widthPx: 40, heightPx: 56 },
   /** The core sits slightly proud of the hull's left side. */
   coreOffsetXPx: -86,
-  fanAnglesDegrees: [-30, -15, 0, 15, 30],
   calmFireIntervalSeconds: 1.6,
   angryFireIntervalSeconds: 1.1,
 } as const;
