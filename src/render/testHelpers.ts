@@ -11,7 +11,10 @@ export function createRecorder(): {
   takeRotations: () => number[];
   /** The texts written since the last call. */
   takeTexts: () => string[];
+  /** The fill colours chosen since the last call. */
+  takeFillColours: () => unknown[];
 } {
+  let fillColours: unknown[] = [];
   const transform = vi.fn<(...values: number[]) => void>();
   const rotate = vi.fn<(radians: number) => void>();
   const fillText = vi.fn<(text: string) => void>();
@@ -26,7 +29,10 @@ export function createRecorder(): {
         if (name === 'fillText') return target.fillText;
         return name === 'canvas' ? target.canvas : () => undefined;
       },
-      set: () => true,
+      set: (_, name, value: unknown) => {
+        if (name === 'fillStyle') fillColours.push(value);
+        return true;
+      },
     },
   );
   if (!isContext(context)) throw new Error('The recorder cannot stand in for a canvas context');
@@ -46,6 +52,11 @@ export function createRecorder(): {
       const texts = fillText.mock.calls.map(([text]) => text);
       fillText.mockClear();
       return texts;
+    },
+    takeFillColours: () => {
+      const colours = fillColours;
+      fillColours = [];
+      return colours;
     },
   };
 }

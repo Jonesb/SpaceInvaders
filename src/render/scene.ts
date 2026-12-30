@@ -1,5 +1,6 @@
 import { isBossAngry } from '../game/boss';
 import { BEAM, FIELD, INTERMISSION_SECONDS, PLAYER, STEP_SECONDS } from '../game/config';
+import { levelAt, LEVELS } from '../game/levels';
 import type { GameEvent, GameState, Player, Run } from '../game/types';
 import { drawPickup, drawWeaponName } from './arsenal';
 import { drawBackground, drawSpeedLines } from './background';
@@ -56,11 +57,27 @@ export function fitCanvas(canvas: HTMLCanvasElement, pixelRatio: number): void {
   if (canvas.height !== heightPx) canvas.height = heightPx;
 }
 
+/** The level whose place is behind a screen. */
+function levelIndexOf(state: GameState): number {
+  switch (state.kind) {
+    case 'title':
+      return 0;
+    case 'playing':
+    case 'paused':
+    case 'levelComplete':
+      return state.run.levelIndex;
+    case 'gameOver':
+      return state.levelIndex;
+    case 'victory':
+      return LEVELS.length - 1;
+  }
+}
+
 /** Draws a whole frame, scaled to fill the canvas. */
 export function drawScene(context: CanvasRenderingContext2D, state: GameState, view: View): void {
   const { canvas } = context;
   context.setTransform(canvas.width / FIELD.widthPx, 0, 0, canvas.height / FIELD.heightPx, 0, 0);
-  drawBackground(context, view.seconds);
+  drawBackground(context, view.seconds, levelAt(levelIndexOf(state)).place);
 
   switch (state.kind) {
     case 'title':

@@ -195,3 +195,33 @@ describe('the summary of a level', () => {
     expect(view.effects.particles).toEqual([]);
   });
 });
+
+describe('the background', () => {
+  /** The sky is the first thing drawn. */
+  function skyOf(state: GameState): unknown {
+    const { context, takeFillColours } = createRecorder();
+    drawScene(context, state, createView());
+    return takeFillColours()[0];
+  }
+  const skies = LEVELS.map((_, levelIndex) =>
+    skyOf({ kind: 'playing', run: createRun(1, levelIndex) }),
+  );
+
+  it('is different in every level', () => {
+    expect(new Set(skies).size).toBe(LEVELS.length);
+  });
+
+  it('stays the same when a level is paused, finished or lost', () => {
+    skies.forEach((sky, levelIndex) => {
+      const run = createRun(1, levelIndex);
+      expect(skyOf({ kind: 'paused', run })).toBe(sky);
+      expect(skyOf({ kind: 'levelComplete', run })).toBe(sky);
+      expect(skyOf({ kind: 'gameOver', score: 0, seed: 1, levelIndex })).toBe(sky);
+    });
+  });
+
+  it('is the first level on the title and the last one at victory', () => {
+    expect(skyOf({ kind: 'title', seed: 1 })).toBe(skies[0]);
+    expect(skyOf({ kind: 'victory', score: 0, seed: 1 })).toBe(skies.at(-1));
+  });
+});

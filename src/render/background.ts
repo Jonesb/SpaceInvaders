@@ -1,6 +1,9 @@
 import { FIELD, TURRET } from '../game/config';
+import type { Place } from '../game/levels';
 import { nextRandom } from '../game/rng';
-import { PALETTE } from './palette';
+import type { Point } from '../game/types';
+import { PALETTE, PLACE_COLOURS } from './palette';
+import type { PlaceColours } from './palette';
 import { drawAt, fillCircle, fillCircles, fillPolygon, fillStar } from './shapes';
 
 interface Star {
@@ -22,34 +25,82 @@ const STAR_LAYERS = [
 
 /** Clouds wrap around a strip wider than the field, so they never pop in. */
 const CLOUD_STRIP_PX = 1500;
+const FAR_CLOUD_SPEED_PX_PER_SECOND = 12;
+const NEAR_CLOUD_SPEED_PX_PER_SECOND = 30;
 
-const CLOUD_LAYERS: readonly {
-  readonly speedPxPerSecond: number;
-  readonly colour: string;
-  readonly edgeColour: string;
-  readonly clouds: readonly Cloud[];
-}[] = [
-  {
-    speedPxPerSecond: 12,
-    colour: PALETTE.farCloud,
-    edgeColour: PALETTE.nearCloud,
-    clouds: [
+interface Scenery {
+  /** What the player reads on the card that opens the level. */
+  readonly name: string;
+  readonly farClouds: readonly Cloud[];
+  readonly nearClouds: readonly Cloud[];
+  /** Draws whatever hangs in the sky between the stars and the clouds. */
+  readonly drawBody?: (context: CanvasRenderingContext2D, seconds: number) => void;
+}
+
+const LOW_CLOUDS: readonly Cloud[] = [
+  { x: 420, y: 545, scale: 1.5 },
+  { x: 1000, y: 560, scale: 1.8 },
+  { x: 1420, y: 530, scale: 1.2 },
+];
+
+const SCENERY: Readonly<Record<Place, Scenery>> = {
+  ringedPlanet: {
+    name: 'RINGED PLANET',
+    farClouds: [
       { x: 150, y: 420, scale: 1.5 },
       { x: 700, y: 170, scale: 1.1 },
       { x: 1180, y: 380, scale: 1.7 },
     ],
+    nearClouds: LOW_CLOUDS,
+    drawBody: (context, seconds) => {
+      drawMoon(context, seconds);
+      drawPlanet(context, seconds);
+    },
   },
-  {
-    speedPxPerSecond: 30,
-    colour: PALETTE.nearCloud,
-    edgeColour: PALETTE.cloudEdge,
-    clouds: [
-      { x: 420, y: 545, scale: 1.5 },
-      { x: 1000, y: 560, scale: 1.8 },
-      { x: 1420, y: 530, scale: 1.2 },
+  nebula: {
+    name: 'MAGENTA NEBULA',
+    farClouds: [
+      { x: 180, y: 150, scale: 1.8 },
+      { x: 560, y: 235, scale: 1.5 },
+      { x: 930, y: 140, scale: 1.85 },
+      { x: 1310, y: 225, scale: 1.6 },
     ],
+    nearClouds: LOW_CLOUDS,
   },
-];
+  iceBelt: {
+    name: 'ICE BELT',
+    farClouds: [
+      { x: 300, y: 470, scale: 1.4 },
+      { x: 1050, y: 450, scale: 1.7 },
+    ],
+    nearClouds: LOW_CLOUDS,
+    drawBody: drawIceRocks,
+  },
+  brokenMoon: {
+    name: 'BROKEN MOON',
+    farClouds: [
+      { x: 250, y: 430, scale: 1.6 },
+      { x: 900, y: 460, scale: 1.3 },
+      { x: 1350, y: 400, scale: 1.1 },
+    ],
+    nearClouds: LOW_CLOUDS,
+    drawBody: drawBrokenMoon,
+  },
+  darkStar: {
+    name: 'DARK STAR',
+    farClouds: [
+      { x: 100, y: 440, scale: 1.7 },
+      { x: 760, y: 470, scale: 1.4 },
+      { x: 1250, y: 420, scale: 1.5 },
+    ],
+    nearClouds: LOW_CLOUDS,
+    drawBody: drawDarkStar,
+  },
+};
+
+export function placeName(place: Place): string {
+  return SCENERY[place].name;
+}
 
 /** Every so many stars in the nearest layer is a four-pointed one. */
 const SPARKLE_INTERVAL = 4;
@@ -57,12 +108,18 @@ const SPARKLE_INTERVAL = 4;
 const MOON = { x: 250, y: 110, radiusPx: 22, speedPxPerSecond: 0.8 };
 const PLANET = { x: 660, y: 190, radiusPx: 120, speedPxPerSecond: 1.5 };
 
-export function drawBackground(context: CanvasRenderingContext2D, seconds: number): void {
-  context.fillStyle = PALETTE.space;
+export function drawBackground(
+  context: CanvasRenderingContext2D,
+  seconds: number,
+  place: Place,
+): void {
+  const { farClouds, nearClouds, drawBody } = SCENERY[place];
+  const colours: PlaceColours = PLACE_COLOURS[place];
+  context.fillStyle = colours.space;
   // Each band stops just under the next one, because painting the whole field three times is slow.
   context.fillRect(0, 0, FIELD.widthPx, 302);
-  fillPolygon(context, [[0, 300], [960, 170], [960, 332], [0, 442]], PALETTE.spaceBand);
-  fillPolygon(context, [[0, 440], [960, 330], [960, 540], [0, 540]], PALETTE.spaceGlow);
+  fillPolygon(context, [[0, 300], [960, 170], [960, 332], [0, 442]], colours.band);
+  fillPolygon(context, [[0, 440], [960, 330], [960, 540], [0, 540]], colours.glow);
 
   for (const layer of STAR_LAYERS) {
     context.fillStyle = layer.colour;
@@ -78,24 +135,32 @@ export function drawBackground(context: CanvasRenderingContext2D, seconds: numbe
     fillStar(context, x + 1.5, star.y + 1.5, 6, 4, PALETTE.stars[0]);
   });
 
-  drawMoon(context, seconds);
-  drawPlanet(context, seconds);
+  drawBody?.(context, seconds);
 
-  for (const layer of CLOUD_LAYERS) {
-    for (const cloud of layer.clouds) {
-      const x = wrap(cloud.x - seconds * layer.speedPxPerSecond, CLOUD_STRIP_PX) - 250;
-      drawAt(
-        context,
-        x,
-        cloud.y,
-        () => {
-          drawCloud(context, layer.colour, layer.edgeColour);
-        },
-        cloud.scale,
-      );
-    }
+  const { farCloud, nearCloud, cloudEdge } = colours;
+  drawClouds(context, farClouds, seconds * FAR_CLOUD_SPEED_PX_PER_SECOND, farCloud, nearCloud);
+  drawClouds(context, nearClouds, seconds * NEAR_CLOUD_SPEED_PX_PER_SECOND, nearCloud, cloudEdge);
+  drawGround(context, seconds, nearCloud, cloudEdge);
+}
+
+function drawClouds(
+  context: CanvasRenderingContext2D,
+  clouds: readonly Cloud[],
+  travelledPx: number,
+  colour: string,
+  edgeColour: string,
+): void {
+  for (const cloud of clouds) {
+    drawAt(
+      context,
+      wrap(cloud.x - travelledPx, CLOUD_STRIP_PX) - 250,
+      cloud.y,
+      () => {
+        drawCloud(context, colour, edgeColour);
+      },
+      cloud.scale,
+    );
   }
-  drawGround(context, seconds);
 }
 
 /** How far apart the bumps of the ground repeat, and the heights along one repeat of its top. */
@@ -114,12 +179,17 @@ function groundLine(widthPx: number): string {
 }
 
 /** Slides along at the speed of the turrets, so that they look fixed to it. */
-function drawGround(context: CanvasRenderingContext2D, seconds: number): void {
+function drawGround(
+  context: CanvasRenderingContext2D,
+  seconds: number,
+  colour: string,
+  edgeColour: string,
+): void {
   const x = -wrap(seconds * TURRET.scrollSpeedPxPerSecond, GROUND_TILE_PX);
   drawAt(context, x, FIELD.playBottomPx, () => {
-    context.fillStyle = PALETTE.nearCloud;
+    context.fillStyle = colour;
     context.fill(GROUND);
-    context.strokeStyle = PALETTE.cloudEdge;
+    context.strokeStyle = edgeColour;
     context.lineWidth = 2;
     context.lineJoin = 'miter';
     context.stroke(GROUND_EDGE);
@@ -202,6 +272,155 @@ function drawPlanet(context: CanvasRenderingContext2D, seconds: number): void {
 
     drawRing(0, Math.PI);
   });
+}
+
+/** A shape that hangs in the sky. It has no dark outline, so that nobody takes it for an enemy. */
+interface FlatShape {
+  readonly base: Path2D;
+  readonly shade: Path2D;
+  readonly light: Path2D;
+}
+
+function flatShape(base: string, shade: string, light: string): FlatShape {
+  return { base: new Path2D(base), shade: new Path2D(shade), light: new Path2D(light) };
+}
+
+function fillFlat(
+  context: CanvasRenderingContext2D,
+  { base, shade, light }: FlatShape,
+  colours: { readonly base: string; readonly shade: string; readonly light: string },
+): void {
+  for (const [path, colour] of [[base, colours.base], [shade, colours.shade], [light, colours.light]] as const) {
+    context.fillStyle = colour;
+    context.fill(path);
+  }
+}
+
+/** Each is about 40 px across at full size. */
+const ICE_ROCKS = [
+  flatShape(
+    'M-18 -4 L-8 -17 L8 -15 L20 -2 L14 13 L-3 18 L-16 9 Z',
+    'M20 -2 L14 13 L-3 18 L-16 9 L-2 6 L6 -3 Z',
+    'M-18 -4 L-8 -17 L2 -16 L-4 -5 Z',
+  ),
+  flatShape(
+    'M-20 3 L-12 -12 L4 -18 L17 -8 L19 6 L4 14 L-10 15 Z',
+    'M17 -8 L19 6 L4 14 L-10 15 L-20 3 L-4 5 L8 2 Z',
+    'M-12 -12 L4 -18 L9 -14 L-5 -7 Z',
+  ),
+  flatShape(
+    'M-14 -13 L5 -19 L19 -10 L13 5 L17 14 L-2 19 L-19 8 Z',
+    'M13 5 L17 14 L-2 19 L-19 8 L-6 9 L3 2 Z',
+    'M-14 -13 L5 -19 L10 -16 L-3 -8 L-15 -4 Z',
+  ),
+] as const;
+const ICE_ROCK_COLOURS = {
+  base: PALETTE.iceRock,
+  shade: PALETTE.iceRockShade,
+  light: PALETTE.iceRockLight,
+};
+
+/** Rocks wrap just outside the field on both sides. Larger ones look nearer, so they move faster. */
+const ICE_STRIP_PX = 1040;
+const ICE_BELT = [
+  [60, 120, 0.9], [150, 290, 0.35], [235, 190, 0.6], [330, 90, 0.3], [420, 250, 1], [500, 140, 0.45],
+  [585, 330, 0.7], [660, 200, 0.25], [740, 100, 0.8], [830, 270, 0.4], [915, 170, 0.95], [1000, 340, 0.55],
+] as const;
+
+function drawIceRocks(context: CanvasRenderingContext2D, seconds: number): void {
+  ICE_BELT.forEach(([startX, y, scale], i) => {
+    const rock = ICE_ROCKS[i % ICE_ROCKS.length];
+    if (rock === undefined) return;
+    const x = wrap(startX - seconds * (2 + scale * 6), ICE_STRIP_PX) - 40;
+    drawAt(
+      context,
+      x,
+      y,
+      () => {
+        fillFlat(context, rock, ICE_ROCK_COLOURS);
+      },
+      scale,
+    );
+  });
+}
+
+const BROKEN_MOON = { x: 640, y: 200, speedPxPerSecond: 1.5, reachPx: 170 };
+/** Two halves of a circle 120 px in radius. Their jagged edges would fit together. */
+const MOON_HALVES = [
+  {
+    offset: { x: -9, y: -3 },
+    shape: flatShape(
+      'M-8 -119.7 A120 120 0 0 0 -16 118.9 L2 88 L-20 56 L6 22 L-18 -12 L8 -46 L-14 -82 Z',
+      'M-16 118.9 L2 88 L-20 56 L6 22 L-18 -12 L-34 24 L-40 62 L-30 92 Z',
+      'M-52 -108.2 A120 120 0 0 0 -52 108.2 A128 128 0 0 1 -52 -108.2 Z',
+    ),
+    craters: [[-62, -34, 17], [-78, 26, 10], [-46, 70, 13], [-34, -80, 9]],
+  },
+  {
+    offset: { x: 11, y: 7 },
+    shape: flatShape(
+      'M-8 -119.7 A120 120 0 0 1 -16 118.9 L2 88 L-20 56 L6 22 L-18 -12 L8 -46 L-14 -82 Z',
+      'M36 -114.5 A120 120 0 0 1 36 114.5 A150 150 0 0 0 36 -114.5 Z',
+      'M-8 -119.7 L-14 -82 L8 -46 L-18 -12 L-6 -14 L18 -48 L-3 -84 L4 -119.9 Z',
+    ),
+    craters: [[44, -44, 14], [30, 48, 18], [62, 8, 8]],
+  },
+] as const;
+const MOON_FRAGMENTS = new Path2D(
+  'M-4 -134 L8 -140 L14 -130 L4 -124 Z M30 -146 L38 -148 L40 -140 L32 -138 Z M-26 134 L-14 128 L-8 138 L-20 144 Z M10 142 L18 138 L22 146 L14 150 Z M142 -40 L152 -46 L158 -34 L148 -28 Z M-150 52 L-142 46 L-136 56 L-146 62 Z',
+);
+const GREY_MOON_COLOURS = {
+  base: PALETTE.greyMoon,
+  shade: PALETTE.greyMoonShade,
+  light: PALETTE.greyMoonLight,
+};
+
+function drawBrokenMoon(context: CanvasRenderingContext2D, seconds: number): void {
+  drawDrifting(context, BROKEN_MOON, seconds, () => {
+    for (const { offset, shape, craters } of MOON_HALVES) {
+      drawAt(context, offset.x, offset.y, () => {
+        fillFlat(context, shape, GREY_MOON_COLOURS);
+        fillCircles(context, craters, PALETTE.greyMoonShade);
+      });
+    }
+    context.fillStyle = PALETTE.greyMoon;
+    context.fill(MOON_FRAGMENTS);
+  });
+}
+
+const DARK_STAR = { x: 640, y: 210, speedPxPerSecond: 1.5, reachPx: 250 };
+const DARK_STAR_RADIUS_PX = 130;
+
+function drawDarkStar(context: CanvasRenderingContext2D, seconds: number): void {
+  drawDrifting(context, DARK_STAR, seconds, () => {
+    const drawRings = (from: number, to: number): void => {
+      for (const [radiusPx, lineWidthPx, colour] of [
+        [182, 12, PALETTE.darkStarRingInner],
+        [222, 18, PALETTE.darkStarRing],
+      ] as const) {
+        context.beginPath();
+        context.ellipse(0, 0, radiusPx, radiusPx * 0.24, 0.22, from, to);
+        context.strokeStyle = colour;
+        context.lineWidth = lineWidthPx;
+        context.stroke();
+      }
+    };
+    drawRings(Math.PI, Math.PI * 2);
+    fillCircle(context, 0, 0, DARK_STAR_RADIUS_PX, PALETTE.darkStarRim);
+    fillCircle(context, 0, 0, DARK_STAR_RADIUS_PX - 3, PALETTE.darkStar);
+    drawRings(0, Math.PI);
+  });
+}
+
+/** Lets one large thing drift across the sky, and brings it back on the right once it is out of sight. */
+function drawDrifting(
+  context: CanvasRenderingContext2D,
+  body: Point & { readonly speedPxPerSecond: number; readonly reachPx: number },
+  seconds: number,
+  draw: () => void,
+): void {
+  const x = wrap(body.x + body.reachPx - seconds * body.speedPxPerSecond, 1500) - body.reachPx;
+  drawAt(context, x, body.y, draw);
 }
 
 /** Arcs inside the puffs: centre, radius, and the angles they run between. */
