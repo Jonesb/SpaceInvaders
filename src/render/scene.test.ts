@@ -4,7 +4,7 @@ import { BOSS } from '../game/config';
 import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
-import type { GameState, Input, Run } from '../game/types';
+import type { GameState, Input, NextPhase, Run } from '../game/types';
 import type { View } from './scene';
 import { createRecorder } from './testHelpers';
 import type { Transform } from './testHelpers';
@@ -22,6 +22,12 @@ function play(input: Input, steps: number): { state: GameState; view: View } {
     view = advanceView(view, state, result.events);
   }
   return { state, view };
+}
+
+function textsIn(state: GameState, view: View = createView()): string[] {
+  const { context, takeTexts } = createRecorder();
+  drawScene(context, state, view);
+  return takeTexts();
 }
 
 describe('advanceView', () => {
@@ -146,12 +152,6 @@ describe('the summary of a level', () => {
   };
   const { state: summary, events } = step({ kind: 'playing', run }, inputWith());
 
-  function textsIn(state: GameState, view: View): string[] {
-    const { context, takeTexts } = createRecorder();
-    drawScene(context, state, view);
-    return takeTexts();
-  }
-
   function wait(start: View, seconds: number): View {
     let view = start;
     for (let i = 0; i < seconds * 60; i++) view = advanceView(view, summary, []);
@@ -182,7 +182,7 @@ describe('the summary of a level', () => {
   it('says that the game is over after the last level', () => {
     const levelIndex = LEVELS.length - 1;
     const last: GameState = { kind: 'levelComplete', run: { ...run, levelIndex } };
-    const texts = textsIn(last, createView());
+    const texts = textsIn(last);
     expect(texts[0]).toBe('LEVEL 5 COMPLETE');
     expect(texts.at(-1)).toBe('Press Enter to finish');
   });
@@ -223,5 +223,48 @@ describe('the background', () => {
   it('is the first level on the title and the last one at victory', () => {
     expect(skyOf({ kind: 'title', seed: 1 })).toBe(skies[0]);
     expect(skyOf({ kind: 'victory', score: 0, seed: 1 })).toBe(skies.at(-1));
+  });
+});
+
+describe('the level on screen', () => {
+  function textsBefore(next: NextPhase, levelIndex = 1): string[] {
+    const run = createRun(1, levelIndex);
+    const phase = { kind: 'intermission', secondsLeft: 1, next } as const;
+    return textsIn({ kind: 'playing', run: { ...run, phase } });
+  }
+
+  it('opens every level with its number and the name of its place', () => {
+    const names = ['RINGED PLANET', 'MAGENTA NEBULA', 'ICE BELT', 'BROKEN MOON', 'DARK STAR'];
+    names.forEach((name, levelIndex) => {
+      const texts = textsBefore({ kind: 'wave', waveIndex: 0 }, levelIndex);
+      expect(texts).toEqual(expect.arrayContaining([`LEVEL ${levelIndex + 1}`, name]));
+      expect(texts).not.toContain('WAVE 1');
+    });
+  });
+
+  it('names only the wave or the carrier later in a level', () => {
+    const beforeWave = textsBefore({ kind: 'wave', waveIndex: 2 });
+    expect(beforeWave).toContain('WAVE 3');
+    expect(beforeWave).not.toContain('MAGENTA NEBULA');
+    expect(textsBefore({ kind: 'boss' })).toContain('CARRIER AHEAD');
+  });
+
+  it('is always in the bar at the top, with the wave or the carrier', () => {
+    expect(textsBefore({ kind: 'wave', waveIndex: 2 })).toEqual(
+      expect.arrayContaining(['LEVEL 2/5', 'WAVE 3/4']),
+    );
+    const run: Run = { ...createRun(1, 4), phase: { kind: 'boss', boss: createBoss() } };
+    for (const kind of ['playing', 'paused'] as const) {
+      expect(textsIn({ kind, run })).toEqual(expect.arrayContaining(['LEVEL 5/5', 'BOSS']));
+    }
+  });
+
+  it('is on the game-over screen, with the offer of another try', () => {
+    expect(textsIn({ kind: 'gameOver', score: 4200, seed: 1, levelIndex: 2 })).toEqual([
+      'GAME OVER',
+      'Reached level 3',
+      'Score 4200',
+      'Press Enter to try level 3 again',
+    ]);
   });
 });

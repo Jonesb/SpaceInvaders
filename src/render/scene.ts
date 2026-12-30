@@ -1,9 +1,9 @@
 import { isBossAngry } from '../game/boss';
 import { BEAM, FIELD, INTERMISSION_SECONDS, PLAYER, STEP_SECONDS } from '../game/config';
 import { levelAt, LEVELS } from '../game/levels';
-import type { GameEvent, GameState, Player, Run } from '../game/types';
+import type { GameEvent, GameState, NextPhase, Player, Run } from '../game/types';
 import { drawPickup, drawWeaponName } from './arsenal';
-import { drawBackground, drawSpeedLines } from './background';
+import { drawBackground, drawSpeedLines, placeName } from './background';
 import { drawBoss } from './boss';
 import {
   advanceEffects,
@@ -93,8 +93,9 @@ export function drawScene(context: CanvasRenderingContext2D, state: GameState, v
     case 'gameOver':
       drawParticles(context, view.effects.particles);
       drawBanner(context, 'GAME OVER', PALETTE.coral, [
+        `Reached level ${state.levelIndex + 1}`,
         `Score ${state.score}`,
-        'Press Enter to fly again',
+        `Press Enter to try level ${state.levelIndex + 1} again`,
       ]);
       return;
     case 'levelComplete':
@@ -160,18 +161,33 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   }
 
   if (phase.kind === 'intermission') {
-    const text = phase.next.kind === 'boss' ? 'CARRIER AHEAD' : `WAVE ${phase.next.waveIndex + 1}`;
-    drawText(context, text, FIELD.widthPx / 2, 200, {
-      sizePx: 48,
-      align: 'center',
-      isItalic: true,
-      outlineWidthPx: 10,
-    });
+    drawCard(context, run.levelIndex, phase.next);
   }
   if (phase.kind === 'boss' && effects.cutInSecondsLeft > 0) {
     drawCutIn(context, 1 - effects.cutInSecondsLeft / CUT_IN_SECONDS);
   }
   drawHud(context, run);
+}
+
+/** Says what comes next. The first wave of a level opens with the level and its place. */
+function drawCard(context: CanvasRenderingContext2D, levelIndex: number, next: NextPhase): void {
+  const isOpening = next.kind === 'wave' && next.waveIndex === 0;
+  const waveText = next.kind === 'boss' ? 'CARRIER AHEAD' : `WAVE ${next.waveIndex + 1}`;
+  const centreX = FIELD.widthPx / 2;
+  drawText(context, isOpening ? `LEVEL ${levelIndex + 1}` : waveText, centreX, 200, {
+    sizePx: 48,
+    align: 'center',
+    isItalic: true,
+    outlineWidthPx: 10,
+  });
+  if (!isOpening) return;
+  drawText(context, placeName(levelAt(levelIndex).place), centreX, 246, {
+    sizePx: 22,
+    align: 'center',
+    isItalic: true,
+    colour: PALETTE.cyan,
+    outlineWidthPx: 8,
+  });
 }
 
 /** The destroyed carrier breaking up, before the summary of the level. */
@@ -323,7 +339,9 @@ function drawBanner(
     }
   }
   drawText(context, heading, centreX, 244, { sizePx: 60, align: 'center', isItalic: true, colour });
+  // Three lines have to sit closer together to stay clear of the trim.
+  const [firstY, spacingPx] = lines.length > 2 ? [288, 25] : [302, 30];
   lines.forEach((line, i) => {
-    drawText(context, line, centreX, 302 + i * 30, { sizePx: 20, align: 'center' });
+    drawText(context, line, centreX, firstY + i * spacingPx, { sizePx: 20, align: 'center' });
   });
 }

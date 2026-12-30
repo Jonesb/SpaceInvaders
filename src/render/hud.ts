@@ -1,5 +1,5 @@
 import { BEAM, BOSS, FIELD } from '../game/config';
-import { levelAt } from '../game/levels';
+import { levelAt, LEVELS } from '../game/levels';
 import type { Run } from '../game/types';
 import { drawWeaponSlots } from './arsenal';
 import { PALETTE } from './palette';
@@ -26,7 +26,11 @@ export function drawHud(context: CanvasRenderingContext2D, run: Run): void {
   drawLabel(context, 'LIVES', 172);
   drawLives(context, run.lives);
 
-  drawText(context, waveLabel(run), 336, MIDDLE_Y, { sizePx: 15, colour: PALETTE.cyan });
+  drawText(context, `LEVEL ${run.levelIndex + 1}/${LEVELS.length}`, 336, MIDDLE_Y - 8, {
+    sizePx: 11,
+    colour: PALETTE.mutedText,
+  });
+  drawText(context, waveLabel(run), 336, MIDDLE_Y + 7, { sizePx: 13, colour: PALETTE.cyan });
 
   const charge = run.player.chargedSeconds / BEAM.chargeSeconds;
   drawLabel(context, charge >= 1 ? 'RELEASE' : 'CHARGE', 436);
