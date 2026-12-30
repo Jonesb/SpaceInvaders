@@ -28,6 +28,7 @@ export function enemyWith(changes: Partial<Enemy> = {}): Enemy {
     row: 0,
     health: ENEMIES[kind].health,
     course: { kind: 'formation' },
+    act: { step: 'waiting', seconds: 0 },
     ...changes,
   };
 }

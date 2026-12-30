@@ -1,6 +1,6 @@
 import { BEAM, BULLET, FIELD, STEP_SECONDS, WEAPONS } from './config';
 import type { SizePx } from './config';
-import type { Bullet, Point, Projectile, Shot } from './types';
+import type { Beam, Bullet, Point, Projectile, Shot } from './types';
 
 export function projectileSize(projectile: Projectile): SizePx {
   switch (projectile.kind) {
@@ -11,6 +11,11 @@ export function projectileSize(projectile: Projectile): SizePx {
     case 'bullet':
       return BULLET.size;
   }
+}
+
+/** False for everything that enemies fire. */
+export function isPlayerShot(projectile: Projectile): projectile is Shot | Beam {
+  return projectile.kind === 'shot' || projectile.kind === 'beam';
 }
 
 /**

@@ -6,12 +6,19 @@ const FONT_FAMILY = '"Arial Black", "Segoe UI Black", "Helvetica Neue", system-u
 /** A shape in the house style: one flat colour, one hard shadow and one hard highlight. */
 export interface CelShape {
   readonly outline: Path2D;
-  readonly shade: Path2D;
-  readonly light: Path2D;
-  readonly colours: CelColours;
+  /** Fills the whole outline, under the layers. */
+  readonly colour: string;
+  /** From back to front. */
+  readonly layers: readonly CelLayer[];
   readonly marks: readonly CelMark[];
   /** Whether the outline has to cut off detail that spills over it. */
   readonly needsClip: boolean;
+}
+
+interface CelLayer {
+  readonly path: Path2D;
+  readonly colour: string;
+  readonly fillRule: CanvasFillRule;
 }
 
 /** A hard-edged surface detail, such as a panel line or a vent. */
@@ -28,22 +35,76 @@ export interface CelColours {
   readonly light: string;
 }
 
+/** A mark whose path is still SVG path data. */
+export type MarkData = Omit<CelMark, 'path'> & { readonly path: string };
+
 /** Takes SVG path data. The shadow, highlight and marks may spill over, because the outline clips them. */
 export function celShape(
   outline: string,
   shade: string,
   light: string,
   colours: CelColours,
-  marks: readonly (Omit<CelMark, 'path'> & { readonly path: string })[] = [],
+  marks: readonly MarkData[] = [],
 ): CelShape {
   return {
     outline: new Path2D(outline),
-    shade: new Path2D(shade),
-    light: new Path2D(light),
-    colours,
-    marks: marks.map((mark) => ({ ...mark, path: new Path2D(mark.path) })),
+    colour: colours.base,
+    layers: [
+      { path: new Path2D(shade), colour: colours.shade, fillRule: 'nonzero' },
+      { path: new Path2D(light), colour: colours.light, fillRule: 'nonzero' },
+    ],
+    marks: marks.map(toMark),
     needsClip: true,
   };
+}
+
+function toMark(mark: MarkData): CelMark {
+  return { ...mark, path: new Path2D(mark.path) };
+}
+
+/** Larger than any ship, so that its edge never shows. */
+const SURROUND_PX = 400;
+
+/**
+ * Takes only the outline, and lights it from above. The highlight is what is left along the top
+ * when the shape is moved down, and the shadow is what is left along the bottom when it is moved up.
+ */
+export function offsetCelShape(
+  outline: string,
+  colours: CelColours,
+  marks: readonly MarkData[] = [],
+  shadePx = 5,
+  lightPx = 2.5,
+): CelShape {
+  const lit = new Path2D();
+  lit.addPath(new Path2D(outline), shiftedBy(lightPx * 0.4, lightPx));
+  const shaded = new Path2D();
+  shaded.rect(-SURROUND_PX / 2, -SURROUND_PX / 2, SURROUND_PX, SURROUND_PX);
+  shaded.addPath(new Path2D(outline), shiftedBy(-shadePx * 0.4, -shadePx));
+  return {
+    outline: new Path2D(outline),
+    colour: colours.light,
+    layers: [
+      { path: lit, colour: colours.base, fillRule: 'nonzero' },
+      { path: shaded, colour: colours.shade, fillRule: 'evenodd' },
+    ],
+    marks: marks.map(toMark),
+    needsClip: true,
+  };
+}
+
+/** A plain object, because Node has no `DOMMatrix` for the tests. */
+function shiftedBy(xPx: number, yPx: number): DOMMatrix2DInit {
+  return { a: 1, b: 0, c: 0, d: 1, e: xPx, f: yPx };
+}
+
+/** Adds the mirror image below to path data for the half above. It takes only absolute commands. */
+export function symmetric(path: string): string {
+  const mirrored = path.replace(
+    /(-?[\d.]+) (-?[\d.]+)/g,
+    (_, x: string, y: string) => `${x} ${-Number(y)}`,
+  );
+  return `${path} ${mirrored}`;
 }
 
 /**
@@ -60,14 +121,14 @@ export function drawCel(
   shape: CelShape,
   outlineWidthPx = 2.5,
 ): void {
-  context.fillStyle = shape.colours.base;
+  context.fillStyle = shape.colour;
   context.fill(shape.outline);
   context.save();
   if (shape.needsClip) context.clip(shape.outline);
-  context.fillStyle = shape.colours.shade;
-  context.fill(shape.shade);
-  context.fillStyle = shape.colours.light;
-  context.fill(shape.light);
+  for (const { path, colour, fillRule } of shape.layers) {
+    context.fillStyle = colour;
+    context.fill(path, fillRule);
+  }
   for (const { path, colour, lineWidthPx } of shape.marks) {
     if (lineWidthPx === undefined) {
       context.fillStyle = colour;
@@ -104,11 +165,21 @@ export function drawAt(
 /** Draws one part of a ship in its pose, and puts everything back afterwards. */
 export function drawPosed(
   context: CanvasRenderingContext2D,
-  { scaleY, pivotYPx, shiftXPx, skewX }: PartPose,
+  { scaleX, scaleY, pivotYPx, shiftXPx, shiftYPx, skewX, turnRadians }: PartPose,
   draw: () => void,
 ): void {
+  const cos = Math.cos(turnRadians);
+  const sin = Math.sin(turnRadians);
+  const pivotShiftPx = pivotYPx * (1 - scaleY);
   context.save();
-  context.transform(1, 0, skewX, scaleY, shiftXPx, pivotYPx * (1 - scaleY));
+  context.transform(
+    scaleX * cos,
+    scaleX * sin,
+    skewX * cos - scaleY * sin,
+    skewX * sin + scaleY * cos,
+    shiftXPx - pivotShiftPx * sin,
+    shiftYPx + pivotShiftPx * cos,
+  );
   draw();
   context.restore();
 }

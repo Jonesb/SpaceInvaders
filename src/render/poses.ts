@@ -4,15 +4,27 @@ import type { EnemyKind, GameState, Point } from '../game/types';
 
 /** How far one part of a ship is from its resting drawing. */
 export interface PartPose {
+  readonly scaleX: number;
   readonly scaleY: number;
   /** The height that stays still while the part stretches. */
   readonly pivotYPx: number;
   readonly shiftXPx: number;
+  readonly shiftYPx: number;
   /** Pixels to the right for each pixel down. */
   readonly skewX: number;
+  /** Around the centre of the ship. Clockwise on the screen. */
+  readonly turnRadians: number;
 }
 
-export const REST: PartPose = { scaleY: 1, pivotYPx: 0, shiftXPx: 0, skewX: 0 };
+export const REST: PartPose = {
+  scaleX: 1,
+  scaleY: 1,
+  pivotYPx: 0,
+  shiftXPx: 0,
+  shiftYPx: 0,
+  skewX: 0,
+  turnRadians: 0,
+};
 
 export interface PlayerPose {
   readonly upperWing: PartPose;

@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHIELD } from '../game/config';
 import { countDown } from '../game/timers';
+import { FakePath2D } from './testHelpers';
 
 let isBubbleShown: (secondsLeft: number) => boolean;
 
 beforeAll(async () => {
-  // Node has no Path2D, and the module builds its shapes as it loads.
-  vi.stubGlobal('Path2D', vi.fn());
+  vi.stubGlobal('Path2D', FakePath2D);
   ({ isBubbleShown } = await import('./shield'));
 });
 

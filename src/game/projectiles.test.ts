@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveProjectiles } from './projectiles';
+import { isPlayerShot, moveProjectiles } from './projectiles';
 import { bulletAt, shotWith } from './testHelpers';
 import type { Point, Projectile, Shot } from './types';
 
@@ -75,4 +75,9 @@ describe('the field', () => {
     const leaving = { ...bulletAt(-4, 288), velocityXPxPerSecond: -220 };
     expect(moveProjectiles([leaving], [])).toEqual([]);
   });
+});
+
+it('only shots and beams belong to the player', () => {
+  const beam: Projectile = { kind: 'beam', volleyId: 0, x: 0, y: 0, hitEnemyIds: [] };
+  expect([shotWith(), beam, bulletAt(0, 0)].map(isPlayerShot)).toEqual([true, true, false]);
 });

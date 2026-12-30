@@ -7,7 +7,7 @@ import { levelAt, LEVELS, waveAt } from './levels';
 import { createPerformance, updatePerformance } from './performance';
 import { collectPickups, movePickups, rollForPickup, rollForShield } from './pickups';
 import { createPlayer, updatePlayer } from './player';
-import { moveProjectiles } from './projectiles';
+import { isPlayerShot, moveProjectiles } from './projectiles';
 import { summariseLevel } from './summary';
 import { countDown } from './timers';
 import type { Arsenal, Enemy, GameEvent, GameState, Input, NextPhase, Point, Run, StepResult } from './types';
@@ -28,6 +28,7 @@ export function createRun(seed: number, levelIndex = 0): Run {
     enemies: [],
     projectiles: [],
     nextVolleyId: 0,
+    nextEnemyId: 0,
     performance: createPerformance(),
     tally: { stepCount: 0, hitVolleyCount: 0, missedVolleyCount: 0, destroyedCount: 0 },
     pickups: [],
@@ -264,9 +265,9 @@ function startPhase(run: Run, next: NextPhase): { run: Run; events: GameEvent[] 
     };
   }
   const { waveIndex } = next;
-  const { enemies, waiting, formation } = createWave(waveAt(run.levelIndex, waveIndex));
+  const { enemies, waiting, formation, nextEnemyId } = createWave(waveAt(run.levelIndex, waveIndex));
   return {
-    run: { ...run, enemies, phase: { kind: 'wave', waveIndex, formation, waiting } },
+    run: { ...run, enemies, nextEnemyId, phase: { kind: 'wave', waveIndex, formation, waiting } },
     events: [{ kind: 'waveStarted', waveIndex }],
   };
 }
@@ -308,7 +309,7 @@ function loseLife(run: Run, earlierEvents: readonly GameEvent[]): StepResult {
         lives,
         player: createPlayer(PLAYER.invulnerableSeconds),
         arsenal: loseSelected(run.arsenal),
-        projectiles: run.projectiles.filter((projectile) => projectile.kind !== 'bullet'),
+        projectiles: run.projectiles.filter(isPlayerShot),
       },
     },
     events,

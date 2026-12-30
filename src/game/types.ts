@@ -51,12 +51,20 @@ export type Course =
   /** Stands on the ground and moves with it. */
   | { readonly kind: 'ground'; readonly fireCooldownSeconds: number };
 
+/** The step of its own cycle that an enemy is in. Kinds without a cycle stay in `waiting`. */
+export interface Act {
+  readonly step: 'waiting' | 'warning' | 'attacking' | 'resting';
+  /** How long this step has lasted. */
+  readonly seconds: number;
+}
+
 export interface Enemy extends Point {
   readonly id: number;
   readonly kind: EnemyKind;
   readonly row: number;
   readonly health: number;
   readonly course: Course;
+  readonly act: Act;
 }
 
 export type WeaponKind = 'pulse' | 'trident' | 'rail' | 'seeker' | 'burst' | 'arc';
@@ -174,6 +182,8 @@ export interface Run {
   readonly enemies: readonly Enemy[];
   readonly projectiles: readonly Projectile[];
   readonly nextVolleyId: number;
+  /** For the next enemy that enters during this wave. Every wave counts from 0 again. */
+  readonly nextEnemyId: number;
   readonly performance: Performance;
   readonly tally: LevelTally;
   readonly pickups: readonly Pickup[];

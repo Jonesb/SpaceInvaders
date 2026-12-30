@@ -49,7 +49,7 @@ describe('a new wave', () => {
   });
 
   it('lines up flying groups 56 px apart and turrets on the ground, with ids of their own', () => {
-    const { enemies, waiting, formation } = createWave({
+    const { enemies, waiting, formation, nextEnemyId } = createWave({
       ...full,
       flights: [
         { path: 'ribbon', isMirrored: true, kinds: ['drone', 'gunner'], delaySeconds: 2 },
@@ -58,6 +58,7 @@ describe('a new wave', () => {
       turretDelaysSeconds: [3],
     });
     expect(formation.startingCount).toBe(enemies.length);
+    expect(nextEnemyId).toBe(12);
     expect(waiting).toMatchObject([
       { id: 8, kind: 'drone', course: { path: 'ribbon', isMirrored: true, distancePx: -380 } },
       { id: 9, kind: 'gunner', health: 2, course: { path: 'ribbon', distancePx: -436 } },
@@ -73,6 +74,7 @@ describe('order of play', () => {
     expect(runOf(waiting.state).phase.kind).toBe('intermission');
 
     const started = playSteps(createRun(1), inputWith(), INTERMISSION_STEPS);
+    expect(runOf(started.state).nextEnemyId).toBe(createWave(waveAt(0, 0)).nextEnemyId);
     expect(runOf(started.state).phase).toMatchObject({ kind: 'wave', waveIndex: 0 });
     expect(started.events).toEqual([{ kind: 'waveStarted', waveIndex: 0 }]);
   });

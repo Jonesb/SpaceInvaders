@@ -1,4 +1,5 @@
 import { PICKUP } from './config';
+import { isPlayerShot } from './projectiles';
 import { countUp } from './timers';
 import type { Performance, Phase, Projectile } from './types';
 
@@ -64,9 +65,7 @@ function judgeVolleys(
   { projectiles, firedVolleyId, hitVolleyIds }: ShootingStep,
 ): Pick<Performance, 'hitRate' | 'openVolleyIds'> & Omit<PerformanceUpdate, 'performance'> {
   const inFlight = new Set(
-    projectiles.flatMap((projectile) =>
-      projectile.kind === 'bullet' ? [] : [projectile.volleyId],
-    ),
+    projectiles.filter(isPlayerShot).map(({ volleyId }) => volleyId),
   );
   const candidates =
     firedVolleyId === undefined

@@ -6,11 +6,10 @@ import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
 import type { GameState, Input, NextPhase, Run } from '../game/types';
 import type { View } from './scene';
-import { createRecorder } from './testHelpers';
+import { createRecorder, FakePath2D } from './testHelpers';
 import type { Transform } from './testHelpers';
 
-// The renderer builds its paths when it is imported, and Node has no Path2D.
-vi.stubGlobal('Path2D', vi.fn());
+vi.stubGlobal('Path2D', FakePath2D);
 const { advanceView, createView, drawScene } = await import('./scene');
 
 function play(input: Input, steps: number): { state: GameState; view: View } {

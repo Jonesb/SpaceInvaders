@@ -1,6 +1,6 @@
 import { DIVE, ENEMIES, FIELD, FLIGHT, FORMATION, TURRET } from './config';
 import { flightAt } from './flight';
-import type { Enemy, FlightPathName, Formation, ShipKind } from './types';
+import type { Act, Enemy, FlightPathName, Formation, ShipKind } from './types';
 
 /** Ships that fly along a path in single file. */
 export interface FlightGroup {
@@ -28,7 +28,11 @@ export interface NewWave {
   readonly enemies: readonly Enemy[];
   readonly waiting: readonly Enemy[];
   readonly formation: Formation;
+  /** The first id that no enemy of the wave has. */
+  readonly nextEnemyId: number;
 }
+
+const START_OF_CYCLE: Act = { step: 'waiting', seconds: 0 };
 
 /** Places the formation off the right of the field, ready to slide in, and lines up the rest. */
 export function createWave({
@@ -55,23 +59,26 @@ export function createWave({
               row,
               health: ENEMIES[kind].health,
               course: { kind: 'formation' },
+              act: START_OF_CYCLE,
             },
           ],
     ),
   );
   const firstWaitingId = rows.length * columnCount;
+  const waiting = [...flights.flatMap(createFlight), ...turretDelaysSeconds.map(createTurret)].map(
+    (enemy, i): Enemy => ({ ...enemy, id: firstWaitingId + i }),
+  );
 
   return {
     enemies,
-    waiting: [...flights.flatMap(createFlight), ...turretDelaysSeconds.map(createTurret)].map(
-      (enemy, i): Enemy => ({ ...enemy, id: firstWaitingId + i }),
-    ),
+    waiting,
     formation: {
       motion: { kind: 'arriving', distanceLeftPx: FORMATION.spawnXPx - FORMATION.arrivalXPx },
       startingCount: enemies.length,
       fireCooldownSeconds: fireIntervalSeconds,
       diveCooldownSeconds: DIVE.intervalSeconds,
     },
+    nextEnemyId: firstWaitingId + waiting.length,
   };
 }
 
@@ -89,6 +96,7 @@ function createFlight({ path, isMirrored, kinds, delaySeconds }: FlightGroup): O
       isMirrored,
       distancePx: -delaySeconds * FLIGHT.speedPxPerSecond - i * FLIGHT.spacingPx,
     },
+    act: START_OF_CYCLE,
   }));
 }
 
@@ -100,5 +108,6 @@ function createTurret(delaySeconds: number): Omit<Enemy, 'id'> {
     row: 0,
     health: ENEMIES.turret.health,
     course: { kind: 'ground', fireCooldownSeconds: TURRET.firstShotSeconds },
+    act: START_OF_CYCLE,
   };
 }

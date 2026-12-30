@@ -19,6 +19,7 @@ import type { EnemyPose, Flight, PartPose } from './poses';
 /** Long enough for every cycle, the calm carrier's jaws included, to come back to its start. */
 const FRAMES = Array.from({ length: 48 }, (_, frame) => frame);
 
+/** Leaves out the parts of a pose that none of these ships use. */
 function posed(tip: Point, { scaleY, pivotYPx, shiftXPx, skewX }: PartPose): Point {
   return {
     x: tip.x + skewX * tip.y + shiftXPx,

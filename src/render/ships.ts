@@ -2,7 +2,7 @@ import { flightAt } from '../game/flight';
 import type { Enemy, Point } from '../game/types';
 import { PALETTE } from './palette';
 import { barrelDegrees, enemyPose, playerPose, poseFrame } from './poses';
-import type { PartPose } from './poses';
+import { AMBER, drawEye, drawPart, PLUM, VIOLET } from './shipParts';
 import { drawCel, drawPosed, fillCircle, fillPolygon, trimmedCelShape } from './shapes';
 import type { CelColours, CelShape } from './shapes';
 
@@ -10,9 +10,6 @@ const WHITE: CelColours = { base: PALETTE.hull, shade: PALETTE.hullShade, light:
 const STEEL: CelColours = { base: PALETTE.hullShade, shade: PALETTE.hullLine, light: PALETTE.hull };
 const CYAN: CelColours = { base: PALETTE.cyan, shade: PALETTE.cyanShade, light: PALETTE.cyanLight };
 const CORAL: CelColours = { base: PALETTE.coral, shade: PALETTE.coralShade, light: PALETTE.coralLight };
-const VIOLET: CelColours = { base: PALETTE.violet, shade: PALETTE.violetShade, light: PALETTE.violetLight };
-const PLUM: CelColours = { base: PALETTE.plum, shade: PALETTE.plumShade, light: PALETTE.plumLight };
-const AMBER: CelColours = { base: PALETTE.amber, shade: PALETTE.amberShade, light: PALETTE.amberLight };
 
 /** All ships are drawn around their centre. The player faces right and the enemies face left. */
 const PLAYER = {
@@ -291,12 +288,6 @@ export function drawEnemyShip(
   }
 }
 
-function drawPart(context: CanvasRenderingContext2D, part: CelShape, pose: PartPose): void {
-  drawPosed(context, pose, () => {
-    drawCel(context, part, 2);
-  });
-}
-
 function drawAntennae(context: CanvasRenderingContext2D): void {
   context.lineCap = 'round';
   for (const [lineWidthPx, colour] of [[4, PALETTE.outline], [1.6, PALETTE.amberLight]] as const) {
@@ -304,10 +295,4 @@ function drawAntennae(context: CanvasRenderingContext2D): void {
     context.strokeStyle = colour;
     context.stroke(DIVER_ANTENNAE);
   }
-}
-
-function drawEye(context: CanvasRenderingContext2D, x: number, y: number, radiusPx: number): void {
-  fillCircle(context, x, y, radiusPx + 1.5, PALETTE.outline);
-  fillCircle(context, x, y, radiusPx, PALETTE.coral);
-  fillCircle(context, x - radiusPx * 0.3, y - radiusPx * 0.3, radiusPx * 0.4, PALETTE.hullLight);
 }

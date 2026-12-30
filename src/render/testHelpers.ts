@@ -2,6 +2,23 @@ import { vi } from 'vitest';
 
 export type Transform = readonly number[];
 
+/** Node has no Path2D, and the renderer builds its paths as it loads. This one draws nothing. */
+export class FakePath2D {
+  /** The paths that were added, and where they were moved to. */
+  readonly added: { readonly path: FakePath2D; readonly transform: DOMMatrix2DInit }[] = [];
+  readonly rects: (readonly number[])[] = [];
+
+  constructor(readonly data = '') {}
+
+  addPath(path: FakePath2D, transform: DOMMatrix2DInit): void {
+    this.added.push({ path, transform });
+  }
+
+  rect(...sides: number[]): void {
+    this.rects.push(sides);
+  }
+}
+
 /** Node has no canvas, so this one draws nothing and records how the parts of ships were posed. */
 export function createRecorder(): {
   context: CanvasRenderingContext2D;
