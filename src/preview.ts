@@ -223,10 +223,10 @@ function levelComplete(levelIndex: number): GameState {
   return { kind: 'levelComplete', run: { ...createRun(7), ...typicalResults(levelIndex) } };
 }
 
-/** A wave made for the preview. The ship starts low on the left, out of the way of most paths. */
-function customWave(changes: Partial<Wave>): GameState {
+/** A wave made for the preview. By default the ship starts low on the left, out of the way of most paths. */
+function customWave(changes: Partial<Wave>, playerYPx = 480): GameState {
   const run = createRun(7);
-  const { enemies, waiting, formation } = createWave({
+  const { enemies, waiting, formation, nextEnemyId } = createWave({
     rows: [],
     flights: [],
     turretDelaysSeconds: [],
@@ -238,8 +238,9 @@ function customWave(changes: Partial<Wave>): GameState {
     kind: 'playing',
     run: {
       ...run,
-      player: { ...run.player, y: 480 },
+      player: { ...run.player, y: playerYPx },
       enemies,
+      nextEnemyId,
       phase: { kind: 'wave', waveIndex: 0, formation, waiting },
     },
   };
@@ -257,6 +258,11 @@ const everyPath = customWave({
 /** Goes up and down for a second each, so that the barrel of a turret has something to follow. */
 function climbAndDive(stepIndex: number): Input {
   return Math.floor(stepIndex / 60) % 2 === 0 ? CLIMB : DIVE;
+}
+
+/** Waits for the line of a needle to show, and then steps aside. */
+function stepAside(stepIndex: number): Input {
+  return stepIndex >= 125 && stepIndex < 140 ? CLIMB : IDLE;
 }
 
 const betweenWaves: GameState = {
@@ -327,6 +333,35 @@ const moments: readonly Moment[] = [
     start: customWave({ turretDelaysSeconds: [0, 2] }),
     inputAt: climbAndDive,
     stillStep: toSteps(4.3),
+    replaySteps: toSteps(8),
+  },
+  {
+    name: 'Needle',
+    start: customWave({ solos: [{ kind: 'needle', delaySeconds: 0, yPx: 150 }] }, 288),
+    inputAt: stepAside,
+    stillStep: toSteps(2.1),
+    replaySteps: toSteps(6),
+  },
+  {
+    name: 'Bombardier',
+    start: customWave({ rows: [['bombardier', 'gap', 'gap', 'gap']] }),
+    inputAt: () => IDLE,
+    stillStep: toSteps(3.9),
+    replaySteps: toSteps(7),
+  },
+  {
+    name: 'Brood',
+    // It arrives in the line of fire, so that its eggs hatch at once.
+    start: customWave({ rows: [['brood', 'gap', 'gap', 'gap']] }, 288),
+    inputAt: () => FIRE,
+    stillStep: toSteps(1.4),
+    replaySteps: toSteps(5),
+  },
+  {
+    name: 'Bulwark',
+    start: customWave({ rows: [['bulwark', 'gap', 'gap', 'gap']] }, 288),
+    inputAt: () => FIRE,
+    stillStep: toSteps(4.4),
     replaySteps: toSteps(8),
   },
 ];

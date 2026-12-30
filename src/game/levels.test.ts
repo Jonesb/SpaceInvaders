@@ -12,9 +12,9 @@ const waves = LEVELS.flatMap((level, levelIndex) =>
 );
 const [openingWave, ...laterWaves] = waves;
 
-function shipCount({ rows, flights }: Wave): number {
+function shipCount({ rows, flights, solos }: Wave): number {
   const inFormation = rows.flat().filter((cell) => cell !== 'gap').length;
-  return flights.reduce((total, { kinds }) => total + kinds.length, inFormation);
+  return flights.reduce((total, { kinds }) => total + kinds.length, inFormation + solos.length);
 }
 
 describe('the enemies', () => {
@@ -50,8 +50,23 @@ describe('the levels', () => {
     expect(() => waveAt(1, 4)).toThrow('There is no wave 4 in level 1');
   });
 
-  it('count formation ships, flying ships and turrets as enemies', () => {
-    const [ships, turrets] = [20 + 17 + 15 + 18, 5];
+  it.each([
+    ['needle', 1],
+    ['bombardier', 1],
+    ['brood', 2],
+    ['bulwark', 3],
+  ] as const)('first show a %s in level %i', (kind, levelNumber) => {
+    const isInLevel = LEVELS.map((level) =>
+      level.waves.some((wave) => {
+        const { enemies, waiting } = createWave(wave);
+        return [...enemies, ...waiting].some((enemy) => enemy.kind === kind);
+      }),
+    );
+    expect(isInLevel.indexOf(true) + 1).toBe(levelNumber);
+  });
+
+  it('count formation ships, flying ships, ships on their own and turrets as enemies', () => {
+    const [ships, turrets] = [20 + 17 + 15 + 16, 5];
     expect(enemyCountAt(0)).toBe(ships + turrets);
   });
 });

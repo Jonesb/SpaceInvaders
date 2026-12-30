@@ -1,6 +1,6 @@
-import type { FlightKind, FlightPathName } from './types';
+import type { FlightKind, FlightPathName, SoloKind } from './types';
 import { createWave } from './waves';
-import type { FlightGroup, Wave } from './waves';
+import type { FlightGroup, SoloGroup, Wave } from './waves';
 
 export type Place = 'ringedPlanet' | 'nebula' | 'iceBelt' | 'brokenMoon' | 'darkStar';
 
@@ -22,6 +22,9 @@ export interface Level {
 const D = 'drone';
 const G = 'gunner';
 const V = 'diver';
+const B = 'bombardier';
+const O = 'brood';
+const K = 'bulwark';
 /** An empty place in a formation. */
 const _ = 'gap';
 
@@ -39,6 +42,10 @@ function flight(
 
 function mirrored(group: FlightGroup): FlightGroup {
   return { ...group, isMirrored: true };
+}
+
+function solo(kind: SoloKind, delaySeconds: number, yPx: number): SoloGroup {
+  return { kind, delaySeconds, yPx };
 }
 
 /** Within a level, no two waves have the same number of ships. */
@@ -78,9 +85,9 @@ export const LEVELS: readonly Level[] = [
       {
         rows: [
           [_, D, D, V],
-          [G, D, D, _],
+          [B, D, D, _],
           [D, D, _, V],
-          [G, D, D, _],
+          [B, D, D, _],
           [_, D, D, V],
         ],
         flights: [],
@@ -96,10 +103,9 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [
           flight('loop', lineOf(5, D), 4),
-          flight('crescent', lineOf(4, V), 9),
         ],
         turretDelaysSeconds: [2, 7],
-        solos: [],
+        solos: [solo('needle', 3, 150), solo('needle', 9, 400)],
         fireIntervalSeconds: 1,
       },
     ],
@@ -126,9 +132,9 @@ export const LEVELS: readonly Level[] = [
       {
         rows: [
           [D, D, _, V],
-          [_, D, D, V],
+          [_, D, O, V],
           [D, _, D, V],
-          [_, D, D, V],
+          [_, D, O, V],
           [D, D, _, V],
         ],
         flights: [],
@@ -153,9 +159,9 @@ export const LEVELS: readonly Level[] = [
       {
         rows: [
           [D, V, _, D, V],
-          [_, D, G, D, _],
+          [_, D, O, D, _],
           [D, V, _, D, V],
-          [_, D, G, D, _],
+          [_, D, O, D, _],
         ],
         flights: [
           mirrored(flight('loop', lineOf(5, D), 6)),
@@ -176,9 +182,9 @@ export const LEVELS: readonly Level[] = [
     waves: [
       {
         rows: [
-          [G, D, _, D],
+          [K, D, _, D],
           [_, D, D, _],
-          [G, D, _, D],
+          [K, D, _, D],
           [_, D, D, _],
         ],
         flights: [],
@@ -215,9 +221,9 @@ export const LEVELS: readonly Level[] = [
       },
       {
         rows: [
-          [G, D, D, _],
+          [K, D, D, _],
           [_, G, D, V],
-          [G, D, D, _],
+          [K, D, D, _],
           [_, G, D, V],
         ],
         flights: [

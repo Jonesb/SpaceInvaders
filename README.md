@@ -31,20 +31,20 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 | Sound effects on or off | N |
 
 - You have three lives. A bullet, an enemy or the carrier's hull costs one.
-- The game is over at once if a ship still in formation reaches the defence line, however many lives you have left. Divers that have left the formation, flying groups and turrets don't count.
-- The beam needs a full second of charge and goes through every enemy in its path. It works with every weapon selected, but you can't fire a weapon while charging.
+- The game is over at once if a ship still in formation reaches the defence line, however many lives you have left. Only ships in formation count, so divers that have left it, and every enemy outside it, can pass.
+- The beam needs a full second of charge and goes through every enemy in its path, though it can't hurt one behind a shut plate. It works with every weapon selected, but you can't fire a weapon while charging.
 - Only the glowing core on the carrier's left side takes damage.
 - The game pauses when its window loses focus.
 
 ## Levels
 
-| Level | Place | Formations march | The carrier fires |
-| :- | :- | :- | :- |
-| 1 | Ringed planet | At normal speed | A fan of 5 bullets |
-| 2 | Magenta nebula | 5% faster | A narrow fan of 3 |
-| 3 | Ice belt | 10% faster | A wide fan of 7 |
-| 4 | Broken moon | 15% faster | A fan of 4, while it drifts fastest |
-| 5 | Dark star | 20% faster | The widest fan, of 6 |
+| Level | Place | New enemies | Formations march | The carrier fires |
+| :- | :- | :- | :- | :- |
+| 1 | Ringed planet | Drone, Gunner, Diver, Turret, Needle, Bombardier | At normal speed | A fan of 5 bullets |
+| 2 | Magenta nebula | Brood | 5% faster | A narrow fan of 3 |
+| 3 | Ice belt | Bulwark | 10% faster | A wide fan of 7 |
+| 4 | Broken moon | None | 15% faster | A fan of 4, while it drifts fastest |
+| 5 | Dark star | None | 20% faster | The widest fan, of 6 |
 
 - Every level has its own waves. The top of the screen always shows the level and the wave.
 - Destroying a carrier gives 5,000 points and ends the level. A summary shows your bonuses, and Enter starts the next level.
@@ -63,7 +63,8 @@ The summary after each level adds up to 3,000 points for each of these:
 
 - Shots at the carrier and between waves don't count towards accuracy. One press counts as one shot, even with Trident.
 - Time includes the carrier, but stops while the game is paused.
-- Enemies that leave without being destroyed count as missed.
+- Enemies that leave without being destroyed count as missed, and so do mites from a Brood that get away.
+- A shot that a Bulwark's plate stops counts as a miss.
 
 ## Enemies
 
@@ -73,9 +74,18 @@ The summary after each level adds up to 3,000 points for each of these:
 | Gunner | 2 | 200 | Aims at you |
 | Diver | 1 | 150 | Leaves the formation and heads for you |
 | Turret | 3 | 250 | Stands on the ground and aims at you as it passes |
+| Needle | 1 | 180 | Matches your height, shows its path for half a second, then charges along it. Never fires |
+| Bombardier | 3 | 250 | Swells up, then sprays 5 bullets |
+| Brood | 3 | 200 | Fires straight ahead, and lets out three mites when it is destroyed |
+| Mite | 1 | 50 | Curves towards you |
+| Bulwark | 3 | 350 | Opens its plate to fire 3 aimed bullets, and can't be hurt while the plate is shut |
 
 - **Flying groups** follow a curved path in single file, and leave if you don't shoot them. Only gunners fire in flight.
 - **Turrets** move left with the ground. They never fire once they are behind you, or when you are very close.
+- **Needles** charge three times and then leave. Step aside once the line shows, or shoot one while it holds still.
+- **Bombardiers** are easiest to dodge from far away, where the gaps between the bullets are wide, or from very close.
+- **Broods** are best destroyed at long range, so that you have time for the mites. The splash of a Burst shell can catch all three.
+- **Bulwarks** stop every weapon while their plate is shut. The rail gun and the beam still fly on to whatever is behind, and a Seeker looks for another target.
 - A wave ends when everything in it has been destroyed or has left.
 
 ## Weapons

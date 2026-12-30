@@ -15,12 +15,14 @@ To add or change a dependency, use npm 10.9.4: `npx --yes npm@10.9.4 install <pa
 - `src/game`: the rules. They are pure functions with no browser APIs, no clock and no `Math.random`. `step(state, input)` returns the next state and a list of events, and never changes its argument.
 - `src/game/levels.ts`: the five levels as data. Each has a place, four waves, a march speed and a carrier attack.
 - `src/game/flight.ts`: the paths of flying groups, made of lines and arcs. A ship stores only how far along its path it is.
+- `src/game/formation.ts`: moves formations, divers, flying groups and turrets.
+- `src/game/solos.ts`: applies the rules of every other kind of enemy, from one file for each role: `swarm.ts`, `shooters.ts` and `defenders.ts`. `act` is the step of an enemy's own cycle. Enemies in a formation use it only to attack.
+- `src/game/defenders.ts`: `defenceOf` says whether an enemy can be hurt now. The rules for shots and the simulated players both ask it.
 - `src/game/summary.ts`: the bonuses at the end of a level. The rules add them and the renderer shows them, both from this one function.
 - `src/game/config.ts`: every other tuning number, with its unit in the name.
-- `src/game/config.ts`: every tuning number, with its unit in the name.
 - `src/audio`: the music and sound effects. `soundtrack.ts` chooses them from events and state, `jukebox.ts` makes every other decision, and only `webAudio.ts` uses Web Audio. Like the drawing, it never changes the game.
 - `src/input`, `src/loop.ts`, `src/main.ts`: the keyboard, the fixed 1/60 s step, and the code that joins everything up.
-- `src/render`: the drawing. It reads game state and never changes it. Particles, the boss cut-in, the glow of a hit core and the boss's finale start from events, not from comparing states. The one thing taken from comparing states is the player's bank, because the rules keep no vertical speed.
+- `src/render`: the drawing. It reads game state and never changes it. Particles, the boss cut-in, the glow of a hit core and the boss's finale start from events, not from comparing states. The drawings of the enemies in `solos.ts` are in files of the same names, and `links.ts` draws what lies under the ships, such as warning lines. The one thing taken from comparing states is the player's bank, because the rules keep no vertical speed.
 
 Randomness comes from `nextRandom` in `rng.ts`, with the seed kept in the state, so the same seed and inputs always give the same game.
 
@@ -30,11 +32,11 @@ Tests sit beside the code they cover, as `name.test.ts`. `playthrough.test.ts` p
 
 Everything must be original and drawn in code. Don't add image files, trace anything, or borrow names, characters, ship shapes or pixel patterns from R-Type, Space Invaders or any other work.
 
-- **Cel shading:** a flat base colour, one hard-edged shadow and one hard-edged highlight, inside a dark indigo outline of 2 to 3 px. No soft gradients on ships. `celShape` and `drawCel` in `shapes.ts` do this.
+- **Cel shading:** a flat base colour, one hard-edged shadow and one hard-edged highlight, inside a dark indigo outline of 2 to 3 px. No soft gradients on ships. `celShape` and `drawCel` in `shapes.ts` do this, and `offsetCelShape` works out the shadow and highlight from the outline alone.
 - **Colour:** take colours from `palette.ts`. Space is indigo and magenta, the player is white, cyan and coral, and enemies are violet and amber. Enemy bullets are the brightest warm colour and are drawn on top of everything that moves.
 - **Shapes:** each enemy type must be recognisable by its outline alone.
 - **Movement:** ships move in stepped poses from `poses.ts`, 12 a second. Pose 0 is the resting drawing. Hit areas never follow a pose.
-- **Effects:** no full-screen flashes, for photosensitive players.
+- **Effects:** no full-screen flashes, for photosensitive players. Warnings change at most 3 times a second, which `warningBeat` in `poses.ts` takes care of.
 
 Check drawing changes on `/preview.html`, which plays the real rules from fixed starts and draws them with the real renderer. When you add a screen, add it to `src/preview.ts`.
 

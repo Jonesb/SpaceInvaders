@@ -1,12 +1,14 @@
 import { bossCore } from './boss';
 import { overlaps } from './collisions';
-import { BOSS, DIVE, ENEMIES, PLAYER, STEP_SECONDS, WEAPONS } from './config';
+import { BOSS, DIVE, ENEMIES, HOMING_MITE, NEEDLE, PLAYER, STEP_SECONDS, WEAPONS } from './config';
 import type { SizePx } from './config';
+import { defenceOf } from './defenders';
 import { movePlayer } from './player';
 import { projectileSize } from './projectiles';
 import { nextRandom } from './rng';
+import { steerMite } from './swarm';
 import { inputWith } from './testHelpers';
-import type { Input, Player, Point, Run, WeaponKind } from './types';
+import type { Enemy, Input, Player, Point, Run, WeaponKind } from './types';
 
 export interface Skill {
   readonly aimIntervalSteps: number;
@@ -74,7 +76,10 @@ interface Danger extends Point {
   readonly size: SizePx;
   readonly xPerStepPx: number;
   readonly yPerStepPx: number;
-  readonly isHoming: boolean;
+  /** How it changes its course to follow the player, if it does. */
+  readonly chase: 'diver' | 'mite' | undefined;
+  /** Above 0 while it still warns of its move. */
+  readonly waitSteps: number;
 }
 
 /**
@@ -141,12 +146,13 @@ export function createTestPlayer(skill: Skill, startingSeed: number): (run: Run)
 
 type Target = Point & { readonly id?: number };
 
-/** The leftmost enemy ahead, or the boss's core. */
+/** The leftmost enemy ahead that a shot can hurt now, or else the leftmost one. Or the boss's core. */
 function targetOf(run: Run): Target | undefined {
   if (run.phase.kind === 'boss') return bossCore(run.phase.boss);
-  return run.enemies
+  const ahead = run.enemies
     .filter((enemy) => enemy.x > run.player.x)
-    .sort((a, b) => a.x - b.x)[0];
+    .sort((a, b) => a.x - b.x);
+  return ahead.find((enemy) => defenceOf(enemy) === 'open') ?? ahead[0];
 }
 
 /** How far a target moved in the last step. Enemies are told apart by their id. */
@@ -172,17 +178,7 @@ function towards(from: Point, goal: Point): Point {
 }
 
 function dangersIn(run: Run, previous: Run | undefined): Danger[] {
-  const dangers: Danger[] = run.enemies.map((enemy) => {
-    const { x, y } = movementOf(enemy, previous);
-    return {
-      x: enemy.x,
-      y: enemy.y,
-      size: ENEMIES[enemy.kind].size,
-      xPerStepPx: x,
-      yPerStepPx: y,
-      isHoming: enemy.course.kind === 'diving',
-    };
-  });
+  const dangers = run.enemies.map((enemy) => dangerFrom(enemy, movementOf(enemy, previous)));
   for (const projectile of run.projectiles) {
     if (projectile.kind !== 'bullet') continue;
     dangers.push({
@@ -191,14 +187,43 @@ function dangersIn(run: Run, previous: Run | undefined): Danger[] {
       size: projectileSize(projectile),
       xPerStepPx: projectile.velocityXPxPerSecond * STEP_SECONDS,
       yPerStepPx: projectile.velocityYPxPerSecond * STEP_SECONDS,
-      isHoming: false,
+      chase: undefined,
+      waitSteps: 0,
     });
   }
   if (run.phase.kind === 'boss') {
     const { x, y } = run.phase.boss;
-    dangers.push({ x, y, size: BOSS.hull, xPerStepPx: 0, yPerStepPx: 0, isHoming: false });
+    dangers.push({ x, y, size: BOSS.hull, xPerStepPx: 0, yPerStepPx: 0, chase: undefined, waitSteps: 0 });
   }
   return dangers;
+}
+
+function dangerFrom(enemy: Enemy, movement: Point): Danger {
+  const { kind, x, y, course, act } = enemy;
+  const danger = { x, y, size: ENEMIES[kind].size, waitSteps: 0 };
+  if (course.kind === 'homing') {
+    return {
+      ...danger,
+      xPerStepPx: course.velocityXPxPerSecond * STEP_SECONDS,
+      yPerStepPx: course.velocityYPxPerSecond * STEP_SECONDS,
+      chase: 'mite',
+    };
+  }
+  if (course.kind === 'lining' && act.step === 'warning') {
+    return {
+      ...danger,
+      xPerStepPx: -NEEDLE.chargeSpeedPxPerSecond * STEP_SECONDS,
+      yPerStepPx: 0,
+      chase: undefined,
+      waitSteps: Math.round((NEEDLE.warningSeconds - act.seconds) / STEP_SECONDS),
+    };
+  }
+  return {
+    ...danger,
+    xPerStepPx: movement.x,
+    yPerStepPx: movement.y,
+    chase: course.kind === 'diving' ? 'diver' : undefined,
+  };
 }
 
 /** Nothing if the planned move is safe, or else the direction that stays safe for longest. */
@@ -226,7 +251,11 @@ function chooseDodge(
 /** Leaves out dangers that are too far away to matter, because checking them all is slow. */
 function canMeet(player: Player, danger: Danger, steps: number): boolean {
   const touchingPx = (PLAYER.hitbox.widthPx + danger.size.widthPx) / 2;
-  const closingPx = (STEP_PX + Math.abs(danger.xPerStepPx)) * steps;
+  const speedPx =
+    danger.chase === 'mite'
+      ? HOMING_MITE.speedPxPerSecond * STEP_SECONDS
+      : Math.abs(danger.xPerStepPx);
+  const closingPx = (STEP_PX + speedPx) * steps;
   return Math.abs(danger.x - player.x) < touchingPx + closingPx;
 }
 
@@ -248,9 +277,36 @@ function safeSteps(
 }
 
 function moveDanger(danger: Danger, player: Point): Danger {
-  const limitPx = DIVE.maxVerticalSpeedPxPerSecond * STEP_SECONDS;
-  const yPx = danger.isHoming
-    ? Math.max(-limitPx, Math.min(limitPx, player.y - danger.y))
-    : danger.yPerStepPx;
-  return { ...danger, x: danger.x + danger.xPerStepPx, y: danger.y + yPx };
+  if (danger.waitSteps > 0) return { ...danger, waitSteps: danger.waitSteps - 1 };
+  const { xPerStepPx, yPerStepPx } = turned(danger, player);
+  return {
+    ...danger,
+    xPerStepPx,
+    yPerStepPx,
+    x: danger.x + xPerStepPx,
+    y: danger.y + yPerStepPx,
+  };
+}
+
+function turned(danger: Danger, player: Point): Pick<Danger, 'xPerStepPx' | 'yPerStepPx'> {
+  switch (danger.chase) {
+    case undefined:
+      return danger;
+    case 'diver': {
+      const limitPx = DIVE.maxVerticalSpeedPxPerSecond * STEP_SECONDS;
+      const yPerStepPx = Math.max(-limitPx, Math.min(limitPx, player.y - danger.y));
+      return { xPerStepPx: danger.xPerStepPx, yPerStepPx };
+    }
+    case 'mite': {
+      const velocity = {
+        velocityXPxPerSecond: danger.xPerStepPx / STEP_SECONDS,
+        velocityYPxPerSecond: danger.yPerStepPx / STEP_SECONDS,
+      };
+      const next = steerMite(danger, velocity, player);
+      return {
+        xPerStepPx: next.velocityXPxPerSecond * STEP_SECONDS,
+        yPerStepPx: next.velocityYPxPerSecond * STEP_SECONDS,
+      };
+    }
+  }
 }
