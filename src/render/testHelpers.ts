@@ -32,6 +32,8 @@ export function createRecorder(): {
   takeDashedLines: () => (readonly [from: readonly number[], to: readonly number[]])[];
   /** Every straight line since the last call, dashed or not, as its two ends. */
   takeLines: () => (readonly [from: readonly number[], to: readonly number[]])[];
+  /** The colours of the straight lines from a point since the last call, in the order of drawing. */
+  takeLineColours: (from: readonly number[]) => unknown[];
   /** The fill colours chosen since the last call. */
   takeFillColours: () => unknown[];
   /** The opacities chosen since the last call. */
@@ -42,6 +44,9 @@ export function createRecorder(): {
   takeFilledTips: (colour: string) => number[];
 } {
   let strokedPaths: string[] = [];
+  let strokedLines: { colour: unknown; from: readonly number[] }[] = [];
+  let strokeColour: unknown;
+  let start: readonly number[] = [];
   let fills: { colour: unknown; corners: number[] }[] = [];
   let corners: number[] = [];
   let fillColour: unknown;
@@ -53,6 +58,7 @@ export function createRecorder(): {
   };
   const stroke = (path?: unknown): void => {
     if (path instanceof FakePath2D) strokedPaths.push(path.data);
+    else strokedLines.push({ colour: strokeColour, from: start });
   };
   let fillColours: unknown[] = [];
   let opacities: unknown[] = [];
@@ -71,6 +77,7 @@ export function createRecorder(): {
   };
   const moveTo = (...point: number[]): void => {
     pen = point;
+    start = point;
   };
   const lineTo = (...point: number[]): void => {
     lines.push([pen, point]);
@@ -90,6 +97,7 @@ export function createRecorder(): {
           fillColours.push(value);
           fillColour = value;
         }
+        if (name === 'strokeStyle') strokeColour = value;
         if (name === 'globalAlpha') opacities.push(value);
         return true;
       },
@@ -122,6 +130,11 @@ export function createRecorder(): {
       const taken = lines;
       lines = [];
       return taken;
+    },
+    takeLineColours: (from) => {
+      const taken = strokedLines.filter((line) => String(line.from) === String(from));
+      strokedLines = [];
+      return taken.map(({ colour }) => colour);
     },
     takeFillColours: () => {
       const colours = fillColours;

@@ -1,6 +1,6 @@
 import { leave } from './courses';
 import { fireBulwark } from './defenders';
-import { fireBombardier, fireLobber, moveLayer, movePinwheel } from './shooters';
+import { fireBombardier, fireLobber, moveLayer, movePinwheel, moveSniper } from './shooters';
 import { moveMite, moveNeedle, moveSkipper } from './swarm';
 import { countUp } from './timers';
 import { moveDodger, movePhantom, moveSnare } from './tricksters';
@@ -97,6 +97,8 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return moveDodger(enemy, scene);
     case 'snare':
       return moveSnare(enemy, scene);
+    case 'sniper':
+      return moveSniper(enemy, scene);
     case 'lobber':
       return fireLobber(enemy, scene);
     case 'bulwark':

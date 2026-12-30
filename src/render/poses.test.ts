@@ -26,6 +26,7 @@ import {
   REST,
   skipperPose,
   snareLegShiftsPx,
+  sniperPose,
   warningBeat,
   webPose,
 } from './poses';
@@ -96,6 +97,7 @@ describe('every ship animates in its own body', () => {
     ['layer wings', 2.5, { x: 8, y: -21 }, (f: number) => layerPose(WAITING, f).wings],
     ['phantom wings', 5, { x: -14, y: -31 }, (f: number) => phantomPose(f).wings],
     ['lobber legs', 3, { x: -2, y: 21 }, (f: number) => lobberPose(WAITING, f).legs],
+    ['sniper legs', 1, { x: -6, y: -20 }, (f: number) => sniperPose(WAITING, f).legs],
     ['dodger wings', 1, { x: 20, y: -24 }, (f: number) => dodgerPose(f).wings],
     ['bombardier legs', 3, { x: 0, y: 22 }, (f: number) => bombardierPose(WAITING, f).legs],
     ['bombardier body', 1, { x: 24, y: 0 }, (f: number) => bombardierPose(WAITING, f).body],
@@ -122,6 +124,7 @@ describe('every ship animates in its own body', () => {
     expect(lobberPose(WAITING, 0)).toEqual({ legs: REST, mortar: REST });
     expect(minePose(0)).toEqual({ shell: REST });
     expect(dodgerPose(0)).toEqual({ wings: REST });
+    expect(sniperPose(WAITING, 0)).toEqual({ legs: REST, barrel: REST });
     expect(webPose(0)).toEqual({ threads: REST });
     expect(phantomPose(0)).toEqual({ wings: REST });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
@@ -343,6 +346,13 @@ it('a snare stretches its four pairs of legs one after another', () => {
     [2, 0, 2, 3],
     [0, 2, 3, 2],
   ]);
+});
+
+it('a sniper throws its barrel back for 0.3 s after each shot, which is longer than its beam', () => {
+  const recoilAt = (step: Act['step'], seconds: number): number =>
+    sniperPose({ step, seconds }, 0).barrel.shiftXPx;
+  expect([recoilAt('warning', 0.4), recoilAt('attacking', 0), recoilAt('attacking', 0.2)]).toEqual([0, 6, 6]);
+  expect([recoilAt('resting', 0.07), recoilAt('resting', 0.09)]).toEqual([6, 0]);
 });
 
 describe('a bulwark', () => {

@@ -11,6 +11,7 @@ import {
   PHANTOM,
   PINWHEEL,
   SNARE,
+  SNIPER,
   SOLO,
   TURRET,
 } from './config';
@@ -187,6 +188,11 @@ function firstCourse(kind: SoloKind, slot: number, yPx: number): Course {
       );
     case 'snare':
       return holdingAt({ x: SNARE.holdXPx, y: yPx });
+    case 'sniper':
+      return holdingAt(
+        { x: SNIPER.holdXPx, y: yPx },
+        { kind: 'aim', angleRadians: Math.PI, direction: 1 },
+      );
     case 'layer':
       return { kind: 'crossing', centreYPx: yPx };
   }

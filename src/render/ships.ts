@@ -4,7 +4,7 @@ import { drawBulwark } from './defenders';
 import { PALETTE } from './palette';
 import { barrelDegrees, enemyPose, playerPose, poseFrame } from './poses';
 import { AMBER, drawEye, drawPart, PLUM, VIOLET } from './shipParts';
-import { drawBombardier, drawLayer, drawLobber, drawPinwheel } from './shooters';
+import { drawBombardier, drawLayer, drawLobber, drawPinwheel, drawSniper } from './shooters';
 import { drawCel, drawPosed, fillCircle, fillPolygon, trimmedCelShape } from './shapes';
 import type { CelColours, CelShape } from './shapes';
 import { drawBrood, drawMite, drawNeedle, drawSkipper } from './swarm';
@@ -233,7 +233,7 @@ export function drawPlayerShip(
   drawPart(context, PLAYER.lowerWing, pose.lowerWing);
 }
 
-/** Turns the drawing of a flying ship, so call it inside `drawAt`. Turrets point at the player. */
+/** Turns the drawing of a flying ship or a sniper, so call it inside `drawAt`. Turrets point at the player. */
 export function drawEnemyShip(
   context: CanvasRenderingContext2D,
   enemy: Enemy,
@@ -283,6 +283,9 @@ export function drawEnemyShip(
       return;
     case 'snare':
       drawSnare(context, frame);
+      return;
+    case 'sniper':
+      drawSniper(context, enemy, frame);
       return;
     case 'lobber':
       drawLobber(context, enemy.act, frame);

@@ -3,6 +3,7 @@ import type { SizePx } from './config';
 import { defenceOf } from './defenders';
 import { canBeHurt } from './player';
 import { isPlayerShot, projectileSize } from './projectiles';
+import { beamOf, isInBeam } from './shooters';
 import type { Beam, Enemy, GameEvent, Mine, Player, Point, Projectile, Shot, Web } from './types';
 
 export function overlaps(a: Point, aSize: SizePx, b: Point, bSize: SizePx): boolean {
@@ -143,7 +144,7 @@ export function catchWebs(player: Player, projectiles: readonly Projectile[]): W
   };
 }
 
-/** True when a bullet, a mine, a shell or an enemy that isn't hidden touches a player who can be hurt. */
+/** True when a bullet, a mine, a shell, a beam or an enemy that isn't hidden touches a player who can be hurt. */
 export function isPlayerHit(
   player: Player,
   enemies: readonly Enemy[],
@@ -151,11 +152,14 @@ export function isPlayerHit(
 ): boolean {
   if (!canBeHurt(player)) return false;
   return (
-    enemies.some(
-      (enemy) =>
-        defenceOf(enemy) !== 'hidden' &&
-        overlaps(player, PLAYER.hitbox, enemy, ENEMIES[enemy.kind].size),
-    ) ||
+    enemies.some((enemy) => {
+      const beam = beamOf(enemy);
+      return (
+        (beam !== undefined && isInBeam(player, beam)) ||
+        (defenceOf(enemy) !== 'hidden' &&
+          overlaps(player, PLAYER.hitbox, enemy, ENEMIES[enemy.kind].size))
+      );
+    }) ||
     projectiles.some(
       (projectile) =>
         !isPlayerShot(projectile) &&

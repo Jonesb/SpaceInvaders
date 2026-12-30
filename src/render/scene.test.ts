@@ -215,6 +215,37 @@ describe('drawScene', () => {
     expect(takeLines()).toContainEqual([[796, 48], [796, 200]]);
   });
 
+  describe('a sniper', () => {
+    const sniperIn = (step: Act['step'], x = 850): Run => {
+      const extra = { kind: 'aim', angleRadians: Math.PI, direction: 1 } as const;
+      const course = { kind: 'holding', holdPoint: { x, y: 200 }, stayedSeconds: 0, extra } as const;
+      return { ...run, enemies: [enemyWith({ kind: 'sniper', x, y: 200, course, act: { step, seconds: 0 } })] };
+    };
+    /** The colours of the lines that start at the end of its barrel. */
+    const lineColoursIn = (shown: Run): unknown[] => {
+      const { context, takeLineColours } = createRecorder();
+      drawScene(context, { kind: 'playing', run: shown }, createView());
+      return takeLineColours([806, 200]);
+    };
+
+    it('shows where it aims, in another colour once its aim is locked, and then the beam', () => {
+      expect(lineColoursIn(sniperIn('waiting'))).toEqual([PALETTE.plumLight]);
+      expect(lineColoursIn(sniperIn('warning'))).toEqual([PALETTE.amberLight]);
+      expect(lineColoursIn(sniperIn('attacking'))).toEqual([
+        PALETTE.outline,
+        PALETTE.bulletRing,
+        PALETTE.bulletCore,
+      ]);
+      expect(lineColoursIn(sniperIn('resting'))).toEqual([]);
+    });
+
+    it('shows no line while it comes in', () => {
+      const { context, takeLines } = createRecorder();
+      drawScene(context, { kind: 'playing', run: sniperIn('waiting', 900) }, createView());
+      expect(takeLines().some(([from]) => from[0] === 856)).toBe(false);
+    });
+  });
+
   /** The angles that the enemies of a run add to its drawing. */
   function enemyRotationsIn(shown: Run): number[] {
     const { context, takeRotations } = createRecorder();
@@ -237,6 +268,13 @@ describe('drawScene', () => {
     expect(barrelAt(900, 194)).toEqual([135]);
     expect(barrelAt(140, 510)).toEqual([15]);
     expect(barrelAt(900, 510)).toEqual([165]);
+  });
+
+  it('turns a sniper along its line of fire', () => {
+    const extra = { kind: 'aim', angleRadians: Math.PI - 0.4, direction: 1 } as const;
+    const course = { kind: 'holding', holdPoint: { x: 850, y: 200 }, stayedSeconds: 0, extra } as const;
+    const rotations = enemyRotationsIn({ ...run, enemies: [enemyWith({ kind: 'sniper', course })] });
+    expect(rotations).toEqual([expect.closeTo(-0.4)]);
   });
 
   it('turns a flying ship to face where it is going', () => {

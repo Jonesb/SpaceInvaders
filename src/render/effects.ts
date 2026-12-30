@@ -160,6 +160,7 @@ function particlesFor(event: GameEvent): Particle[] {
     case 'beamReady':
     case 'enemyWarning':
     case 'enemyCharged':
+    case 'enemyBeamFired':
     case 'waveStarted':
     case 'bossArrived':
       return [];

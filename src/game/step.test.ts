@@ -491,6 +491,19 @@ describe('determinism', () => {
     expect(new Set(dodgerHeights).size).toBeGreaterThan(2);
   });
 
+  it('holds for snipers', () => {
+    const { events } = playWave(
+      {
+        // Several, because the random shots destroy some of them early.
+        solos: [80, 160, 240, 320, 400, 470].map(
+          (yPx) => ({ kind: 'sniper', delaySeconds: 0, yPx }) as const,
+        ),
+      },
+      900,
+    );
+    expect(events.map(({ kind }) => kind)).toContain('enemyBeamFired');
+  });
+
   it('holds for phantoms that come and go', () => {
     const { states } = playWave(
       {

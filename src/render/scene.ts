@@ -18,7 +18,7 @@ import {
 } from './effects';
 import type { Effects } from './effects';
 import { drawDefenceLine, drawHud } from './hud';
-import { drawLinks } from './links';
+import { drawEnemyBeams, drawLinks } from './links';
 import { PALETTE } from './palette';
 import { drawPilot } from './pilot';
 import { advanceFlight, LEVEL_FLIGHT } from './poses';
@@ -156,7 +156,8 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   }
   drawPlayer(context, run.player, view);
   drawParticles(context, effects.particles);
-  // Bullets and mines go on top of everything that moves, because the player has to see them.
+  // Whatever hurts goes on top of everything that moves, because the player has to see it.
+  drawEnemyBeams(context, run.enemies);
   for (const projectile of run.projectiles) {
     if (isPlayerShot(projectile)) continue;
     drawAt(context, projectile.x, projectile.y, () => {

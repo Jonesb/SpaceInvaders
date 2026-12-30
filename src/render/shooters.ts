@@ -1,7 +1,8 @@
 import { LAYER } from '../game/config';
+import { lineOfFire } from '../game/shooters';
 import type { Act, Enemy, Mine } from '../game/types';
 import { PALETTE } from './palette';
-import { bombardierPose, layerPose, lobberPose, minePose, pinwheelPose, poseFrame, warningBeat } from './poses';
+import { bombardierPose, layerPose, lobberPose, minePose, pinwheelPose, poseFrame, sniperPose, warningBeat } from './poses';
 import { AMBER, DARK_VIOLET, drawEye, drawPart, panelLines, PLUM, VIOLET } from './shipParts';
 import { drawCel, fillCircle, offsetCelShape, symmetric } from './shapes';
 import type { CelShape } from './shapes';
@@ -107,6 +108,30 @@ const LOBBER = {
   ),
 } satisfies Record<string, CelShape>;
 
+/** A stick insect along one long, thin barrel. */
+const SNIPER = {
+  legs: offsetCelShape(
+    symmetric('M8 -5 L-6 -20 L-22 -14 L-20 -10 L-7 -14 L1 -4 Z'),
+    AMBER,
+    [panelLines(symmetric('M-6 -20 L-7 -14'), 1)],
+    3,
+    2,
+  ),
+  barrel: offsetCelShape(
+    'M-42 -2.6 L4 -2.6 L4 2.6 L-42 2.6 Z',
+    DARK_VIOLET,
+    [panelLines('M-30 -3 L-30 3 M-18 -3 L-18 3', 1.2)],
+    2,
+    1.5,
+  ),
+  muzzle: offsetCelShape('M-42 -5 L-36 -5 L-36 5 L-42 5 Z', PLUM, [], 3, 2),
+  body: offsetCelShape(
+    'M-6 0 L0 -8 L16 -6 L32 0 L16 6 L0 8 Z',
+    VIOLET,
+    [panelLines('M13 -7 L13 7 M19 -5 L19 5')],
+  ),
+} satisfies Record<string, CelShape>;
+
 export function drawBombardier(context: CanvasRenderingContext2D, act: Act, frame: number): void {
   const pose = bombardierPose(act, frame);
   drawPart(context, BOMBARDIER.legs, pose.legs);
@@ -149,6 +174,22 @@ export function drawLobber(context: CanvasRenderingContext2D, act: Act, frame: n
   drawPart(context, LOBBER.muzzle, pose.mortar);
   drawCel(context, LOBBER.body, 2);
   drawEye(context, -9, 3, 3.8);
+}
+
+/** Turns the whole drawing along the line of fire, so call it inside `drawAt`. */
+export function drawSniper(context: CanvasRenderingContext2D, sniper: Enemy, frame: number): void {
+  const line = lineOfFire(sniper);
+  // The drawing faces left, which is an angle of 180 degrees.
+  if (line !== undefined) context.rotate(line.angleRadians - Math.PI);
+  const pose = sniperPose(sniper.act, frame);
+  drawPart(context, SNIPER.legs, pose.legs);
+  drawPart(context, SNIPER.barrel, pose.barrel);
+  drawPart(context, SNIPER.muzzle, pose.barrel);
+  drawCel(context, SNIPER.body, 2);
+  drawEye(context, 3, 0, 4.6);
+  if (sniper.act.step === 'warning') {
+    fillCircle(context, -43, 0, 4 + warningBeat(frame) * 2, PALETTE.bulletCore);
+  }
 }
 
 /** Its light blinks once it is about to burst. */

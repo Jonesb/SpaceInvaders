@@ -1,4 +1,4 @@
-import { BOMBARDIER, ENEMIES, LAYER, LOBBER, PINWHEEL, SOLO, STEP_SECONDS } from './config';
+import { BOMBARDIER, ENEMIES, LAYER, LOBBER, PINWHEEL, SNIPER, SOLO, STEP_SECONDS } from './config';
 import { hold } from './courses';
 import type { CourseOf } from './courses';
 import { layMine, lobShell } from './hazards';
@@ -6,7 +6,7 @@ import { bulletAtAngle } from './projectiles';
 import { nextRandom } from './rng';
 import type { EnemyScene, EnemyUpdate } from './solos';
 import { countUp, intervalsIn, tickAct } from './timers';
-import type { Act, Bullet, Enemy, Point } from './types';
+import type { Act, Bullet, Enemy, HoldingExtra, Point } from './types';
 
 /** Marches with the formation, which moves it. It swells up, and then sprays a fan of bullets. */
 export function fireBombardier(bombardier: Enemy, { seed }: EnemyScene): EnemyUpdate {
@@ -121,4 +121,97 @@ export function moveLayer(layer: Enemy, { seed }: EnemyScene): EnemyUpdate {
     hazards: isDropping ? [layMine({ x: x + LAYER.mineOffsetXPx, y })] : [],
     seed,
   };
+}
+
+/** Follows the player with its aim, stops turning, and then fires a beam along that line. */
+export function moveSniper(sniper: Enemy, { player, seed }: EnemyScene): EnemyUpdate {
+  const { course } = sniper;
+  if (course.kind !== 'holding' || course.extra.kind !== 'aim') {
+    throw new Error(`A sniper can't be ${course.kind} without its aim`);
+  }
+  // It holds everything still from the moment that its aim is locked until it aims again.
+  const isAiming = sniper.act.step === 'waiting';
+  const aimed = isAiming ? followWithAim(sniper, course, course.extra, player) : course;
+  const moved = hold(sniper, aimed, SNIPER.arrivalSpeedPxPerSecond);
+  if (moved.course.kind !== 'holding') return { enemy: moved, seed };
+
+  const act = nextSniperAct(sniper.act);
+  const enemy = { ...moved, act };
+  if (act.step === sniper.act.step) return { enemy, seed };
+  switch (act.step) {
+    case 'warning':
+      return { enemy, events: [{ kind: 'enemyWarning', x: enemy.x, y: enemy.y }], seed };
+    case 'attacking': {
+      const { x, y } = lineOfFire(enemy) ?? enemy;
+      return { enemy, events: [{ kind: 'enemyBeamFired', x, y }], seed };
+    }
+    default:
+      return { enemy, seed };
+  }
+}
+
+function nextSniperAct(act: Act): Act {
+  switch (act.step) {
+    case 'waiting':
+      return tickAct(act, SNIPER.aimSeconds, 'warning');
+    case 'warning':
+      return tickAct(act, SNIPER.lockedSeconds, 'attacking');
+    case 'attacking':
+      return tickAct(act, SNIPER.beamSeconds, 'resting');
+    case 'resting':
+      return tickAct(act, SNIPER.restSeconds, 'waiting');
+  }
+}
+
+type Aim = Extract<HoldingExtra, { kind: 'aim' }>;
+
+/** Turns towards the player and drifts on, up or down. */
+function followWithAim(
+  sniper: Point,
+  course: CourseOf<'holding'>,
+  { angleRadians, direction }: Aim,
+  player: Point,
+): CourseOf<'holding'> {
+  const wanted = Math.atan2(player.y - sniper.y, player.x - sniper.x) - angleRadians;
+  // The short way round.
+  const turn = Math.atan2(Math.sin(wanted), Math.cos(wanted));
+  const limit = SNIPER.turnRadiansPerSecond * STEP_SECONDS;
+  const y = course.holdPoint.y + direction * SNIPER.driftSpeedPxPerSecond * STEP_SECONDS;
+  return {
+    ...course,
+    holdPoint: { x: course.holdPoint.x, y: Math.max(SOLO.minYPx, Math.min(SOLO.maxYPx, y)) },
+    extra: {
+      kind: 'aim',
+      angleRadians: angleRadians + Math.max(-limit, Math.min(limit, turn)),
+      direction: y >= SOLO.maxYPx ? -1 : y <= SOLO.minYPx ? 1 : direction,
+    },
+  };
+}
+
+/** A line that starts here and goes on for ever. */
+export interface Ray extends Point {
+  readonly angleRadians: number;
+}
+
+/** The line from the end of a sniper's barrel, whether or not it fires. Nothing for any other enemy. */
+export function lineOfFire({ course, x, y }: Enemy): Ray | undefined {
+  if (course.kind !== 'holding' || course.extra.kind !== 'aim') return undefined;
+  const { angleRadians } = course.extra;
+  return {
+    x: x + Math.cos(angleRadians) * SNIPER.muzzleDistancePx,
+    y: y + Math.sin(angleRadians) * SNIPER.muzzleDistancePx,
+    angleRadians,
+  };
+}
+
+/** The beam that a sniper is firing now, if it is. */
+export function beamOf(enemy: Enemy): Ray | undefined {
+  return enemy.act.step === 'attacking' ? lineOfFire(enemy) : undefined;
+}
+
+/** Whether a ship here is close enough to a beam to be hurt by it. */
+export function isInBeam({ x, y }: Point, beam: Ray): boolean {
+  const [cos, sin] = [Math.cos(beam.angleRadians), Math.sin(beam.angleRadians)];
+  const [xPx, yPx] = [x - beam.x, y - beam.y];
+  return xPx * cos + yPx * sin > 0 && Math.abs(xPx * sin - yPx * cos) < SNIPER.beamReachPx;
 }

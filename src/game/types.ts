@@ -44,7 +44,8 @@ export type SoloKind =
   | 'layer'
   | 'phantom'
   | 'dodger'
-  | 'snare';
+  | 'snare'
+  | 'sniper';
 export type EnemyKind = RowKind | SoloKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
@@ -61,6 +62,13 @@ export type HoldingExtra =
       readonly kind: 'jets';
       /** Since the start of its last jump, up to the time after which it can jump again. */
       readonly jumpedSeconds: number;
+      readonly direction: VerticalDirection;
+    }
+  | {
+      readonly kind: 'aim';
+      /** Where its barrel points. An angle of 0 points right. */
+      readonly angleRadians: number;
+      /** The way that it drifts between its shots. */
       readonly direction: VerticalDirection;
     };
 
@@ -327,6 +335,8 @@ export type GameEvent =
   /** An enemy has started the warning before its attack, or a mine has started to blink. */
   | { readonly kind: 'enemyWarning'; readonly x: number; readonly y: number }
   | { readonly kind: 'enemyCharged'; readonly x: number; readonly y: number }
+  /** A sniper has fired. The beam starts here. */
+  | { readonly kind: 'enemyBeamFired'; readonly x: number; readonly y: number }
   /** A mine or a shell has burst into its bullets. */
   | { readonly kind: 'ringBurst'; readonly x: number; readonly y: number }
   /** The player has flown into a web. */

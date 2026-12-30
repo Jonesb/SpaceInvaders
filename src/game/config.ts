@@ -179,6 +179,7 @@ export const ENEMIES: Record<
   lobber: { health: 3, points: 280, size: { widthPx: 44, heightPx: 36 } },
   bulwark: { health: 3, points: 350, size: { widthPx: 44, heightPx: 44 } },
   dodger: { health: 1, points: 250, size: { widthPx: 38, heightPx: 36 } },
+  sniper: { health: 2, points: 300, size: { widthPx: 50, heightPx: 28 } },
   snare: { health: 2, points: 300, size: { widthPx: 40, heightPx: 36 } },
 };
 
@@ -328,6 +329,27 @@ export const LOBBER = {
   recoilSeconds: 0.25,
   muzzleOffsetXPx: -12,
   muzzleOffsetYPx: -26,
+} as const;
+
+export const SNIPER = {
+  holdXPx: 850,
+  arrivalSpeedPxPerSecond: 300,
+  driftSpeedPxPerSecond: 30,
+  turnRadiansPerSecond: 1.1,
+  /** From the start of the aiming line until it stops turning. */
+  aimSeconds: 2,
+  lockedSeconds: 0.5,
+  beamSeconds: 0.22,
+  /** From the end of the beam until the next aiming line. */
+  restSeconds: 0.48,
+  /** From the shot on. */
+  recoilSeconds: 0.3,
+  /** From the centre of the ship to the end of its barrel. */
+  muzzleDistancePx: 44,
+  /** The beam hurts a ship whose centre is closer to its middle than this. */
+  beamReachPx: 12,
+  /** The aiming line shows once the ship is this far in. */
+  aimXPx: 880,
 } as const;
 
 export const SHELL = {

@@ -5,10 +5,11 @@ import type { FormationScene, FormationUpdate } from './formation';
 import { lobShell } from './hazards';
 import { createPlayer } from './player';
 import { moveProjectiles } from './projectiles';
+import { lineOfFire } from './shooters';
 import { updateByKind } from './solos';
 import { createRun } from './step';
 import { enemySceneWith, enemyWith, follow, inputWith, playSteps, runOf, shotWith } from './testHelpers';
-import type { Enemy, Input, Point, Projectile, Run } from './types';
+import type { Enemy, Input, Player, Point, Projectile, Run } from './types';
 import { createWave } from './waves';
 
 function sceneOf(rows: Parameters<typeof createWave>[0]['rows']): FormationScene {
@@ -325,5 +326,144 @@ describe('a layer', () => {
     const beaten = runOf(playSteps(waveWith(start, shots), inputWith(), 90).state);
     expect(minesIn(beaten)).toBe(0);
     expect(beaten.score).toBe(250);
+  });
+});
+
+describe('a sniper', () => {
+  const AIM_STEPS = 120;
+  const LOCKED_STEPS = 30;
+  /** 0.22 s is not a whole number of steps. */
+  const BEAM_STEPS = 14;
+  const REST_STEPS = 29;
+
+  function sniperWith(changes: Partial<Enemy> = {}, angleRadians = Math.PI): Enemy {
+    const { x = 850, y = 200 } = changes;
+    return enemyWith({
+      kind: 'sniper',
+      x,
+      y,
+      course: {
+        kind: 'holding',
+        holdPoint: { x: 850, y },
+        stayedSeconds: 0,
+        extra: { kind: 'aim', angleRadians, direction: 1 },
+      },
+      ...changes,
+    });
+  }
+
+  function angleOf(sniper: Enemy | undefined): number {
+    const line = sniper && lineOfFire(sniper);
+    if (line === undefined) throw new Error('Expected a sniper that holds its place');
+    return line.angleRadians;
+  }
+
+  it('aims for 2 s, locks for 0.5 s, fires for 0.22 s and rests, and announces the lock and the beam', () => {
+    const cycleSteps = AIM_STEPS + LOCKED_STEPS + BEAM_STEPS + REST_STEPS;
+    const { path, events, shots } = follow(sniperWith(), cycleSteps + 1);
+    const steps = path.map(({ act }) => act.step);
+    expect(steps.indexOf('warning')).toBe(AIM_STEPS - 1);
+    expect(steps.indexOf('attacking')).toBe(AIM_STEPS + LOCKED_STEPS - 1);
+    expect(steps.indexOf('resting')).toBe(AIM_STEPS + LOCKED_STEPS + BEAM_STEPS - 1);
+    expect(steps.lastIndexOf('resting')).toBe(cycleSteps - 2);
+    expect(shots).toEqual([]);
+
+    const [locked, fired] = events;
+    const { x = NaN, y = NaN } = path[AIM_STEPS - 1] ?? {};
+    expect(events).toHaveLength(2);
+    expect(locked).toEqual({ stepIndex: AIM_STEPS - 1, event: { kind: 'enemyWarning', x, y } });
+    const angle = angleOf(path[AIM_STEPS - 1]);
+    expect(fired).toEqual({
+      stepIndex: AIM_STEPS + LOCKED_STEPS - 1,
+      event: { kind: 'enemyBeamFired', x: x + Math.cos(angle) * 44, y: y + Math.sin(angle) * 44 },
+    });
+  });
+
+  it('comes in fast, and drifts at 30 px/s between the heights of a formation while it aims', () => {
+    const { path } = follow(sniperWith({ x: 1020 }), 60);
+    // A little of its speed goes into the drift.
+    expect(Math.abs((path[29]?.x ?? NaN) - 870)).toBeLessThan(1);
+    expect(path.at(-1)).toMatchObject({ x: 850, y: expect.closeTo(230) as number });
+
+    const low = follow(sniperWith({ y: 470 }), 24 * 60 - 1).path.map(({ y }) => y);
+    expect(Math.max(...low)).toBe(476);
+    expect(low.at(-1)).toBeLessThan(470);
+  });
+
+  it('turns its aim towards the player at no more than 1.1 rad/s, the short way round', () => {
+    const player = { x: 400, y: 510 };
+    const { path } = follow(sniperWith(), AIM_STEPS, player);
+    path.slice(1).forEach((sniper, i) => {
+      const turned = Math.abs(angleOf(sniper) - angleOf(path[i]));
+      expect(turned).toBeLessThanOrEqual(1.1 / 60 + 1e-9);
+    });
+    const { x = NaN, y = NaN } = path.at(-2) ?? {};
+    const wanted = Math.atan2(player.y - y, player.x - x);
+    // It ends on the player, seen from where it was just before.
+    expect(angleOf(path.at(-1))).toBeCloseTo(wanted, 2);
+    // Straight up from the left takes less than a quarter turn, and not most of a circle.
+    const across = follow(sniperWith({}, -Math.PI + 0.1), 30, { x: 140, y: 240 }).path;
+    expect(Math.abs(angleOf(across.at(-1)) - -Math.PI)).toBeLessThan(0.2);
+  });
+
+  it('holds still from the lock to the end of its rest, wherever the player goes', () => {
+    const { path } = follow(sniperWith(), AIM_STEPS);
+    const [locked] = path.slice(-1);
+    if (locked === undefined) throw new Error('Expected a sniper');
+    const held = follow(locked, LOCKED_STEPS + BEAM_STEPS + REST_STEPS, { x: 140, y: 60 }).path;
+    for (const { x, y, course } of held) {
+      expect({ x, y }).toEqual({ x: locked.x, y: locked.y });
+      expect(course).toMatchObject({ extra: { angleRadians: angleOf(locked) } });
+    }
+  });
+
+  it('hurts a ship within 12 px of its beam, in front of it, and only while it fires', () => {
+    const at = (x: number, y: number): Player => ({ ...createPlayer(), x, y });
+    const firing = sniperWith({ act: { step: 'attacking', seconds: 0.1 } });
+    expect(isPlayerHit(at(140, 211), [firing], [])).toBe(true);
+    expect(isPlayerHit(at(140, 213), [firing], [])).toBe(false);
+    expect(isPlayerHit(at(920, 200), [firing], [])).toBe(false);
+    expect(isPlayerHit({ ...at(140, 200), shieldSeconds: 1 }, [firing], [])).toBe(false);
+    for (const step of ['waiting', 'warning', 'resting'] as const) {
+      expect(isPlayerHit(at(140, 200), [sniperWith({ act: { step, seconds: 0 } })], [])).toBe(false);
+    }
+
+    // The same distance, for a beam at 45 degrees.
+    const slanted = sniperWith({ act: { step: 'attacking', seconds: 0.1 } }, (Math.PI * 3) / 4);
+    expect(isPlayerHit(at(650, 400 + 11 * Math.SQRT2), [slanted], [])).toBe(true);
+    expect(isPlayerHit(at(650, 400 + 13 * Math.SQRT2), [slanted], [])).toBe(false);
+  });
+
+  it('leaves to the right after 24 s, and stops its beam', () => {
+    const start = sniperWith({ act: { step: 'attacking', seconds: 0 } });
+    const { course } = start;
+    if (course.kind !== 'holding') throw new Error('Expected it to hold a place');
+    const old = { ...start, course: { ...course, stayedSeconds: 24 - 1 / 60 } };
+    const { path } = follow(old, 1);
+    expect(path).toMatchObject([{ course: { kind: 'leaving' }, act: { step: 'waiting' } }]);
+  });
+
+  describe('is beaten', () => {
+    /** Keeps still until the aim is locked, and then moves on for as long as the beam needs. */
+    function isHitAfter(input: Input): boolean {
+      const start = waveWith(sniperWith());
+      const locked = playSteps(start, inputWith(), AIM_STEPS);
+      expect(locked.events.map(({ kind }) => kind)).toEqual(['enemyWarning']);
+      const { events } = playSteps(runOf(locked.state), input, LOCKED_STEPS + BEAM_STEPS);
+      expect(events.map(({ kind }) => kind)).toContain('enemyBeamFired');
+      return events.some(({ kind }) => kind === 'playerLost');
+    }
+
+    it('by leaving the line once it is locked', () => {
+      expect(isHitAfter(inputWith())).toBe(true);
+      expect(isHitAfter(inputWith({ moveY: 1 }))).toBe(false);
+      expect(isHitAfter(inputWith({ moveY: -1 }))).toBe(false);
+    });
+
+    it('by two hits', () => {
+      const shots = [0, 1].map((i) => shotWith({ volleyId: i, x: 780 - i * 24, y: 200 }));
+      const { state } = playSteps(waveWith(sniperWith(), shots), inputWith(), 15);
+      expect(runOf(state)).toMatchObject({ enemies: [], score: 300 });
+    });
   });
 });

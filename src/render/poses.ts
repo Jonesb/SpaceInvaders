@@ -1,4 +1,4 @@
-import { BOMBARDIER, LAYER, LOBBER, STEP_SECONDS } from '../game/config';
+import { BOMBARDIER, LAYER, LOBBER, SNIPER, STEP_SECONDS } from '../game/config';
 import { turretMuzzle } from '../game/turrets';
 import type { Act, FlightKind, GameState, Point } from '../game/types';
 
@@ -68,6 +68,7 @@ const LAYER_WINGS_SCALE_Y = [1, 0.94, 0.86, 0.94];
 const PHANTOM_WINGS_SCALE_Y = [1, 0.86, 0.7, 0.86];
 const LOBBER_LEGS_SKEW_X = [0, 0.08, 0, -0.08];
 const LOBBER_MORTAR_SHIFT_Y_PX = [0, 0, 1, 1];
+const SNIPER_LEGS_SCALE_Y = [1, 0.96, 0.92, 0.96];
 const DODGER_WINGS_SCALE_Y = [1, 0.97, 0.94, 0.97];
 const SNARE_LEGS_SHIFT_PX = [0, 2, 3, 2];
 const BULWARK_PLATE_SHIFT_X_PX = [0, -1.5, -3, -1.5];
@@ -250,6 +251,20 @@ export function lobberPose(
     mortar: isRecoiling
       ? { ...REST, shiftXPx: 3, shiftYPx: 6 }
       : { ...REST, shiftYPx: valueAt(LOBBER_MORTAR_SHIFT_Y_PX, frame) },
+  };
+}
+
+/** The barrel is thrown back for a moment by each shot. */
+export function sniperPose(
+  { step, seconds }: Act,
+  frame: number,
+): { readonly legs: PartPose; readonly barrel: PartPose } {
+  const isRecoiling =
+    step === 'attacking' ||
+    (step === 'resting' && seconds < SNIPER.recoilSeconds - SNIPER.beamSeconds);
+  return {
+    legs: { ...REST, scaleY: valueAt(SNIPER_LEGS_SCALE_Y, frame) },
+    barrel: { ...REST, shiftXPx: isRecoiling ? 6 : 0 },
   };
 }
 
