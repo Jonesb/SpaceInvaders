@@ -9,17 +9,21 @@ export function createRecorder(): {
   takePoses: () => Transform[];
   /** The angles that the drawing was rotated by since the last call. */
   takeRotations: () => number[];
+  /** The texts written since the last call. */
+  takeTexts: () => string[];
 } {
   const transform = vi.fn<(...values: number[]) => void>();
   const rotate = vi.fn<(radians: number) => void>();
+  const fillText = vi.fn<(text: string) => void>();
   const canvas = { width: 960, height: 540 };
   const context: object = new Proxy(
-    { transform, rotate, canvas },
+    { transform, rotate, fillText, canvas },
     {
       has: () => true,
       get: (target, name) => {
         if (name === 'transform') return target.transform;
         if (name === 'rotate') return target.rotate;
+        if (name === 'fillText') return target.fillText;
         return name === 'canvas' ? target.canvas : () => undefined;
       },
       set: () => true,
@@ -37,6 +41,11 @@ export function createRecorder(): {
       const rotations = rotate.mock.calls.map(([radians]) => radians);
       rotate.mockClear();
       return rotations;
+    },
+    takeTexts: () => {
+      const texts = fillText.mock.calls.map(([text]) => text);
+      fillText.mockClear();
+      return texts;
     },
   };
 }

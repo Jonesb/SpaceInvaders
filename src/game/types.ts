@@ -85,6 +85,16 @@ export interface Performance {
   readonly openVolleyIds: readonly number[];
 }
 
+/** What the player has done in this level so far. It decides the bonuses at the end. */
+export interface LevelTally {
+  /** Whole steps, because adding up fractions of a second drifts. */
+  readonly stepCount: number;
+  /** Trigger pulls during waves that hit an enemy. */
+  readonly hitVolleyCount: number;
+  readonly missedVolleyCount: number;
+  readonly destroyedCount: number;
+}
+
 export interface Shot extends Point {
   readonly kind: 'shot';
   readonly weapon: WeaponKind;
@@ -165,6 +175,7 @@ export interface Run {
   readonly projectiles: readonly Projectile[];
   readonly nextVolleyId: number;
   readonly performance: Performance;
+  readonly tally: LevelTally;
   readonly pickups: readonly Pickup[];
   readonly phase: Phase;
 }
@@ -174,6 +185,8 @@ export type GameState =
   | { readonly kind: 'title'; readonly seed: number }
   | { readonly kind: 'playing'; readonly run: Run }
   | { readonly kind: 'paused'; readonly run: Run }
+  /** The summary after a carrier. The run's score doesn't include the bonuses yet. */
+  | { readonly kind: 'levelComplete'; readonly run: Run }
   | { readonly kind: 'gameOver'; readonly score: number; readonly seed: number }
   | { readonly kind: 'victory'; readonly score: number; readonly seed: number };
 

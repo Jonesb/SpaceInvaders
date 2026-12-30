@@ -8,6 +8,7 @@ import { createPerformance, updatePerformance } from './performance';
 import { collectPickups, movePickups, rollForPickup, rollForShield } from './pickups';
 import { createPlayer, updatePlayer } from './player';
 import { moveProjectiles } from './projectiles';
+import { summariseLevel } from './summary';
 import { countDown } from './timers';
 import type { Arsenal, Enemy, GameEvent, GameState, Input, NextPhase, Point, Run, StepResult } from './types';
 import { createWave } from './waves';
@@ -28,6 +29,7 @@ export function createRun(seed: number, levelIndex = 0): Run {
     projectiles: [],
     nextVolleyId: 0,
     performance: createPerformance(),
+    tally: { stepCount: 0, hitVolleyCount: 0, missedVolleyCount: 0, destroyedCount: 0 },
     pickups: [],
     phase: {
       kind: 'intermission',
@@ -52,11 +54,18 @@ export function step(state: GameState, input: Input): StepResult {
         state: input.confirm ? { kind: 'playing', run: createRun(state.seed) } : state,
         events: [],
       };
+    case 'levelComplete':
+      return { state: input.confirm ? leaveSummary(state.run) : state, events: [] };
     case 'paused':
       return { state: input.pause ? { kind: 'playing', run: state.run } : state, events: [] };
     case 'playing':
       return input.pause ? { state: pause(state), events: [] } : stepRun(state.run, input);
   }
+}
+
+function leaveSummary(run: Run): GameState {
+  const score = run.score + summariseLevel(run).totalBonus;
+  return { kind: 'victory', score, seed: run.seed };
 }
 
 function stepRun(run: Run, input: Input): StepResult {
@@ -78,13 +87,16 @@ function stepRun(run: Run, input: Input): StepResult {
     player,
     arsenal,
   });
-  const performance = updatePerformance(resolved.run.performance, {
-    phase: resolved.run.phase,
-    projectiles: resolved.run.projectiles,
-    firedVolleyId: fired[0]?.volleyId,
-    hitVolleyIds: resolved.hitVolleyIds,
-    killCount: resolved.destroyed.length,
-  });
+  const { performance, hitVolleyCount, missedVolleyCount } = updatePerformance(
+    resolved.run.performance,
+    {
+      phase: resolved.run.phase,
+      projectiles: resolved.run.projectiles,
+      firedVolleyId: fired[0]?.volleyId,
+      hitVolleyIds: resolved.hitVolleyIds,
+      killCount: resolved.destroyed.length,
+    },
+  );
   const weaponRoll = rollForPickup({
     pickups: collected.pickups,
     seed: resolved.run.seed,
@@ -95,6 +107,12 @@ function stepRun(run: Run, input: Input): StepResult {
   const next: Run = {
     ...resolved.run,
     performance,
+    tally: {
+      stepCount: run.tally.stepCount + 1,
+      hitVolleyCount: run.tally.hitVolleyCount + hitVolleyCount,
+      missedVolleyCount: run.tally.missedVolleyCount + missedVolleyCount,
+      destroyedCount: run.tally.destroyedCount + resolved.destroyed.length,
+    },
     player: collected.player,
     arsenal: collected.arsenal,
     ...rollForShield({
@@ -114,7 +132,7 @@ function stepRun(run: Run, input: Input): StepResult {
     const { x, y } = next.phase.boss;
     events.push({ kind: 'bossDefeated', x, y });
     return {
-      state: { kind: 'victory', score: next.score + BOSS.points, seed: next.seed },
+      state: { kind: 'levelComplete', run: { ...next, score: next.score + BOSS.points } },
       events,
     };
   }

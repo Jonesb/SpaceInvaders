@@ -5,7 +5,7 @@ import { drawAt, fillPolygon, fillStar } from './shapes';
 
 export const MAX_PARTICLES = 240;
 export const CUT_IN_SECONDS = 1.8;
-/** From the hit that destroys the boss to the victory banner. */
+/** From the hit that destroys the boss to the summary of the level. */
 export const FINALE_SECONDS = 1.3;
 /** How much of the finale still shows the carrier, before the last explosion covers it. */
 export const WRECK_SECONDS = 0.5;
@@ -93,7 +93,7 @@ export function coreGlow(effects: Effects): number {
   return Math.min(1, effects.coreGlowSecondsLeft / CORE_GLOW_FADE_SECONDS);
 }
 
-/** Clears a finale that is still playing, so that its later explosions don't reach the next run. */
+/** Clears a finale that is still playing, so that its later explosions don't reach the next screen. */
 export function endFinale(effects: Effects): Effects {
   return effects.finale === undefined ? effects : NO_EFFECTS;
 }

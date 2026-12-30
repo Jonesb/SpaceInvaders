@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS, WEAPONS } from './config';
+import { waveAt } from './levels';
 import { nextRandom } from './rng';
 import { createRun, createTitle, pause, step } from './step';
-import { bulletAt, deepFreeze, inputWith, playSteps, runOf } from './testHelpers';
+import { summariseLevel } from './summary';
+import { bulletAt, deepFreeze, enemyWith, inputWith, playSteps, runOf } from './testHelpers';
 import type { Arsenal, GameEvent, GameState, Input, Run } from './types';
+import { createWave } from './waves';
 
 const confirm = inputWith({ confirm: true });
 const pressPause = inputWith({ pause: true });
@@ -36,9 +39,32 @@ describe('screens', () => {
     expect(state).toMatchObject({ kind: 'gameOver', score: 700 });
   });
 
-  it('goes from playing to victory when the boss has no health left', () => {
-    const { state } = step({ kind: 'playing', run: beatenBossRun() }, inputWith());
-    expect(state).toMatchObject({ kind: 'victory', score: 9000 + BOSS.points });
+  it('goes from playing to the summary when the boss has no health left', () => {
+    const { state, events } = step({ kind: 'playing', run: beatenBossRun() }, inputWith());
+    expect(state).toMatchObject({ kind: 'levelComplete', run: { score: 9000 + BOSS.points } });
+    expect(events).toMatchObject([{ kind: 'bossDefeated' }]);
+  });
+
+  it('leaves the summary only on Enter, and adds its bonus once', () => {
+    const summary = step({ kind: 'playing', run: beatenBossRun() }, inputWith()).state;
+    if (summary.kind !== 'levelComplete') throw new Error('Expected a summary');
+    const otherKeys: Input = {
+      moveX: 1,
+      moveY: 1,
+      fire: true,
+      charge: true,
+      confirm: false,
+      pause: true,
+      nextWeapon: true,
+      previousWeapon: true,
+    };
+    expect(step(summary, otherKeys)).toEqual({ state: summary, events: [] });
+
+    const { totalBonus } = summariseLevel(summary.run);
+    expect(totalBonus).toBeGreaterThan(0);
+    const after = step(summary, confirm).state;
+    expect(after).toMatchObject({ kind: 'victory', score: 9000 + BOSS.points + totalBonus });
+    expect(step(after, inputWith()).state).toEqual(after);
   });
 
   it.each(['gameOver', 'victory'] as const)('starts a fresh run from %s on Enter', (kind) => {
@@ -62,6 +88,69 @@ describe('pausing', () => {
     expect(pause(playing).kind).toBe('paused');
     const title = createTitle(1);
     expect(pause(title)).toBe(title);
+  });
+});
+
+describe('the tally of a level', () => {
+  const { player, tally: start } = createRun(1);
+  const fire = inputWith({ fire: true });
+  /** The enemy in the corner keeps the wave going. */
+  const inWave: Run = {
+    ...createRun(1),
+    enemies: [enemyWith({ id: 1, x: 300, y: player.y }), enemyWith({ id: 2, x: 900, y: 100 })],
+    phase: {
+      kind: 'wave',
+      waveIndex: 0,
+      formation: { ...createWave(waveAt(0, 0)).formation, motion: { kind: 'arriving', distanceLeftPx: 1 } },
+      waiting: [],
+    },
+  };
+  /** Fires once, and then waits until the shot has hit something or left the field. */
+  const fireOnce = (run: Run): Run =>
+    runOf(playSteps(runOf(playSteps(run, fire, 1).state), inputWith(), 90).state);
+
+  it('starts at zero and counts steps, shots and enemies destroyed', () => {
+    expect(start).toEqual({ stepCount: 0, hitVolleyCount: 0, missedVolleyCount: 0, destroyedCount: 0 });
+    const hit = fireOnce(inWave);
+    expect(hit.tally).toEqual({ stepCount: 91, hitVolleyCount: 1, missedVolleyCount: 0, destroyedCount: 1 });
+    expect(fireOnce(hit).tally).toEqual({
+      stepCount: 182,
+      hitVolleyCount: 1,
+      missedVolleyCount: 1,
+      destroyedCount: 1,
+    });
+  });
+
+  it('stops while the run is paused', () => {
+    const paused = pause({ kind: 'playing', run: inWave });
+    let state = paused;
+    for (let i = 0; i < 60; i++) state = step(state, inputWith()).state;
+    expect(state).toEqual(paused);
+  });
+
+  it('leaves out shots between waves and at the carrier, but not the time', () => {
+    const between: Run = {
+      ...createRun(1),
+      phase: { kind: 'intermission', secondsLeft: 9, next: { kind: 'wave', waveIndex: 0 } },
+    };
+    // The carrier drifts down, and its core lines up with the shot as the shot gets there.
+    const boss = {
+      x: BOSS.arrivalXPx,
+      y: player.y - 52,
+      health: 9,
+      direction: 1,
+      fireCooldownSeconds: 9,
+    } as const;
+    const atCarrier: Run = { ...createRun(1), phase: { kind: 'boss', boss } };
+    for (const run of [between, atCarrier]) {
+      expect(fireOnce(run).tally).toEqual({ ...start, stepCount: 91 });
+    }
+    expect(fireOnce(atCarrier).phase).toMatchObject({ boss: { health: 8 } });
+  });
+
+  it('includes the step that destroys the carrier', () => {
+    const { state } = step({ kind: 'playing', run: beatenBossRun() }, inputWith());
+    expect(state).toMatchObject({ kind: 'levelComplete', run: { tally: { stepCount: 1 } } });
   });
 });
 

@@ -171,9 +171,9 @@ describe('in a run', () => {
     phase: { kind: 'boss', boss: { ...arrived, health: 1 } },
   };
 
-  it('gives 5,000 points and victory when the last hit lands', () => {
+  it('gives 5,000 points and ends the level when the last hit lands', () => {
     const { state, events } = step({ kind: 'playing', run: lastHit }, inputWith());
-    expect(state).toMatchObject({ kind: 'victory', score: 6000 });
+    expect(state).toMatchObject({ kind: 'levelComplete', run: { score: 6000 } });
     expect(events.map((event) => event.kind)).toEqual(['coreHit', 'bossDefeated']);
   });
 

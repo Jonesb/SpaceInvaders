@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBoss } from '../game/boss';
 import { BOSS } from '../game/config';
+import { enemyCountAt } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
 import type { GameState, Input, Run } from '../game/types';
@@ -128,5 +129,61 @@ describe('drawScene', () => {
     expect(angryWings).toEqual(wings);
     expect(angryJaws).toEqual(jaws);
     expect(damage).toEqual([wings]);
+  });
+});
+
+describe('the summary of a level', () => {
+  const run: Run = {
+    ...createRun(1),
+    score: 9000,
+    tally: {
+      stepCount: 78 * 60,
+      hitVolleyCount: 64,
+      missedVolleyCount: 36,
+      destroyedCount: enemyCountAt(0) - 2,
+    },
+    phase: { kind: 'boss', boss: { ...createBoss(), health: 0 } },
+  };
+  const { state: summary, events } = step({ kind: 'playing', run }, inputWith());
+
+  function textsIn(state: GameState, view: View): string[] {
+    const { context, takeTexts } = createRecorder();
+    drawScene(context, state, view);
+    return takeTexts();
+  }
+
+  function wait(start: View, seconds: number): View {
+    let view = start;
+    for (let i = 0; i < seconds * 60; i++) view = advanceView(view, summary, []);
+    return view;
+  }
+
+  const defeated = advanceView(createView(), summary, events);
+
+  it('waits for the end of the finale, and then shows how the score was worked out', () => {
+    expect(textsIn(summary, defeated)).toEqual([]);
+    expect(textsIn(summary, wait(defeated, 1.2))).toEqual([]);
+    expect(textsIn(summary, wait(defeated, 1.4))).toEqual([
+      'LEVEL 1 COMPLETE',
+      'Time 1:18',
+      '+2,600',
+      'Accuracy 64%',
+      '+1,920',
+      `Enemies destroyed ${enemyCountAt(0) - 2}/${enemyCountAt(0)}`,
+      '+2,000',
+      'Bonus',
+      '+6,520',
+      'Score',
+      '20,520',
+      'Press Enter to finish',
+    ]);
+  });
+
+  it('clears the finale when Enter is pressed early', () => {
+    expect(defeated.effects.finale).toBeDefined();
+    const next = step(summary, inputWith({ confirm: true }));
+    const view = advanceView(defeated, next.state, next.events);
+    expect(view.effects.finale).toBeUndefined();
+    expect(view.effects.particles).toEqual([]);
   });
 });

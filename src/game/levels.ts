@@ -1,3 +1,4 @@
+import { createWave } from './waves';
 import type { Wave } from './waves';
 
 export type Place = 'ringedPlanet' | 'nebula' | 'iceBelt' | 'brokenMoon' | 'darkStar';
@@ -89,4 +90,11 @@ export function waveAt(levelIndex: number, waveIndex: number): Wave {
   const wave = levelAt(levelIndex).waves[waveIndex];
   if (wave === undefined) throw new Error(`There is no wave ${waveIndex} in level ${levelIndex}`);
   return wave;
+}
+
+/** Everything that a player can destroy in a level, apart from the boss. */
+export function enemyCountAt(levelIndex: number): number {
+  return levelAt(levelIndex)
+    .waves.map(createWave)
+    .reduce((total, { enemies, waiting }) => total + enemies.length + waiting.length, 0);
 }

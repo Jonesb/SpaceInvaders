@@ -13,8 +13,10 @@ function play(
 ): { state: GameState; wavesStarted: number[] } {
   let state: GameState = { kind: 'playing', run: start };
   const wavesStarted: number[] = [];
-  for (let i = 0; i < minutes * STEPS_PER_MINUTE && state.kind === 'playing'; i++) {
-    const result = step(state, chooseInput(state.run));
+  for (let i = 0; i < minutes * STEPS_PER_MINUTE; i++) {
+    if (state.kind !== 'playing' && state.kind !== 'levelComplete') break;
+    const input = state.kind === 'playing' ? chooseInput(state.run) : inputWith({ confirm: true });
+    const result = step(state, input);
     state = result.state;
     for (const event of result.events) {
       if (event.kind === 'waveStarted') wavesStarted.push(event.waveIndex);

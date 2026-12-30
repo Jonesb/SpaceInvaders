@@ -23,6 +23,7 @@ import type { Flight } from './poses';
 import { drawAt, drawText, fillPolygon } from './shapes';
 import { drawShieldBubble, drawShieldPickup } from './shield';
 import { drawEnemyShip, drawPlayerShip } from './ships';
+import { drawSummary } from './summary';
 import { drawCharge, drawProjectile } from './weapons';
 
 /** What the renderer remembers between frames. The game rules never see it. */
@@ -39,7 +40,7 @@ export function createView(): View {
 /** Follows the game by one step. Everything on screen holds still while a run is paused. */
 export function advanceView(view: View, state: GameState, events: readonly GameEvent[]): View {
   if (state.kind === 'paused') return view;
-  const effects = state.kind === 'victory' ? view.effects : endFinale(view.effects);
+  const effects = state.kind === 'levelComplete' ? view.effects : endFinale(view.effects);
   return {
     seconds: view.seconds + STEP_SECONDS,
     effects: advanceEffects(effects, events, STEP_SECONDS),
@@ -79,11 +80,15 @@ export function drawScene(context: CanvasRenderingContext2D, state: GameState, v
         'Press Enter to fly again',
       ]);
       return;
-    case 'victory':
+    case 'levelComplete':
       if (view.effects.finale !== undefined) {
         drawFinale(context, view.effects.finale, view);
         return;
       }
+      drawParticles(context, view.effects.particles);
+      drawSummary(context, state.run);
+      return;
+    case 'victory':
       drawParticles(context, view.effects.particles);
       drawBanner(context, 'VICTORY', PALETTE.cyan, [
         `Score ${state.score}`,
@@ -152,7 +157,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   drawHud(context, run);
 }
 
-/** The destroyed carrier breaking up, before the victory banner. */
+/** The destroyed carrier breaking up, before the summary of the level. */
 function drawFinale(
   context: CanvasRenderingContext2D,
   finale: NonNullable<Effects['finale']>,

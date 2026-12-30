@@ -230,3 +230,14 @@ export const BOSS = {
   calmFireIntervalSeconds: 1.6,
   angryFireIntervalSeconds: 1.1,
 } as const;
+
+/** What a level is worth after its carrier, for speed, accuracy and enemies destroyed. */
+export const BONUS = {
+  /** For each of the three. */
+  maxPoints: 3000,
+  /** The slowest time that earns the full bonus for speed. */
+  fullTimeSeconds: 70,
+  pointsLostPerSecond: 50,
+  pointsPerAccuracyPercent: 30,
+  pointsLostPerMissedEnemy: 500,
+} as const;
