@@ -504,6 +504,23 @@ describe('determinism', () => {
     expect(events.map(({ kind }) => kind)).toContain('enemyBeamFired');
   });
 
+  it('holds for mirrors, wardens and menders', () => {
+    const { events } = playWave(
+      {
+        rows: [
+          ['mirror', 'gap', 'bulwark', 'mirror'],
+          ['gap', 'gap', 'warden', 'gap'],
+          ['mirror', 'gap', 'bulwark', 'gunner'],
+        ],
+        solos: [200, 350].map((yPx) => ({ kind: 'mender', delaySeconds: 0, yPx }) as const),
+      },
+      1500,
+    );
+    const kinds = events.map(({ kind }) => kind);
+    expect(kinds).toContain('shotBlocked');
+    expect(kinds).toContain('enemyMended');
+  });
+
   it('holds for phantoms that come and go', () => {
     const { states } = playWave(
       {
@@ -515,7 +532,7 @@ describe('determinism', () => {
       900,
     );
     const defences = states.flatMap((state) =>
-      state.kind === 'playing' ? state.run.enemies.map(defenceOf) : [],
+      state.kind === 'playing' ? state.run.enemies.map((enemy) => defenceOf(enemy, state.run.enemies)) : [],
     );
     expect(new Set(defences)).toEqual(new Set(['open', 'hidden']));
   });

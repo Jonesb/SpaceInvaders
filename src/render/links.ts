@@ -1,9 +1,11 @@
 import { FIELD, SNIPER } from '../game/config';
+import { wardenOf } from '../game/defenders';
 import { beamOf, lineOfFire } from '../game/shooters';
 import type { Ray } from '../game/shooters';
 import type { Enemy, Point } from '../game/types';
 import { PALETTE } from './palette';
 import { poseFrame, warningBeat } from './poses';
+import { fillCircle } from './shapes';
 
 /** The line starts just in front of the needle's snout. */
 const NEEDLE_LINE_OFFSET_X_PX = -38;
@@ -14,7 +16,16 @@ const SNARE_THREAD_OFFSET_X_PX = 16;
 /** Longer than any line across the field, so that its far end never shows. */
 const LINE_LENGTH_PX = 1200;
 
-/** Draws what lies under the ships: the lines that warn of an attack, and the threads of snares. */
+/** The core of a warden, which its shields hang from. */
+const WARDEN_CORE_OFFSET_X_PX = -8;
+const SHIELD_RADIUS_PX = 27;
+/** The tip of a mender's probe. */
+const PROBE_OFFSET = { x: -27, y: 5 };
+
+/**
+ * Draws what lies under the ships: the lines that warn of an attack, the threads of snares, the
+ * shields that wardens give, and the lines from menders to the ships that they repair.
+ */
 export function drawLinks(
   context: CanvasRenderingContext2D,
   enemies: readonly Enemy[],
@@ -22,7 +33,7 @@ export function drawLinks(
 ): void {
   for (const enemy of enemies) {
     context.save();
-    drawLinksOf(context, enemy, seconds);
+    drawLinksOf(context, enemy, enemies, seconds);
     context.restore();
   }
 }
@@ -30,6 +41,7 @@ export function drawLinks(
 function drawLinksOf(
   context: CanvasRenderingContext2D,
   enemy: Enemy,
+  enemies: readonly Enemy[],
   seconds: number,
 ): void {
   const { kind, act, x, y } = enemy;
@@ -40,6 +52,26 @@ function drawLinksOf(
     context.lineWidth = 2;
     context.setLineDash([10, 8]);
     strokeLine(context, { x: 0, y }, { x: x + NEEDLE_LINE_OFFSET_X_PX, y });
+  }
+  const warden = wardenOf(enemy, enemies);
+  if (warden !== undefined) {
+    context.strokeStyle = PALETTE.violet;
+    context.lineWidth = 2;
+    strokeLine(context, { x: warden.x + WARDEN_CORE_OFFSET_X_PX, y: warden.y }, { x, y });
+    fillCircle(context, x, y, SHIELD_RADIUS_PX, PALETTE.plumLight);
+    fillCircle(context, x, y, SHIELD_RADIUS_PX - 2, PALETTE.violetLine);
+  }
+  const patient = patientOf(enemy, enemies);
+  if (patient !== undefined) {
+    context.strokeStyle = PALETTE.plumLight;
+    context.lineWidth = 3;
+    context.setLineDash([6, 7]);
+    context.lineDashOffset = poseFrame(seconds) * 4;
+    strokeLine(
+      context,
+      { x: x + PROBE_OFFSET.x, y: y + PROBE_OFFSET.y },
+      { x: patient.x + 10, y: patient.y },
+    );
   }
   const line = lineOfFire(enemy);
   if (line !== undefined && act.step === 'waiting' && x < SNIPER.aimXPx) {
@@ -58,6 +90,15 @@ function drawLinksOf(
     context.lineWidth = 1.5;
     strokeLine(context, { x: threadX, y: FIELD.playTopPx }, { x: threadX, y });
   }
+}
+
+/** The ship that a mender is repairing now, if it is. */
+function patientOf({ act, course }: Enemy, enemies: readonly Enemy[]): Enemy | undefined {
+  if (act.step !== 'attacking' || course.kind !== 'holding' || course.extra.kind !== 'repair') {
+    return undefined;
+  }
+  const { targetId } = course.extra;
+  return enemies.find(({ id }) => id === targetId);
 }
 
 function strokeLine(context: CanvasRenderingContext2D, from: Point, to: Point): void {

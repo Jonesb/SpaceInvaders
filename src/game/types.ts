@@ -34,7 +34,7 @@ export interface Player extends Point {
 /** The enemies that can fly along a path. */
 export type FlightKind = 'drone' | 'gunner' | 'diver';
 /** The enemies that can have a place in a formation. */
-export type RowKind = FlightKind | 'bombardier' | 'brood' | 'bulwark' | 'lobber';
+export type RowKind = FlightKind | 'bombardier' | 'brood' | 'bulwark' | 'lobber' | 'mirror' | 'warden';
 /** The enemies that enter on their own and go their own way. */
 export type SoloKind =
   | 'needle'
@@ -45,7 +45,8 @@ export type SoloKind =
   | 'phantom'
   | 'dodger'
   | 'snare'
-  | 'sniper';
+  | 'sniper'
+  | 'mender';
 export type EnemyKind = RowKind | SoloKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
@@ -70,6 +71,13 @@ export type HoldingExtra =
       readonly angleRadians: number;
       /** The way that it drifts between its shots. */
       readonly direction: VerticalDirection;
+    }
+  | {
+      readonly kind: 'repair';
+      /** It waits for work around this height. */
+      readonly homeYPx: number;
+      /** The ship that it is repairing now. */
+      readonly targetId: number | undefined;
     };
 
 /** What an enemy is doing. It can only do one of these at a time. */
@@ -138,6 +146,8 @@ export interface Enemy extends Point {
   readonly health: number;
   readonly course: Course;
   readonly act: Act;
+  /** The warden that shields this ship for as long as it is there. */
+  readonly wardenId: number | undefined;
 }
 
 export type WeaponKind = 'pulse' | 'trident' | 'rail' | 'seeker' | 'burst' | 'arc';
@@ -335,6 +345,8 @@ export type GameEvent =
   /** An enemy has started the warning before its attack, or a mine has started to blink. */
   | { readonly kind: 'enemyWarning'; readonly x: number; readonly y: number }
   | { readonly kind: 'enemyCharged'; readonly x: number; readonly y: number }
+  /** A mender has given a ship one hit back. */
+  | { readonly kind: 'enemyMended'; readonly x: number; readonly y: number }
   /** A sniper has fired. The beam starts here. */
   | { readonly kind: 'enemyBeamFired'; readonly x: number; readonly y: number }
   /** A mine or a shell has burst into its bullets. */

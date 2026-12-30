@@ -95,6 +95,7 @@ export function releasedBy({ kind, x, y }: Enemy): Omit<Enemy, 'id'>[] {
       velocityYPxPerSecond: BROOD_MITES.velocitiesYPxPerSecond[i] ?? 0,
     },
     act: { step: 'waiting', seconds: 0 },
+    wardenId: undefined,
   }));
 }
 

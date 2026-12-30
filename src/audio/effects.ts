@@ -213,6 +213,15 @@ export const EFFECTS = {
       { kind: 'noise', keeps: 'low', cutoffsHz: [1600, 400], seconds: 0.12, level: 0.5, decayPerSecond: 25 },
     ],
   },
+  /** Two soft notes, the second one higher. */
+  enemyMended: {
+    seconds: 0.3,
+    peak: 0.1,
+    voices: [
+      { kind: 'tone', wave: 'sine', pitchesHz: [520], seconds: 0.16, level: 1, attackSeconds: 0.01, releaseSeconds: 0.06 },
+      { kind: 'tone', wave: 'sine', pitchesHz: [690], startSeconds: 0.12, seconds: 0.18, level: 1, attackSeconds: 0.01, releaseSeconds: 0.1 },
+    ],
+  },
   /** Harsher than the player's own beam, and much shorter. */
   enemyBeamFired: {
     seconds: 0.26,

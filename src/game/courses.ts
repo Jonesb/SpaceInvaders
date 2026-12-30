@@ -18,14 +18,16 @@ export function moveTowards(from: Point, target: Point, speedPxPerSecond: number
  */
 export function hold(ship: Enemy, course: CourseOf<'holding'>, speedPxPerSecond: number): Enemy {
   const stayedSeconds = countUp(course.stayedSeconds, HOLDING.staySeconds);
-  if (stayedSeconds === HOLDING.staySeconds) {
-    return { ...ship, course: { kind: 'leaving' }, act: { step: 'waiting', seconds: 0 } };
-  }
+  if (stayedSeconds === HOLDING.staySeconds) return startLeaving(ship);
   return {
     ...ship,
     ...moveTowards(ship, course.holdPoint, speedPxPerSecond),
     course: { ...course, stayedSeconds },
   };
+}
+
+export function startLeaving(ship: Enemy): Enemy {
+  return { ...ship, course: { kind: 'leaving' }, act: { step: 'waiting', seconds: 0 } };
 }
 
 /** Flies off to the right. Returns nothing once the ship is out of sight. */

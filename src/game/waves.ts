@@ -6,6 +6,7 @@ import {
   FIELD,
   FLIGHT,
   FORMATION,
+  MENDER,
   MITE_CLOUD,
   NEEDLE,
   PHANTOM,
@@ -14,6 +15,7 @@ import {
   SNIPER,
   SOLO,
   TURRET,
+  WARDEN,
 } from './config';
 import { flightAt } from './flight';
 import type {
@@ -83,7 +85,7 @@ export function createWave({
   const columnCount = Math.max(0, ...rows.map((row) => row.length));
 
   // Gaps take up an id too, so that they don't shift the animation of the ships after them.
-  const enemies = rows.flatMap((cells, row) =>
+  const ships = rows.flatMap((cells, row) =>
     cells.flatMap((kind, column): Enemy[] => {
       const id = row * columnCount + column;
       return kind === 'gap'
@@ -101,10 +103,14 @@ export function createWave({
                 step: 'waiting',
                 seconds: 0 - (id % CYCLE_TURNS.count) * CYCLE_TURNS.delaySeconds,
               },
+              wardenId: undefined,
             },
           ];
     }),
   );
+  const enemies = ships
+    .filter(({ kind }) => kind === 'warden')
+    .reduce<readonly Enemy[]>(linkToWarden, ships);
   const firstWaitingId = rows.length * columnCount;
   const waiting = [
     ...flights.flatMap(createFlight),
@@ -125,6 +131,16 @@ export function createWave({
   };
 }
 
+/** Puts a warden's nearest neighbours behind its shield. A warden has no shield of its own. */
+function linkToWarden(ships: readonly Enemy[], warden: Enemy): readonly Enemy[] {
+  const distancePx = ({ x, y }: Enemy): number => Math.hypot(x - warden.x, y - warden.y);
+  const nearest = ships
+    .filter(({ kind, wardenId }) => kind !== 'warden' && wardenId === undefined)
+    .sort((a, b) => distancePx(a) - distancePx(b))
+    .slice(0, WARDEN.shieldedCount);
+  return ships.map((ship) => (nearest.includes(ship) ? { ...ship, wardenId: warden.id } : ship));
+}
+
 function createFlight({ path, isMirrored, kinds, delaySeconds }: FlightGroup): Omit<Enemy, 'id'>[] {
   const { x, y } = flightAt(path, isMirrored, 0);
   return kinds.map((kind, i) => ({
@@ -140,6 +156,7 @@ function createFlight({ path, isMirrored, kinds, delaySeconds }: FlightGroup): O
       distancePx: -delaySeconds * FLIGHT.speedPxPerSecond - i * FLIGHT.spacingPx,
     },
     act: START_OF_CYCLE,
+    wardenId: undefined,
   }));
 }
 
@@ -152,6 +169,7 @@ function createTurret(delaySeconds: number): Omit<Enemy, 'id'> {
     health: ENEMIES.turret.health,
     course: { kind: 'ground', fireCooldownSeconds: TURRET.firstShotSeconds },
     act: START_OF_CYCLE,
+    wardenId: undefined,
   };
 }
 
@@ -166,6 +184,7 @@ function createSolo({ kind, delaySeconds, yPx }: SoloGroup): Omit<Enemy, 'id'>[]
     health: ENEMIES[kind].health,
     course: firstCourse(kind, slot, yPx),
     act: { step: 'waiting', seconds: 0 - delaySeconds },
+    wardenId: undefined,
   }));
 }
 
@@ -192,6 +211,11 @@ function firstCourse(kind: SoloKind, slot: number, yPx: number): Course {
       return holdingAt(
         { x: SNIPER.holdXPx, y: yPx },
         { kind: 'aim', angleRadians: Math.PI, direction: 1 },
+      );
+    case 'mender':
+      return holdingAt(
+        { x: MENDER.idleXPx, y: yPx },
+        { kind: 'repair', homeYPx: yPx, targetId: undefined },
       );
     case 'layer':
       return { kind: 'crossing', centreYPx: yPx };

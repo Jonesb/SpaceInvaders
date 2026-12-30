@@ -43,6 +43,7 @@ export function enemyWith(changes: Partial<Enemy> = {}): Enemy {
     health: ENEMIES[kind].health,
     course: { kind: 'formation' },
     act: { step: 'waiting', seconds: 0 },
+    wardenId: undefined,
     ...changes,
   };
 }
@@ -85,7 +86,7 @@ export function bulletAt(x: number, y: number): Bullet {
 
 /** What the rules of a kind can look at, with nothing in it but the player. */
 export function enemySceneWith(changes: Partial<EnemyScene> = {}): EnemyScene {
-  return { player: { x: 140, y: 288 }, shots: [], seed: 1, ...changes };
+  return { player: { x: 140, y: 288 }, shots: [], enemies: [], waiting: [], seed: 1, ...changes };
 }
 
 export interface Followed {

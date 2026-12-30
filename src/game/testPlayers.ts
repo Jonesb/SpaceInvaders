@@ -153,7 +153,7 @@ function targetOf(run: Run): Target | undefined {
   const ahead = run.enemies
     .filter((enemy) => enemy.x > run.player.x)
     .sort((a, b) => a.x - b.x);
-  return ahead.find((enemy) => defenceOf(enemy) === 'open') ?? ahead[0];
+  return ahead.find((enemy) => defenceOf(enemy, run.enemies) === 'open') ?? ahead[0];
 }
 
 /** How far a target moved in the last step. Enemies are told apart by their id. */
@@ -180,7 +180,7 @@ function towards(from: Point, goal: Point): Point {
 
 function dangersIn(run: Run, previous: Run | undefined): Danger[] {
   const dangers = run.enemies
-    .filter((enemy) => defenceOf(enemy) !== 'hidden')
+    .filter((enemy) => defenceOf(enemy, run.enemies) !== 'hidden')
     .map((enemy) => dangerFrom(enemy, movementOf(enemy, previous)));
   for (const projectile of run.projectiles) {
     if (isPlayerShot(projectile)) continue;

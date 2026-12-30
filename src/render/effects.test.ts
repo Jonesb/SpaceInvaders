@@ -92,6 +92,14 @@ describe('being caught by a web', () => {
   });
 });
 
+describe('a repaired ship', () => {
+  it('shows one small ring', () => {
+    const mended: GameEvent = { kind: 'enemyMended', x: 300, y: 200 };
+    const { particles } = advanceEffects(NO_EFFECTS, [mended], STEP_SECONDS);
+    expect(particles).toMatchObject([{ kind: 'ring', x: 300, y: 200 }]);
+  });
+});
+
 describe('collecting a weapon', () => {
   it('is one ring, with no flash', () => {
     const collected: GameEvent = { kind: 'weaponCollected', x: 300, y: 200, weapon: 'arc' };

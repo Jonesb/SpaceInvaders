@@ -28,6 +28,7 @@ const EFFECT_LIMITS = {
   shotBlocked: [0.06, 0.06],
   ringBurst: [0.16, 0.12],
   webCaught: [0.4, 0.18],
+  enemyMended: [0.3, 0.1],
   enemyBeamFired: [0.26, 0.22],
   waveStarted: [0.35, 0.2],
   bossArrived: [1.6, 0.28],

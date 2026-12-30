@@ -1,4 +1,5 @@
 import { BULLET, DIVE, ENEMIES, FIELD, FLIGHT, FORMATION, STEP_SECONDS, TURRET } from './config';
+import { healShips } from './defenders';
 import { flightAt, flightLengthPx } from './flight';
 import { aimedBullet, droneBullet } from './projectiles';
 import { nextRandom } from './rng';
@@ -74,19 +75,23 @@ export function updateFormation(scene: FormationScene): FormationUpdate {
   const launch = hasArrived
     ? launchDiver(volley.formation, ships, volley.seed)
     : { formation: volley.formation, ships, seed: volley.seed };
+  const seen = { player, shots, enemies, waiting: scene.waiting };
   // The attacks of a formation wait until it has arrived. Ships on their own wait for nobody.
-  const marchers = updateByKind(hasArrived ? launch.ships : [], { player, shots, seed: launch.seed });
-  const solos = updateByKind(enemies.filter(movesAlone), { player, shots, seed: marchers.seed });
+  const marchers = updateByKind(hasArrived ? launch.ships : [], { ...seen, seed: launch.seed });
+  const solos = updateByKind(enemies.filter(movesAlone), { ...seen, seed: marchers.seed });
   return {
     formation: launch.formation,
-    enemies: [
-      ...(hasArrived ? marchers.enemies : launch.ships),
-      ...divers,
-      ...flyers,
-      ...turretFire.turrets,
-      ...solos.enemies,
-      ...waiting.filter(hasEntered),
-    ],
+    enemies: healShips(
+      [
+        ...(hasArrived ? marchers.enemies : launch.ships),
+        ...divers,
+        ...flyers,
+        ...turretFire.turrets,
+        ...solos.enemies,
+        ...waiting.filter(hasEntered),
+      ],
+      solos.healedIds,
+    ),
     waiting: waiting.filter((enemy) => !hasEntered(enemy)),
     bullets: [...volley.bullets, ...turretFire.bullets, ...marchers.bullets, ...solos.bullets],
     hazards: [...marchers.hazards, ...solos.hazards],

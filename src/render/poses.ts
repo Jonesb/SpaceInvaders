@@ -301,6 +301,38 @@ export function bulwarkPose(openness: number, frame: number): { readonly upperPl
   };
 }
 
+/** The upper half of a mirror's shell. It opens in steps, and looks more than half open when it is. */
+export function mirrorPose(openness: number): { readonly upperShell: PartPose } {
+  const swing = Math.round(openness * PLATE_STEPS) / PLATE_STEPS;
+  return { upperShell: { ...REST, shiftXPx: swing * 4, shiftYPx: 0 - swing * 10 } };
+}
+
+const GLINT_FRAMES = 24;
+const GLINT_STEP_PX = 2.4;
+
+/** How far a glint has moved along a shut shell, from its front end. */
+export function glintShiftPx(frame: number): number {
+  return (frame % GLINT_FRAMES) * GLINT_STEP_PX;
+}
+
+const WARDEN_PRONGS_SCALE_Y = [1, 0.97, 0.94, 0.97];
+const WARDEN_CORE_GROWTH_PX = [0, 1, 2, 1];
+
+export function wardenPose(
+  frame: number,
+): { readonly prongs: PartPose; readonly coreGrowthPx: number } {
+  return {
+    prongs: { ...REST, scaleY: valueAt(WARDEN_PRONGS_SCALE_Y, frame) },
+    coreGrowthPx: valueAt(WARDEN_CORE_GROWTH_PX, frame),
+  };
+}
+
+const MENDER_WINGS_SCALE_Y = [1, 0.82, 0.62, 0.82];
+
+export function menderPose(frame: number): { readonly wings: PartPose } {
+  return { wings: { ...REST, scaleY: valueAt(MENDER_WINGS_SCALE_Y, frame) } };
+}
+
 const BARREL_STEP_DEGREES = 15;
 
 /**

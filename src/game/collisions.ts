@@ -1,10 +1,21 @@
 import { BEAM, ENEMIES, PLAYER, SHOT_HAZARD_SIZE_PX, WEAPONS, WEB } from './config';
 import type { SizePx } from './config';
-import { defenceOf } from './defenders';
+import { defenceOf, returnedBullet } from './defenders';
 import { canBeHurt } from './player';
 import { isPlayerShot, projectileSize } from './projectiles';
 import { beamOf, isInBeam } from './shooters';
-import type { Beam, Enemy, GameEvent, Mine, Player, Point, Projectile, Shot, Web } from './types';
+import type {
+  Beam,
+  Bullet,
+  Enemy,
+  GameEvent,
+  Mine,
+  Player,
+  Point,
+  Projectile,
+  Shot,
+  Web,
+} from './types';
 
 export function overlaps(a: Point, aSize: SizePx, b: Point, bSize: SizePx): boolean {
   return (
@@ -39,13 +50,14 @@ export function hitEnemies(
   let hazards = startingProjectiles.filter((projectile) => !isPlayerShot(projectile));
   let points = 0;
   const shots: (Shot | Beam)[] = [];
+  const returned: Bullet[] = [];
   const destroyed: Enemy[] = [];
   const hitVolleyIds: number[] = [];
   const events: GameEvent[] = [];
 
   /** Does nothing to an enemy that is hidden or behind a shield, however the damage reaches it. */
   const damage = (target: Enemy, amount: number, by: Shot | Beam): void => {
-    if (defenceOf(target) !== 'open') return;
+    if (defenceOf(target, enemies) !== 'open') return;
     hitVolleyIds.push(by.volleyId);
     const health = target.health - amount;
     if (health > 0) {
@@ -60,12 +72,14 @@ export function hitEnemies(
     events.push({ kind: 'explosion', x: target.x, y: target.y, sizePx: size.widthPx });
   };
 
-  /** What a direct hit does. Splash is quieter: a shield stops it without a sign. */
+  /** What a direct hit does. Splash is quieter: a shield stops it without a sign, and never returns it. */
   const strike = (target: Enemy, amount: number, by: Shot | Beam): void => {
-    if (defenceOf(target) === 'blocks') {
+    const defence = defenceOf(target, enemies);
+    if (defence === 'blocks' || defence === 'returns') {
       const x = target.x - ENEMIES[target.kind].size.widthPx / 2;
       events.push({ kind: 'shotBlocked', x, y: by.y });
     }
+    if (defence === 'returns') returned.push(returnedBullet(target, by.y));
     damage(target, amount, by);
   };
 
@@ -80,7 +94,7 @@ export function hitEnemies(
     const size = projectileSize(projectile);
     const touched = enemies.filter(
       (enemy) =>
-        defenceOf(enemy) !== 'hidden' &&
+        defenceOf(enemy, enemies) !== 'hidden' &&
         overlaps(projectile, size, enemy, ENEMIES[enemy.kind].size),
     );
     const touchedHazards = hazards
@@ -123,7 +137,14 @@ export function hitEnemies(
     }
   }
 
-  return { enemies, projectiles: [...shots, ...hazards], points, destroyed, hitVolleyIds, events };
+  return {
+    enemies,
+    projectiles: [...shots, ...hazards, ...returned],
+    points,
+    destroyed,
+    hitVolleyIds,
+    events,
+  };
 }
 
 export interface WebCatch {
@@ -156,7 +177,7 @@ export function isPlayerHit(
       const beam = beamOf(enemy);
       return (
         (beam !== undefined && isInBeam(player, beam)) ||
-        (defenceOf(enemy) !== 'hidden' &&
+        (defenceOf(enemy, enemies) !== 'hidden' &&
           overlaps(player, PLAYER.hitbox, enemy, ENEMIES[enemy.kind].size))
       );
     }) ||

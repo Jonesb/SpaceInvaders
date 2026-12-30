@@ -87,7 +87,7 @@ describe('the cycle of a phantom', () => {
     for (const { stepIndex } of shots) {
       const phantom = path[stepIndex];
       expect(phantom && visibility(phantom.act)).toBe(1);
-      expect(phantom && defenceOf(phantom)).toBe('open');
+      expect(phantom && defenceOf(phantom, [])).toBe('open');
     }
   });
 
@@ -128,7 +128,7 @@ describe('the cycle of a phantom', () => {
     const leaving = path.filter(({ course }) => course.kind === 'leaving');
     expect(leaving.length).toBeGreaterThan(20);
     expect(path.length).toBeLessThan(24 * 60 + 100);
-    expect(leaving.slice(10).map(defenceOf)).toEqual(leaving.slice(10).map(() => 'open'));
+    expect(leaving.slice(10).map((phantom) => defenceOf(phantom, []))).toEqual(leaving.slice(10).map(() => 'open'));
   });
 });
 
@@ -136,7 +136,7 @@ describe('a hidden phantom', () => {
   it('fades away in 0.35 s, and nothing can hit it once it is fainter than 60%', () => {
     const at = (step: Act['step'], seconds: number): [number, string] => {
       const phantom = phantomWith({ act: { step, seconds } });
-      return [Number(visibility(phantom.act).toFixed(2)), defenceOf(phantom)];
+      return [Number(visibility(phantom.act).toFixed(2)), defenceOf(phantom, [])];
     };
     expect(at('resting', 0)).toEqual([1, 'open']);
     expect(at('resting', 0.15)).toEqual([0.63, 'open']);
@@ -192,7 +192,7 @@ describe('beating a phantom', () => {
     const returned = runOf(playSteps(before, inputWith(), 20).state);
     const [phantom] = returned.enemies;
     if (phantom === undefined) throw new Error('Expected the phantom to be there');
-    expect(defenceOf(phantom)).toBe('open');
+    expect(defenceOf(phantom, [])).toBe('open');
     const level: Run = { ...returned, player: { ...returned.player, y: phantom.y } };
     // Long enough for two shots to arrive, and then no more.
     const { state } = playSteps(level, inputWith({ fire: true }), 75);

@@ -70,6 +70,8 @@ describe('drawScene', () => {
     ['brood', 3],
     ['bulwark', 2],
     ['dodger', 1],
+    ['warden', 1],
+    ['mender', 1],
   ] as const)('moves the parts of a %s as time passes', (kind, partCount) => {
     // The player is drawn after the enemies, so its poses come last.
     const enemyPosesAt = (seconds: number): Transform[] => {
@@ -209,10 +211,56 @@ describe('drawScene', () => {
   });
 
   it('hangs a snare on a thread from the top of the play area', () => {
-    const { context, takeLines } = createRecorder();
     const enemies = [enemyWith({ kind: 'snare', x: 780, y: 200 })];
-    drawScene(context, { kind: 'playing', run: { ...run, enemies } }, createView());
-    expect(takeLines()).toContainEqual([[796, 48], [796, 200]]);
+    expect(linesIn({ ...run, enemies })).toContainEqual([[796, 48], [796, 200]]);
+  });
+
+  function linesIn(shown: Run): (readonly [readonly number[], readonly number[]])[] {
+    const { context, takeLines } = createRecorder();
+    drawScene(context, { kind: 'playing', run: shown }, createView());
+    return takeLines();
+  }
+
+  it('opens the shell of a mirror, and shows a glint on it only while it is shut', () => {
+    const glintsIn = (act: Act): number[] => {
+      const { context, takeFilledTips } = createRecorder();
+      const enemies = [enemyWith({ kind: 'mirror', act })];
+      drawScene(context, { kind: 'playing', run: { ...run, enemies } }, createView());
+      return takeFilledTips(PALETTE.hullLight).filter((y) => y === -24);
+    };
+    const [shut, open]: Act[] = [
+      { step: 'waiting', seconds: 0 },
+      { step: 'attacking', seconds: 1 },
+    ];
+    if (shut === undefined || open === undefined) throw new Error('Expected two acts');
+    // Two corners at the top of the glint, on each half of the shell.
+    expect(glintsIn(shut)).toHaveLength(4);
+    expect(glintsIn(open)).toHaveLength(0);
+    const posesOf = (act: Act): Transform[] =>
+      posesIn({ ...run, enemies: [enemyWith({ kind: 'mirror', act })] }).slice(0, 2);
+    expect(posesOf(open)).not.toEqual(posesOf(shut));
+  });
+
+  it('ties the ships that a warden shields to it, for as long as it is there', () => {
+    const warden = enemyWith({ id: 9, kind: 'warden', x: 700, y: 200 });
+    const drone = enemyWith({ id: 1, x: 640, y: 150, wardenId: 9 });
+    const link = [[692, 200], [640, 150]];
+    expect(linesIn({ ...run, enemies: [drone, warden] })).toContainEqual(link);
+    expect(linesIn({ ...run, enemies: [drone] })).not.toContainEqual(link);
+  });
+
+  it('ties a mender to the ship that it repairs, and only while it does', () => {
+    const gunner = enemyWith({ id: 1, kind: 'gunner', x: 600, y: 200, health: 1 });
+    const linksWhile = (step: Act['step']): unknown[] => {
+      const extra = { kind: 'repair', homeYPx: 200, targetId: 1 } as const;
+      const course = { kind: 'holding', holdPoint: { x: 685, y: 176 }, stayedSeconds: 0, extra } as const;
+      const mender = enemyWith({ id: 2, kind: 'mender', x: 685, y: 176, course, act: { step, seconds: 0 } });
+      const { context, takeDashedLines } = createRecorder();
+      drawScene(context, { kind: 'playing', run: { ...run, enemies: [gunner, mender] } }, createView());
+      return [...takeDashedLines()];
+    };
+    expect(linksWhile('attacking')).toContainEqual([[658, 181], [610, 200]]);
+    expect(linksWhile('waiting')).not.toContainEqual([[658, 181], [610, 200]]);
   });
 
   describe('a sniper', () => {
@@ -240,9 +288,7 @@ describe('drawScene', () => {
     });
 
     it('shows no line while it comes in', () => {
-      const { context, takeLines } = createRecorder();
-      drawScene(context, { kind: 'playing', run: sniperIn('waiting', 900) }, createView());
-      expect(takeLines().some(([from]) => from[0] === 856)).toBe(false);
+      expect(linesIn(sniperIn('waiting', 900)).some(([from]) => from[0] === 856)).toBe(false);
     });
   });
 

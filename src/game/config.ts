@@ -179,6 +179,9 @@ export const ENEMIES: Record<
   lobber: { health: 3, points: 280, size: { widthPx: 44, heightPx: 36 } },
   bulwark: { health: 3, points: 350, size: { widthPx: 44, heightPx: 44 } },
   dodger: { health: 1, points: 250, size: { widthPx: 38, heightPx: 36 } },
+  mirror: { health: 3, points: 400, size: { widthPx: 48, heightPx: 42 } },
+  warden: { health: 3, points: 400, size: { widthPx: 46, heightPx: 44 } },
+  mender: { health: 1, points: 300, size: { widthPx: 44, heightPx: 34 } },
   sniper: { health: 2, points: 300, size: { widthPx: 50, heightPx: 28 } },
   snare: { health: 2, points: 300, size: { widthPx: 40, heightPx: 36 } },
 };
@@ -376,6 +379,39 @@ export const BULWARK = {
   shotSeconds: [0.45, 0.63, 0.81],
   bulletSpeedPxPerSecond: 240,
   muzzleOffsetXPx: -24,
+} as const;
+
+export const MIRROR = {
+  /** On top of the time that the shell takes to close. */
+  shutSeconds: 2.6,
+  openingSeconds: 0.2,
+  /** From the moment that the shell starts to open until it starts to close. */
+  openSeconds: 1.5,
+  closingSeconds: 0.2,
+  returnedSpeedPxPerSecond: 260,
+  returnOffsetXPx: -26,
+  /** A shot that hits it above or below its middle comes back at a slant. */
+  slantRadiansPerPx: 0.008,
+} as const;
+
+export const WARDEN = {
+  /** Its nearest neighbours when the wave starts. */
+  shieldedCount: 4,
+} as const;
+
+export const MENDER = {
+  idleXPx: 840,
+  idleSpeedPxPerSecond: 120,
+  /** It moves this far up and down while nothing needs it. */
+  idleSwayPx: 60,
+  idleRadiansPerSecond: 2,
+  speedPxPerSecond: 150,
+  /** Where it works, seen from the damaged ship. */
+  workOffsetXPx: 85,
+  workOffsetYPx: -24,
+  /** It starts to work once it is this close to that place. */
+  linkDistancePx: 30,
+  healIntervalSeconds: 1,
 } as const;
 
 export const PHANTOM = {

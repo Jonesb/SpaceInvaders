@@ -193,7 +193,7 @@ function switchWeapon(arsenal: Arsenal, input: Input): Arsenal {
 function targetsOf(run: Run): readonly Point[] {
   return run.phase.kind === 'boss'
     ? [bossCore(run.phase.boss)]
-    : run.enemies.filter((enemy) => defenceOf(enemy) === 'open');
+    : run.enemies.filter((enemy) => defenceOf(enemy, run.enemies) === 'open');
 }
 
 interface PhaseUpdate {

@@ -13,10 +13,13 @@ import {
   carrierPose,
   dodgerPose,
   enemyPose,
+  glintShiftPx,
   layerPose,
   LEVEL_FLIGHT,
   lobberPose,
   minePose,
+  menderPose,
+  mirrorPose,
   mitePose,
   needlePose,
   phantomPose,
@@ -27,6 +30,7 @@ import {
   skipperPose,
   snareLegShiftsPx,
   sniperPose,
+  wardenPose,
   warningBeat,
   webPose,
 } from './poses';
@@ -98,6 +102,8 @@ describe('every ship animates in its own body', () => {
     ['phantom wings', 5, { x: -14, y: -31 }, (f: number) => phantomPose(f).wings],
     ['lobber legs', 3, { x: -2, y: 21 }, (f: number) => lobberPose(WAITING, f).legs],
     ['sniper legs', 1, { x: -6, y: -20 }, (f: number) => sniperPose(WAITING, f).legs],
+    ['warden prongs', 1, { x: -24, y: -20 }, (f: number) => wardenPose(f).prongs],
+    ['mender wings', 1, { x: 12, y: -25 }, (f: number) => menderPose(f).wings],
     ['dodger wings', 1, { x: 20, y: -24 }, (f: number) => dodgerPose(f).wings],
     ['bombardier legs', 3, { x: 0, y: 22 }, (f: number) => bombardierPose(WAITING, f).legs],
     ['bombardier body', 1, { x: 24, y: 0 }, (f: number) => bombardierPose(WAITING, f).body],
@@ -124,6 +130,9 @@ describe('every ship animates in its own body', () => {
     expect(lobberPose(WAITING, 0)).toEqual({ legs: REST, mortar: REST });
     expect(minePose(0)).toEqual({ shell: REST });
     expect(dodgerPose(0)).toEqual({ wings: REST });
+    expect(mirrorPose(0)).toEqual({ upperShell: REST });
+    expect(wardenPose(0)).toEqual({ prongs: REST, coreGrowthPx: 0 });
+    expect(menderPose(0)).toEqual({ wings: REST });
     expect(sniperPose(WAITING, 0)).toEqual({ legs: REST, barrel: REST });
     expect(webPose(0)).toEqual({ threads: REST });
     expect(phantomPose(0)).toEqual({ wings: REST });
@@ -353,6 +362,19 @@ it('a sniper throws its barrel back for 0.3 s after each shot, which is longer t
     sniperPose({ step, seconds }, 0).barrel.shiftXPx;
   expect([recoilAt('warning', 0.4), recoilAt('attacking', 0), recoilAt('attacking', 0.2)]).toEqual([0, 6, 6]);
   expect([recoilAt('resting', 0.07), recoilAt('resting', 0.09)]).toEqual([6, 0]);
+});
+
+describe('a mirror', () => {
+  it('opens its shell in steps, and looks more than half open exactly when it is', () => {
+    const liftAt = (openness: number): number => -mirrorPose(openness).upperShell.shiftYPx;
+    expect(liftAt(1)).toBe(10);
+    expect(liftAt(0.51)).toBeGreaterThan(5);
+    expect(liftAt(0.49)).toBeLessThan(5);
+  });
+
+  it('sends a glint along its shell every 2 s', () => {
+    expect([glintShiftPx(0), glintShiftPx(23), glintShiftPx(24)]).toEqual([0, expect.closeTo(55.2), 0]);
+  });
 });
 
 describe('a bulwark', () => {

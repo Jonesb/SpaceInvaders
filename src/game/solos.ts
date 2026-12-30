@@ -1,5 +1,5 @@
 import { leave } from './courses';
-import { fireBulwark } from './defenders';
+import { fireBulwark, moveMender, turnMirror } from './defenders';
 import { fireBombardier, fireLobber, moveLayer, movePinwheel, moveSniper } from './shooters';
 import { moveMite, moveNeedle, moveSkipper } from './swarm';
 import { countUp } from './timers';
@@ -11,6 +11,10 @@ export interface EnemyScene {
   readonly player: Point;
   /** The player's shots and beams in flight. */
   readonly shots: readonly (Shot | Beam)[];
+  /** Every enemy on the field, as it was at the start of the step. */
+  readonly enemies: readonly Enemy[];
+  /** The enemies that still have to enter. */
+  readonly waiting: readonly Enemy[];
   readonly seed: number;
 }
 
@@ -21,6 +25,8 @@ export interface EnemyUpdate {
   readonly bullets?: readonly Bullet[];
   readonly hazards?: readonly Hazard[];
   readonly events?: readonly GameEvent[];
+  /** The ships that it gave one hit back to. */
+  readonly healedIds?: readonly number[];
   readonly seed: number;
 }
 
@@ -29,6 +35,8 @@ export interface GroupUpdate {
   readonly bullets: readonly Bullet[];
   readonly hazards: readonly Hazard[];
   readonly events: readonly GameEvent[];
+  /** Has a ship once for each hit that it got back. */
+  readonly healedIds: readonly number[];
   readonly seed: number;
 }
 
@@ -64,15 +72,17 @@ export function updateByKind(enemies: readonly Enemy[], scene: EnemyScene): Grou
   const bullets: Bullet[] = [];
   const hazards: Hazard[] = [];
   const events: GameEvent[] = [];
+  const healedIds: number[] = [];
   for (const enemy of enemies) {
     const update = updateOne(enemy, { ...scene, seed });
     if (update.enemy !== undefined) remaining.push(update.enemy);
     bullets.push(...(update.bullets ?? []));
     hazards.push(...(update.hazards ?? []));
     events.push(...(update.events ?? []));
+    healedIds.push(...(update.healedIds ?? []));
     seed = update.seed;
   }
-  return { enemies: remaining, bullets, hazards, events, seed };
+  return { enemies: remaining, bullets, hazards, events, healedIds, seed };
 }
 
 function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
@@ -103,6 +113,11 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return fireLobber(enemy, scene);
     case 'bulwark':
       return fireBulwark(enemy, scene);
+    case 'mirror':
+      return turnMirror(enemy, scene);
+    case 'mender':
+      return moveMender(enemy, scene);
+    case 'warden':
     case 'drone':
     case 'brood':
     case 'gunner':
