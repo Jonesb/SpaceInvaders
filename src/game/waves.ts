@@ -7,6 +7,7 @@ import {
   FORMATION,
   MITE_CLOUD,
   NEEDLE,
+  PINWHEEL,
   SOLO,
   TURRET,
 } from './config';
@@ -168,5 +169,14 @@ function firstCourse(kind: SoloKind, slot: number, yPx: number): Course {
       return { kind: 'circling', slot, cloudYPx: yPx };
     case 'skipper':
       return { kind: 'jumping', targetYPx: yPx };
+    case 'pinwheel':
+      return {
+        kind: 'holding',
+        holdPoint: { x: PINWHEEL.holdXPx, y: yPx },
+        stayedSeconds: 0,
+        extra: { kind: 'spiral', angleRadians: 0 },
+      };
+    case 'layer':
+      return { kind: 'crossing', centreYPx: yPx };
   }
 }

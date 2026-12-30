@@ -12,9 +12,12 @@ import {
   bulwarkPose,
   carrierPose,
   enemyPose,
+  layerPose,
   LEVEL_FLIGHT,
+  minePose,
   mitePose,
   needlePose,
+  pinwheelPose,
   playerPose,
   poseFrame,
   REST,
@@ -85,6 +88,7 @@ describe('every ship animates in its own body', () => {
     ['mite legs', 5, { x: -6, y: 11 }, (f: number) => mitePose(f).legs],
     ['needle wings', 5, { x: -6, y: -25 }, (f: number) => needlePose(WAITING, f).wings],
     ['skipper legs', 2.5, { x: 8, y: 22 }, (f: number) => skipperPose(WAITING, f).legs],
+    ['layer wings', 2.5, { x: 8, y: -21 }, (f: number) => layerPose(WAITING, f).wings],
     ['bombardier legs', 3, { x: 0, y: 22 }, (f: number) => bombardierPose(WAITING, f).legs],
     ['bombardier body', 1, { x: 24, y: 0 }, (f: number) => bombardierPose(WAITING, f).body],
   ])('%s: at least %d px', (_, leastPx, tip, poseAt) => {
@@ -105,6 +109,9 @@ describe('every ship animates in its own body', () => {
     expect(mitePose(0)).toEqual({ legs: REST });
     expect(needlePose(WAITING, 0)).toEqual({ wings: REST });
     expect(skipperPose(WAITING, 0)).toEqual({ legs: REST });
+    expect(layerPose(WAITING, 0)).toEqual({ wings: REST, tail: REST });
+    expect(pinwheelPose(WAITING, 0).blades[0]).toEqual(REST);
+    expect(minePose(0)).toEqual({ shell: REST });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
     expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
   });
@@ -278,6 +285,32 @@ describe('a skipper', () => {
       const { legs } = skipperPose({ step: 'attacking', seconds: 0 }, frame);
       expect(legs).toEqual({ ...REST, scaleY: 1.35, shiftXPx: 3 });
     }
+  });
+});
+
+describe('a pinwheel', () => {
+  const turnsAt = (step: Act['step'], frame: number): number[] =>
+    pinwheelPose({ step, seconds: 0 }, frame).blades.map(({ turnRadians }) => turnRadians);
+  const quarters = [0, 1, 2, 3].map((quarter) => (quarter * Math.PI) / 2);
+
+  it('turns its four blades by 15 degrees a pose, and holds them still while it rests', () => {
+    for (const frame of FRAMES) {
+      expect(turnsAt('waiting', frame)).toEqual(quarters);
+      turnsAt('attacking', frame).forEach((turn, blade) => {
+        expect(turn).toBeCloseTo((quarters[blade] ?? NaN) + (frame * Math.PI) / 12);
+      });
+    }
+  });
+});
+
+describe('a layer', () => {
+  it('spreads its tail for 0.2 s after each mine', () => {
+    const tailAt = (step: Act['step'], seconds: number): number =>
+      layerPose({ step, seconds }, 0).tail.scaleY;
+    expect(tailAt('waiting', 0)).toBe(1);
+    expect(tailAt('attacking', 0)).toBe(1.2);
+    expect(tailAt('attacking', 0.19)).toBe(1.2);
+    expect(tailAt('attacking', 0.2)).toBe(1);
   });
 });
 

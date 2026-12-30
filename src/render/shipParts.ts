@@ -5,6 +5,12 @@ import type { CelColours, CelShape, MarkData } from './shapes';
 
 export const VIOLET: CelColours = { base: PALETTE.violet, shade: PALETTE.violetShade, light: PALETTE.violetLight };
 export const PLUM: CelColours = { base: PALETTE.plum, shade: PALETTE.plumShade, light: PALETTE.plumLight };
+/** For parts that lie in the shadow of the others. */
+export const DARK_VIOLET: CelColours = {
+  base: PALETTE.violetShade,
+  shade: PALETTE.violetLine,
+  light: PALETTE.violet,
+};
 export const AMBER: CelColours = { base: PALETTE.amber, shade: PALETTE.amberShade, light: PALETTE.amberLight };
 
 export function panelLines(path: string, lineWidthPx = 1.3): MarkData {

@@ -1,4 +1,4 @@
-import { BEAM, BULLET, FIELD, STEP_SECONDS, WEAPONS } from './config';
+import { BEAM, BULLET, FIELD, MINE, STEP_SECONDS, WEAPONS } from './config';
 import type { SizePx } from './config';
 import type { Beam, Bullet, Point, Projectile, Shot } from './types';
 
@@ -10,10 +10,12 @@ export function projectileSize(projectile: Projectile): SizePx {
       return BEAM.size;
     case 'bullet':
       return BULLET.size;
+    case 'mine':
+      return MINE.size;
   }
 }
 
-/** False for everything that enemies fire. */
+/** False for everything that enemies fire or leave behind. */
 export function isPlayerShot(projectile: Projectile): projectile is Shot | Beam {
   return projectile.kind === 'shot' || projectile.kind === 'beam';
 }
@@ -44,6 +46,8 @@ function moveProjectile(projectile: Projectile, targets: readonly Point[]): Proj
         x: projectile.x + projectile.velocityXPxPerSecond * STEP_SECONDS,
         y: projectile.y + projectile.velocityYPxPerSecond * STEP_SECONDS,
       };
+    case 'mine':
+      return { ...projectile, x: projectile.x - MINE.driftSpeedPxPerSecond * STEP_SECONDS };
   }
 }
 

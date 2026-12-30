@@ -11,6 +11,7 @@ import type {
   GameEvent,
   GameState,
   Input,
+  Mine,
   Point,
   Run,
   Shot,
@@ -86,6 +87,7 @@ export interface Followed {
   readonly path: readonly Enemy[];
   readonly events: readonly { readonly stepIndex: number; readonly event: GameEvent }[];
   readonly shots: readonly { readonly stepIndex: number; readonly bullet: Bullet }[];
+  readonly mines: readonly { readonly stepIndex: number; readonly mine: Mine }[];
   readonly seed: number;
 }
 
@@ -101,14 +103,16 @@ export function follow(
   const path: Enemy[] = [];
   const events: { stepIndex: number; event: GameEvent }[] = [];
   const shots: { stepIndex: number; bullet: Bullet }[] = [];
+  const mines: { stepIndex: number; mine: Mine }[] = [];
   for (let stepIndex = 0; stepIndex < steps; stepIndex++) {
     const update = updateByKind(enemies, { player, seed });
     ({ enemies, seed } = update);
     path.push(...enemies);
     events.push(...update.events.map((event) => ({ stepIndex, event })));
     shots.push(...update.bullets.map((bullet) => ({ stepIndex, bullet })));
+    mines.push(...update.hazards.map((mine) => ({ stepIndex, mine })));
   }
-  return { path, events, shots, seed };
+  return { path, events, shots, mines, seed };
 }
 
 export function runOf(state: GameState): Run {

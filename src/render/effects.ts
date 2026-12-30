@@ -131,6 +131,9 @@ function particlesFor(event: GameEvent): Particle[] {
       return [flash(event.x, event.y, 16, PALETTE.hullLight)];
     case 'shotBlocked':
       return blockedShot(event);
+    // Several mines can burst at once, so this has no flash.
+    case 'ringBurst':
+      return burst(event.x, event.y, 34, [PALETTE.bulletRing, PALETTE.amberLight]);
     case 'shellBurst':
       return [ring(event.x, event.y, event.radiusPx, PALETTE.cyan)];
     case 'weaponCollected':

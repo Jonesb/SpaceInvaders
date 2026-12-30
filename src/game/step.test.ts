@@ -436,6 +436,28 @@ describe('determinism', () => {
     expect(courses).toEqual(expect.arrayContaining(['circling', 'straight', 'jumping']));
   });
 
+  it('holds for a pinwheel, and for mines that are laid, shot and burst', () => {
+    const { states, events } = playWave(
+      {
+        solos: [
+          { kind: 'pinwheel', delaySeconds: 0, yPx: 150 },
+          { kind: 'layer', delaySeconds: 0, yPx: 200 },
+          { kind: 'layer', delaySeconds: 2, yPx: 340 },
+        ],
+      },
+      900,
+    );
+    expect(events.map(({ kind }) => kind)).toContain('ringBurst');
+    // Only a mine makes an explosion of this size.
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'explosion', sizePx: 22 }));
+    const bulletCounts = states.map((state) =>
+      state.kind === 'playing'
+        ? state.run.projectiles.filter(({ kind }) => kind === 'bullet').length
+        : 0,
+    );
+    expect(Math.max(...bulletCounts)).toBeGreaterThan(10);
+  });
+
   it('holds across a summary and into a level with flying ships and turrets', () => {
     const core = bossCore({ ...createBoss(), x: BOSS.arrivalXPx });
     const lastHit: Run = {

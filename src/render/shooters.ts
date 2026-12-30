@@ -1,8 +1,9 @@
-import type { Act } from '../game/types';
+import { LAYER } from '../game/config';
+import type { Act, Enemy, Mine } from '../game/types';
 import { PALETTE } from './palette';
-import { bombardierPose, warningBeat } from './poses';
-import { AMBER, drawEye, drawPart, panelLines, VIOLET } from './shipParts';
-import { fillCircle, offsetCelShape, symmetric } from './shapes';
+import { bombardierPose, layerPose, minePose, pinwheelPose, poseFrame, warningBeat } from './poses';
+import { AMBER, DARK_VIOLET, drawEye, drawPart, panelLines, PLUM, VIOLET } from './shipParts';
+import { drawCel, fillCircle, offsetCelShape, symmetric } from './shapes';
 import type { CelShape } from './shapes';
 
 /** A fat beetle behind one wide, flared horn. */
@@ -34,6 +35,53 @@ const BOMBARDIER = {
   ),
 } satisfies Record<string, CelShape>;
 
+/** A seed with four curved blades around an eight-sided hub. */
+const PINWHEEL = {
+  blade: offsetCelShape(
+    'M-6 -7 C-9 -20 2 -30 18 -25 C9 -21 6 -15 7 -7 Z',
+    PLUM,
+    [panelLines('M0 -8 C-1 -17 4 -22 12 -24', 1)],
+    4,
+    2.5,
+  ),
+  hub: offsetCelShape(
+    'M0 -12 L8.5 -8.5 L12 0 L8.5 8.5 L0 12 L-8.5 8.5 L-12 0 L-8.5 -8.5 Z',
+    AMBER,
+  ),
+} satisfies Record<string, CelShape>;
+
+/** A long moth with square wings, and a wide tail that holds the next mine. */
+const LAYER_SHIP = {
+  wings: offsetCelShape(
+    symmetric('M-8 -8 L-2 -21 L8 -21 L10 -8 Z'),
+    PLUM,
+    [panelLines(symmetric('M1 -8 L4 -21'), 1)],
+    4,
+    2,
+  ),
+  body: offsetCelShape(
+    'M-26 0 L-17 -9 L12 -10 L20 0 L12 10 L-17 9 Z',
+    VIOLET,
+    [panelLines('M-6 -10 L-6 10 M4 -10 L4 10')],
+    6,
+  ),
+  tail: offsetCelShape(
+    'M16 -7 L31 -15 L31 15 L16 7 Z',
+    AMBER,
+    [panelLines('M21 -10 L21 10')],
+    6,
+  ),
+} satisfies Record<string, CelShape>;
+
+/** A star with eight points. No ship has an outline like it. */
+const MINE_SHELL = offsetCelShape(
+  'M0 -13 L3.5 -7 L9 -9 L7 -3.5 L13 0 L7 3.5 L9 9 L3.5 7 L0 13 L-3.5 7 L-9 9 L-7 3.5 L-13 0 L-7 -3.5 L-9 -9 L-3.5 -7 Z',
+  DARK_VIOLET,
+  [],
+  4,
+  2,
+);
+
 export function drawBombardier(context: CanvasRenderingContext2D, act: Act, frame: number): void {
   const pose = bombardierPose(act, frame);
   drawPart(context, BOMBARDIER.legs, pose.legs);
@@ -45,4 +93,38 @@ export function drawBombardier(context: CanvasRenderingContext2D, act: Act, fram
   if (act.step === 'warning') {
     fillCircle(context, -25, 0, 3 + warningBeat(frame) * 2, PALETTE.bulletCore);
   }
+}
+
+export function drawPinwheel(context: CanvasRenderingContext2D, act: Act, frame: number): void {
+  for (const blade of pinwheelPose(act, frame).blades) drawPart(context, PINWHEEL.blade, blade);
+  drawCel(context, PINWHEEL.hub, 2);
+  drawEye(context, -1, 0, 5);
+}
+
+export function drawLayer(
+  context: CanvasRenderingContext2D,
+  { act, x }: Enemy,
+  frame: number,
+): void {
+  const pose = layerPose(act, frame);
+  drawPart(context, LAYER_SHIP.wings, pose.wings);
+  if (x > LAYER.lastMineXPx) {
+    fillCircle(context, 28, 0, 8, PALETTE.outline);
+    fillCircle(context, 28, 0, 6.5, warningBeat(frame) === 0 ? PALETTE.violetShade : PALETTE.violet);
+  }
+  drawPart(context, LAYER_SHIP.tail, pose.tail);
+  drawCel(context, LAYER_SHIP.body, 2);
+  drawEye(context, -14, 0, 3.8);
+}
+
+/** Its light blinks once it is about to burst. */
+export function drawMine(
+  context: CanvasRenderingContext2D,
+  { armedSeconds }: Mine,
+  frame: number,
+): void {
+  drawPart(context, MINE_SHELL, minePose(frame).shell);
+  const isLit = armedSeconds !== undefined && warningBeat(poseFrame(armedSeconds)) === 0;
+  fillCircle(context, 0, 0, 4.6, PALETTE.outline);
+  fillCircle(context, 0, 0, 3.4, isLit ? PALETTE.bulletCore : PALETTE.amber);
 }

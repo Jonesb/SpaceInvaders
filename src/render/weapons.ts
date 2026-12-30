@@ -2,7 +2,9 @@ import { BEAM, BULLET, WEAPONS } from '../game/config';
 import type { Projectile } from '../game/types';
 import { drawWeaponShot } from './arsenal';
 import { PALETTE } from './palette';
+import { poseFrame } from './poses';
 import { fillCircle, fillPolygon, fillStar } from './shapes';
+import { drawMine } from './shooters';
 
 /** Draws a projectile around its centre. */
 export function drawProjectile(
@@ -41,6 +43,9 @@ export function drawProjectile(
       fillCircle(context, -1.2, -1.3, 1.2, PALETTE.hullLight);
       return;
     }
+    case 'mine':
+      drawMine(context, projectile, poseFrame(seconds));
+      return;
   }
 }
 

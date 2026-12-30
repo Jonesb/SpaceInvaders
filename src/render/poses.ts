@@ -1,4 +1,4 @@
-import { BOMBARDIER, STEP_SECONDS } from '../game/config';
+import { BOMBARDIER, LAYER, STEP_SECONDS } from '../game/config';
 import { turretMuzzle } from '../game/turrets';
 import type { Act, FlightKind, GameState, Point } from '../game/types';
 
@@ -64,6 +64,7 @@ const NEEDLE_WINGS_SCALE_Y = [1, 0.8, 0.55, 0.8];
 const SKIPPER_LEGS_SCALE_Y = [1, 0.94, 0.88, 0.94];
 const BOMBARDIER_LEGS_SKEW_X = [0, 0.1, 0, -0.1];
 const BOMBARDIER_BODY_SCALE = [1, 1.02, 1.05, 1.02];
+const LAYER_WINGS_SCALE_Y = [1, 0.94, 0.86, 0.94];
 const BULWARK_PLATE_SHIFT_X_PX = [0, -1.5, -3, -1.5];
 const CARRIER_WINGS_SCALE_Y = [1, 0.98, 0.95, 0.93, 0.93, 0.95, 0.98, 1];
 /** The jaws only ever open, because the core between them is the only target. */
@@ -195,6 +196,38 @@ export function bombardierPose({ step, seconds }: Act, frame: number): Bombardie
     body: { ...REST, scaleX: bodyScale, scaleY: bodyScale, shiftXPx: isRecoiling ? 4 : 0 },
     horn: { ...REST, scaleY: isRecoiling ? 1.25 : isSwollen ? 0.75 : 1 },
   };
+}
+
+const PINWHEEL_BLADES = 4;
+const PINWHEEL_TURN_PER_POSE_RADIANS = Math.PI / 12;
+
+/** The four blades stand still except while it fires. */
+export function pinwheelPose({ step }: Act, frame: number): { readonly blades: readonly PartPose[] } {
+  const turnRadians = step === 'attacking' ? frame * PINWHEEL_TURN_PER_POSE_RADIANS : 0;
+  return {
+    blades: Array.from({ length: PINWHEEL_BLADES }, (_, i) => ({
+      ...REST,
+      turnRadians: turnRadians + (i / PINWHEEL_BLADES) * Math.PI * 2,
+    })),
+  };
+}
+
+/** The tail spreads for a moment after each mine. */
+export function layerPose(
+  { step, seconds }: Act,
+  frame: number,
+): { readonly wings: PartPose; readonly tail: PartPose } {
+  const isDropping = step === 'attacking' && seconds < LAYER.dropSeconds;
+  return {
+    wings: { ...REST, scaleY: valueAt(LAYER_WINGS_SCALE_Y, frame) },
+    tail: { ...REST, scaleY: isDropping ? 1.2 : 1 },
+  };
+}
+
+const MINE_TURN_PER_POSE_RADIANS = 0.13;
+
+export function minePose(frame: number): { readonly shell: PartPose } {
+  return { shell: { ...REST, turnRadians: frame * MINE_TURN_PER_POSE_RADIANS } };
 }
 
 const PLATE_STEPS = 3;

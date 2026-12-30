@@ -1,8 +1,9 @@
+import { leave } from './courses';
 import { fireBulwark } from './defenders';
-import { fireBombardier } from './shooters';
+import { fireBombardier, moveLayer, movePinwheel } from './shooters';
 import { moveMite, moveNeedle, moveSkipper } from './swarm';
 import { countUp } from './timers';
-import type { Bullet, Enemy, GameEvent, Point } from './types';
+import type { Bullet, Enemy, GameEvent, Mine, Point } from './types';
 
 /** What the rules of a kind can look at. */
 export interface EnemyScene {
@@ -15,6 +16,7 @@ export interface EnemyUpdate {
   /** Nothing once the enemy has left for good. */
   readonly enemy: Enemy | undefined;
   readonly bullets?: readonly Bullet[];
+  readonly hazards?: readonly Mine[];
   readonly events?: readonly GameEvent[];
   readonly seed: number;
 }
@@ -22,6 +24,7 @@ export interface EnemyUpdate {
 export interface GroupUpdate {
   readonly enemies: readonly Enemy[];
   readonly bullets: readonly Bullet[];
+  readonly hazards: readonly Mine[];
   readonly events: readonly GameEvent[];
   readonly seed: number;
 }
@@ -39,6 +42,9 @@ export function movesAlone({ course }: Enemy): boolean {
     case 'homing':
     case 'circling':
     case 'jumping':
+    case 'crossing':
+    case 'holding':
+    case 'leaving':
       return true;
   }
 }
@@ -53,18 +59,22 @@ export function updateByKind(enemies: readonly Enemy[], scene: EnemyScene): Grou
   let { seed } = scene;
   const remaining: Enemy[] = [];
   const bullets: Bullet[] = [];
+  const hazards: Mine[] = [];
   const events: GameEvent[] = [];
   for (const enemy of enemies) {
     const update = updateOne(enemy, { ...scene, seed });
     if (update.enemy !== undefined) remaining.push(update.enemy);
     bullets.push(...(update.bullets ?? []));
+    hazards.push(...(update.hazards ?? []));
     events.push(...(update.events ?? []));
     seed = update.seed;
   }
-  return { enemies: remaining, bullets, events, seed };
+  return { enemies: remaining, bullets, hazards, events, seed };
 }
 
 function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
+  // Every kind leaves in the same way.
+  if (enemy.course.kind === 'leaving') return { enemy: leave(enemy), seed: scene.seed };
   switch (enemy.kind) {
     case 'mite':
       return moveMite(enemy, scene);
@@ -74,6 +84,10 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return moveSkipper(enemy, scene);
     case 'bombardier':
       return fireBombardier(enemy, scene);
+    case 'pinwheel':
+      return movePinwheel(enemy, scene);
+    case 'layer':
+      return moveLayer(enemy, scene);
     case 'bulwark':
       return fireBulwark(enemy, scene);
     case 'drone':

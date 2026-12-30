@@ -5,13 +5,15 @@ import { nextRandom } from './rng';
 import { movesAlone, updateByKind, waitToEnter } from './solos';
 import { countDown } from './timers';
 import { fireTurrets, moveTurrets } from './turrets';
-import type { Bullet, Enemy, EnemyKind, Formation, GameEvent, Point } from './types';
+import type { Bullet, Enemy, EnemyKind, Formation, GameEvent, Mine, Point } from './types';
 
 export interface FormationUpdate {
   readonly formation: Formation;
   readonly enemies: readonly Enemy[];
   readonly waiting: readonly Enemy[];
   readonly bullets: readonly Bullet[];
+  /** What the enemies left behind in this step. */
+  readonly hazards: readonly Mine[];
   readonly events: readonly GameEvent[];
   readonly seed: number;
   /** True once a ship still in formation has reached the defence line. */
@@ -75,6 +77,7 @@ export function updateFormation(scene: FormationScene): FormationUpdate {
     ],
     waiting: waiting.filter((enemy) => !hasEntered(enemy)),
     bullets: [...volley.bullets, ...turretFire.bullets, ...marchers.bullets, ...solos.bullets],
+    hazards: [...marchers.hazards, ...solos.hazards],
     events: [...marchers.events, ...solos.events],
     seed: solos.seed,
     hasBreached: ships.some((ship) => ship.x <= FIELD.defenceLineXPx),

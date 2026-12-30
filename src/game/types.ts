@@ -34,10 +34,17 @@ export type FlightKind = 'drone' | 'gunner' | 'diver';
 /** The enemies that can have a place in a formation. */
 export type RowKind = FlightKind | 'bombardier' | 'brood' | 'bulwark';
 /** The enemies that enter on their own and go their own way. */
-export type SoloKind = 'needle' | 'mite' | 'skipper';
+export type SoloKind = 'needle' | 'mite' | 'skipper' | 'pinwheel' | 'layer';
 export type EnemyKind = RowKind | SoloKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
+
+/** What only one kind of ship has to remember while it holds its place. */
+export interface HoldingExtra {
+  readonly kind: 'spiral';
+  /** The direction of its next bullet. */
+  readonly angleRadians: number;
+}
 
 /** What an enemy is doing. It can only do one of these at a time. */
 export type Course =
@@ -73,6 +80,17 @@ export type Course =
     }
   /** Sits where it is, or jumps to this height. */
   | { readonly kind: 'jumping'; readonly targetYPx: number }
+  /** Weaves across the field to the left. */
+  | { readonly kind: 'crossing'; readonly centreYPx: number }
+  /** Stays near the right edge until its time is up. */
+  | {
+      readonly kind: 'holding';
+      readonly holdPoint: Point;
+      readonly stayedSeconds: number;
+      readonly extra: HoldingExtra;
+    }
+  /** Has stayed for long enough, and flies off to the right. */
+  | { readonly kind: 'leaving' }
   /** Turns towards the player, until it has passed. */
   | {
       readonly kind: 'homing';
@@ -157,7 +175,15 @@ export interface Bullet extends Point {
   readonly velocityYPxPerSecond: number;
 }
 
-export type Projectile = Shot | Beam | Bullet;
+/** Drifts, and bursts into bullets. One shot destroys it. */
+export interface Mine extends Point {
+  readonly kind: 'mine';
+  readonly ageSeconds: number;
+  /** How long it has been blinking. Nothing until it starts to. */
+  readonly armedSeconds: number | undefined;
+}
+
+export type Projectile = Shot | Beam | Bullet | Mine;
 
 export type VerticalDirection = 1 | -1;
 
@@ -262,9 +288,11 @@ export type GameEvent =
       readonly y: number;
       readonly by: 'shot' | 'beam';
     }
-  /** An enemy has started the warning before its attack. */
+  /** An enemy has started the warning before its attack, or a mine has started to blink. */
   | { readonly kind: 'enemyWarning'; readonly x: number; readonly y: number }
   | { readonly kind: 'enemyCharged'; readonly x: number; readonly y: number }
+  /** A mine has burst into its bullets. */
+  | { readonly kind: 'ringBurst'; readonly x: number; readonly y: number }
   /** A shot or a beam reached an enemy that it can't hurt now. */
   | { readonly kind: 'shotBlocked'; readonly x: number; readonly y: number }
   | { readonly kind: 'bossAngered'; readonly x: number; readonly y: number }

@@ -5,6 +5,7 @@ import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
 import type { Act, GameState, Input, NextPhase, Run } from '../game/types';
+import { PALETTE } from './palette';
 import type { View } from './scene';
 import { createRecorder, FakePath2D } from './testHelpers';
 import type { Transform } from './testHelpers';
@@ -94,6 +95,38 @@ describe('drawScene', () => {
     for (const step of ['warning', 'resting'] as const) {
       expect(posesAt({ step, seconds: 0 }, 0)[2]).not.toEqual(horn);
     }
+  });
+
+  it('turns the blades of a pinwheel only while it fires', () => {
+    const posesAt = (step: Act['step'], seconds: number): Transform[] =>
+      posesIn({ ...run, enemies: [enemyWith({ kind: 'pinwheel', act: { step, seconds: 0 } })] }, { ...createView(), seconds });
+    expect(posesAt('waiting', 5 / 12).slice(0, 4)).toEqual(posesAt('waiting', 0).slice(0, 4));
+    posesAt('attacking', 5 / 12)
+      .slice(0, 4)
+      .forEach((pose, blade) => {
+        expect(pose).not.toEqual(posesAt('attacking', 0)[blade]);
+      });
+  });
+
+  it('moves the wings of a layer, and its tail only after a mine', () => {
+    const posesAt = (step: Act['step'], seconds: number): Transform[] =>
+      posesIn({ ...run, enemies: [enemyWith({ kind: 'layer', act: { step, seconds: 0 } })] }, { ...createView(), seconds });
+    const [wings, tail] = posesAt('waiting', 0);
+    expect(posesAt('waiting', 5 / 12)[0]).not.toEqual(wings);
+    expect(posesAt('waiting', 5 / 12)[1]).toEqual(tail);
+    expect(posesAt('attacking', 0)[1]).not.toEqual(tail);
+  });
+
+  it('lights a mine only once it blinks', () => {
+    const coloursFor = (armedSeconds: number | undefined): unknown[] => {
+      const { context, takeFillColours } = createRecorder();
+      const projectiles = [{ kind: 'mine', x: 600, y: 200, ageSeconds: 0, armedSeconds } as const];
+      drawScene(context, { kind: 'playing', run: { ...run, projectiles } }, createView());
+      return takeFillColours();
+    };
+    expect(coloursFor(undefined)).not.toContain(PALETTE.bulletCore);
+    expect(coloursFor(0)).toContain(PALETTE.bulletCore);
+    expect(coloursFor(0.4)).not.toContain(PALETTE.bulletCore);
   });
 
   it('shows the path of a needle only while it warns of its charge', () => {

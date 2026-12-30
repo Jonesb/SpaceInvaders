@@ -1,9 +1,9 @@
-import { BEAM, ENEMIES, PLAYER, WEAPONS } from './config';
+import { BEAM, ENEMIES, MINE, PLAYER, WEAPONS } from './config';
 import type { SizePx } from './config';
 import { defenceOf } from './defenders';
 import { canBeHurt } from './player';
-import { projectileSize } from './projectiles';
-import type { Beam, Enemy, GameEvent, Player, Point, Projectile, Shot } from './types';
+import { isPlayerShot, projectileSize } from './projectiles';
+import type { Beam, Enemy, GameEvent, Mine, Player, Point, Projectile, Shot } from './types';
 
 export function overlaps(a: Point, aSize: SizePx, b: Point, bSize: SizePx): boolean {
   return (
@@ -17,19 +17,20 @@ export interface EnemyHits {
   readonly projectiles: readonly Projectile[];
   readonly points: number;
   readonly destroyed: readonly Enemy[];
-  /** Volleys that did damage in this step. A volley can be listed more than once. */
+  /** Volleys that did damage or destroyed a mine in this step. One can be listed more than once. */
   readonly hitVolleyIds: readonly number[];
   readonly events: readonly GameEvent[];
 }
 
-/** Applies the player's shots and beams to the enemies. Most shots stop at the first enemy they meet. */
+/** Applies the player's shots and beams to the enemies and mines. Most stop at the first one they meet. */
 export function hitEnemies(
   startingEnemies: readonly Enemy[],
   startingProjectiles: readonly Projectile[],
 ): EnemyHits {
   let enemies = startingEnemies;
+  let hazards = startingProjectiles.filter((projectile) => !isPlayerShot(projectile));
   let points = 0;
-  const projectiles: Projectile[] = [];
+  const shots: (Shot | Beam)[] = [];
   const destroyed: Enemy[] = [];
   const hitVolleyIds: number[] = [];
   const events: GameEvent[] = [];
@@ -60,53 +61,63 @@ export function hitEnemies(
     damage(target, amount, by);
   };
 
-  for (const projectile of startingProjectiles) {
-    if (projectile.kind === 'bullet') {
-      projectiles.push(projectile);
-      continue;
-    }
+  /** Destroys a mine, which then doesn't burst. It is worth no points. */
+  const defuse = (mine: Mine, by: Shot | Beam): void => {
+    hazards = hazards.filter((hazard) => hazard !== mine);
+    hitVolleyIds.push(by.volleyId);
+    events.push({ kind: 'explosion', x: mine.x, y: mine.y, sizePx: MINE.size.widthPx });
+  };
 
+  for (const projectile of startingProjectiles.filter(isPlayerShot)) {
+    const size = projectileSize(projectile);
     const touched = enemies.filter((enemy) =>
-      overlaps(projectile, projectileSize(projectile), enemy, ENEMIES[enemy.kind].size),
+      overlaps(projectile, size, enemy, ENEMIES[enemy.kind].size),
     );
+    const touchedMines = hazards
+      .filter((hazard) => hazard.kind === 'mine')
+      .filter((mine) => overlaps(projectile, size, mine, MINE.size));
 
     const weapon = projectile.kind === 'shot' ? WEAPONS[projectile.weapon] : undefined;
     if (weapon === undefined || weapon.isPiercing) {
       const newlyHit = touched.filter((enemy) => !projectile.hitEnemyIds.includes(enemy.id));
       for (const enemy of newlyHit) strike(enemy, weapon?.damage ?? BEAM.damage, projectile);
-      projectiles.push({
+      for (const mine of touchedMines) defuse(mine, projectile);
+      shots.push({
         ...projectile,
         hitEnemyIds: [...projectile.hitEnemyIds, ...newlyHit.map((enemy) => enemy.id)],
       });
       continue;
     }
 
-    const [first, ...others] = touched;
+    const [first, ...others] = [...touched, ...touchedMines];
     if (first === undefined) {
-      projectiles.push(projectile);
+      shots.push(projectile);
       continue;
     }
     const target = others.reduce(
-      (leftmost, enemy) => (enemy.x < leftmost.x ? enemy : leftmost),
+      (leftmost, other) => (other.x < leftmost.x ? other : leftmost),
       first,
     );
-    strike(target, weapon.damage, projectile);
+    if (target.kind === 'mine') defuse(target, projectile);
+    else strike(target, weapon.damage, projectile);
     if (weapon.splash !== undefined) {
       const { radiusPx, damage: splashDamage } = weapon.splash;
       events.push({ kind: 'shellBurst', x: target.x, y: target.y, radiusPx });
+      const isInReach = ({ x, y }: Point): boolean =>
+        Math.hypot(x - target.x, y - target.y) <= radiusPx;
       const splashed = enemies.filter(
-        (enemy) =>
-          enemy.id !== target.id &&
-          Math.hypot(enemy.x - target.x, enemy.y - target.y) <= radiusPx,
+        (enemy) => !(target.kind !== 'mine' && enemy.id === target.id) && isInReach(enemy),
       );
+      const splashedMines = hazards.filter((hazard) => hazard.kind === 'mine').filter(isInReach);
       for (const enemy of splashed) damage(enemy, splashDamage, projectile);
+      for (const mine of splashedMines) defuse(mine, projectile);
     }
   }
 
-  return { enemies, projectiles, points, destroyed, hitVolleyIds, events };
+  return { enemies, projectiles: [...shots, ...hazards], points, destroyed, hitVolleyIds, events };
 }
 
-/** True when a bullet or an enemy touches a player who can be hurt. */
+/** True when a bullet, a mine or an enemy touches a player who can be hurt. */
 export function isPlayerHit(
   player: Player,
   enemies: readonly Enemy[],
@@ -117,7 +128,7 @@ export function isPlayerHit(
     enemies.some((enemy) => overlaps(player, PLAYER.hitbox, enemy, ENEMIES[enemy.kind].size)) ||
     projectiles.some(
       (projectile) =>
-        projectile.kind === 'bullet' &&
+        !isPlayerShot(projectile) &&
         overlaps(player, PLAYER.hitbox, projectile, projectileSize(projectile)),
     )
   );

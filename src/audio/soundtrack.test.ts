@@ -45,6 +45,7 @@ describe('effects', () => {
     [{ kind: 'enemyWarning', ...at }, 'enemyWarning'],
     [{ kind: 'enemyCharged', ...at }, 'enemyCharged'],
     [{ kind: 'shotBlocked', ...at }, 'shotBlocked'],
+    [{ kind: 'ringBurst', ...at }, 'ringBurst'],
     [{ kind: 'bossArrived' }, 'bossArrived'],
     [{ kind: 'bossAngered', ...at }, 'bossAngered'],
     [{ kind: 'bossDefeated', ...at }, 'bossDefeated'],

@@ -173,6 +173,8 @@ export const ENEMIES: Record<
   mite: { health: 1, points: 50, size: { widthPx: 20, heightPx: 16 } },
   skipper: { health: 1, points: 120, size: { widthPx: 36, heightPx: 32 } },
   bombardier: { health: 3, points: 250, size: { widthPx: 46, heightPx: 36 } },
+  pinwheel: { health: 4, points: 350, size: { widthPx: 40, heightPx: 40 } },
+  layer: { health: 2, points: 250, size: { widthPx: 50, heightPx: 32 } },
   bulwark: { health: 3, points: 350, size: { widthPx: 44, heightPx: 44 } },
 };
 
@@ -200,6 +202,13 @@ export const SOLO = {
   enterXPx: 1020,
   minYPx: FIELD.playTopPx + FORMATION.edgeMarginPx,
   maxYPx: FIELD.playBottomPx - FORMATION.groundMarginPx,
+} as const;
+
+/** Ships that hold a place near the right edge. */
+export const HOLDING = {
+  /** From the moment that a ship enters. */
+  staySeconds: 24,
+  leaveSpeedPxPerSecond: 200,
 } as const;
 
 export const NEEDLE = {
@@ -268,6 +277,45 @@ export const BOMBARDIER = {
   restSeconds: 0.6,
   /** How much of the rest shows the recoil. */
   recoilSeconds: 0.25,
+} as const;
+
+export const PINWHEEL = {
+  holdXPx: 720,
+  driftSpeedPxPerSecond: 150,
+  restSeconds: 1.1,
+  spinSeconds: 3.4,
+  turnRadiansPerSecond: 2.1,
+  /** It fires one bullet to either side each time. */
+  fireIntervalSeconds: 0.17,
+  bulletSpeedPxPerSecond: 130,
+  muzzleRadiusPx: 20,
+} as const;
+
+export const LAYER = {
+  speedPxPerSecond: 95,
+  waveHeightPx: 85,
+  /** How far it flies for each radian of its wave. */
+  waveLengthPx: 85,
+  firstMineSeconds: 1.2,
+  mineIntervalSeconds: 1,
+  /** How long after each mine its tail stays wide. */
+  dropSeconds: 0.2,
+  mineOffsetXPx: 34,
+  /** It lays no more mines from here on. */
+  lastMineXPx: 120,
+} as const;
+
+export const MINE = {
+  size: { widthPx: 22, heightPx: 22 },
+  driftSpeedPxPerSecond: 14,
+  triggerDistancePx: 190,
+  /** After this long, it starts to blink wherever the player is. */
+  maxAgeSeconds: 4.5,
+  blinkSeconds: 0.7,
+  bulletCount: 6,
+  /** An angle of 0 points right. */
+  firstAngleRadians: 0.3,
+  bulletSpeedPxPerSecond: 150,
 } as const;
 
 export const BULWARK = {

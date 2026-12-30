@@ -204,6 +204,15 @@ export const EFFECTS = {
       { kind: 'noise', keeps: 'low', cutoffsHz: [900], seconds: 0.04, level: 0.6, decayPerSecond: 80 },
     ],
   },
+  /** A soft pop. Several mines can go one after another. */
+  ringBurst: {
+    seconds: 0.16,
+    peak: 0.12,
+    voices: [
+      { kind: 'tone', wave: 'sine', pitchesHz: [420, 140], seconds: 0.16, level: 1, decayPerSecond: 18 },
+      { kind: 'noise', keeps: 'low', cutoffsHz: [1600, 400], seconds: 0.12, level: 0.5, decayPerSecond: 25 },
+    ],
+  },
   waveStarted: {
     seconds: 0.35,
     peak: 0.2,

@@ -9,6 +9,8 @@ import {
   SOLO,
   STEP_SECONDS,
 } from './config';
+import { moveTowards } from './courses';
+import type { CourseOf } from './courses';
 import { droneBullet, velocityAtAngle } from './projectiles';
 import type { Velocity } from './projectiles';
 import { nextRandom } from './rng';
@@ -27,8 +29,6 @@ export function moveNeedle(needle: Enemy, scene: EnemyScene): EnemyUpdate {
       throw new Error(`A needle can't be ${needle.course.kind}`);
   }
 }
-
-type CourseOf<Kind extends Course['kind']> = Extract<Course, { kind: Kind }>;
 
 function lineUp(
   needle: Enemy,
@@ -234,12 +234,4 @@ function chooseJump(fromYPx: number, seed: number): { targetYPx: number; nextSee
     targetYPx: Math.max(SOLO.minYPx, Math.min(SOLO.maxYPx, targetYPx)),
     nextSeed: height.nextSeed,
   };
-}
-
-function moveTowards(from: Point, target: Point, speedPxPerSecond: number): Point {
-  const distancePx = Math.hypot(target.x - from.x, target.y - from.y);
-  const stepPx = speedPxPerSecond * STEP_SECONDS;
-  if (distancePx <= stepPx) return target;
-  const share = stepPx / distancePx;
-  return { x: from.x + (target.x - from.x) * share, y: from.y + (target.y - from.y) * share };
 }

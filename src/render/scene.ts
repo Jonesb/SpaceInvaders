@@ -1,6 +1,7 @@
 import { isBossAngry } from '../game/boss';
 import { BEAM, FIELD, INTERMISSION_SECONDS, PLAYER, STEP_SECONDS } from '../game/config';
 import { levelAt, LEVELS } from '../game/levels';
+import { isPlayerShot } from '../game/projectiles';
 import type { GameEvent, GameState, NextPhase, Player, Run } from '../game/types';
 import { drawPickup, drawWeaponName } from './arsenal';
 import { drawBackground, drawSpeedLines, placeName } from './background';
@@ -129,7 +130,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   drawWeaponName(context, run.arsenal.selected);
 
   for (const projectile of run.projectiles) {
-    if (projectile.kind === 'bullet') continue;
+    if (!isPlayerShot(projectile)) continue;
     drawAt(context, projectile.x, projectile.y, () => {
       drawProjectile(context, projectile, seconds);
     });
@@ -154,9 +155,9 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   }
   drawPlayer(context, run.player, view);
   drawParticles(context, effects.particles);
-  // Bullets go on top of everything that moves, because the player has to see them.
+  // Bullets and mines go on top of everything that moves, because the player has to see them.
   for (const projectile of run.projectiles) {
-    if (projectile.kind !== 'bullet') continue;
+    if (isPlayerShot(projectile)) continue;
     drawAt(context, projectile.x, projectile.y, () => {
       drawProjectile(context, projectile, seconds);
     });

@@ -4,6 +4,7 @@ import { hitEnemies, isPlayerHit } from './collisions';
 import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
 import { defenceOf } from './defenders';
 import { updateFormation } from './formation';
+import { updateHazards } from './hazards';
 import { levelAt, LEVELS, waveAt } from './levels';
 import { createPerformance, updatePerformance } from './performance';
 import { collectPickups, movePickups, rollForPickup, rollForShield } from './pickups';
@@ -101,11 +102,12 @@ function stepRun(run: Run, input: Input): StepResult {
     weapon: arsenal.selected,
     volleyId: run.nextVolleyId,
   });
+  const hazards = updateHazards(moveProjectiles(run.projectiles, targetsOf(run)), player);
   const advanced = advancePhase({
     ...run,
     player,
     arsenal,
-    projectiles: [...moveProjectiles(run.projectiles, targetsOf(run)), ...fired],
+    projectiles: [...hazards.projectiles, ...fired],
     nextVolleyId: run.nextVolleyId + (fired.length > 0 ? 1 : 0),
   });
   const resolved = resolveHits(advanced.run);
@@ -153,6 +155,7 @@ function stepRun(run: Run, input: Input): StepResult {
   const events: GameEvent[] = [
     ...(selected === run.arsenal.selected ? [] : [{ kind: 'weaponSwitched', weapon: selected } as const]),
     ...playerEvents,
+    ...hazards.events,
     ...advanced.events,
     ...resolved.events,
     ...collected.events,
@@ -225,7 +228,7 @@ function advancePhase(run: Run): PhaseUpdate {
           hasBreached: false,
         };
       }
-      const { formation, enemies, waiting, bullets, events, seed, hasBreached } = updateFormation({
+      const { formation, enemies, waiting, bullets, hazards, events, seed, hasBreached } = updateFormation({
         formation: phase.formation,
         enemies: run.enemies,
         waiting: phase.waiting,
@@ -239,7 +242,7 @@ function advancePhase(run: Run): PhaseUpdate {
           ...run,
           seed,
           enemies,
-          projectiles: [...run.projectiles, ...bullets],
+          projectiles: [...run.projectiles, ...bullets, ...hazards],
           phase: { ...phase, formation, waiting },
         },
         events,

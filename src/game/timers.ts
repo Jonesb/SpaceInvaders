@@ -21,6 +21,11 @@ export function hasCrossed(atSeconds: number, beforeSeconds: number, nowSeconds:
   return beforeSeconds < at && nowSeconds >= at;
 }
 
+/** How many whole intervals a timer that counts up has been through. */
+export function intervalsIn(seconds: number, intervalSeconds: number): number {
+  return Math.floor((seconds + ROUNDING_SECONDS) / intervalSeconds);
+}
+
 export function countUp(seconds: number, limitSeconds: number): number {
   const next = seconds + STEP_SECONDS;
   return next >= limitSeconds - ROUNDING_SECONDS ? limitSeconds : next;
