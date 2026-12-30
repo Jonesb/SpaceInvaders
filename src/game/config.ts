@@ -143,6 +143,15 @@ export const PICKUP = {
   averageWeight: 0.1,
 } as const;
 
+/** Shields share the size and drift speed of `PICKUP`. */
+export const SHIELD = {
+  /** The chance for each enemy destroyed, however well the player shoots. */
+  dropChance: 0.04,
+  activeSeconds: 6,
+  /** How long before the end the bubble starts to blink. */
+  warningSeconds: 2,
+} as const;
+
 export const BULLET = {
   size: { widthPx: 10, heightPx: 10 },
   droneSpeedPxPerSecond: 220,

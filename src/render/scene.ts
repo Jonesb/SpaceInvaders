@@ -21,6 +21,7 @@ import { drawPilot } from './pilot';
 import { advanceFlight, LEVEL_FLIGHT } from './poses';
 import type { Flight } from './poses';
 import { drawAt, drawText, fillPolygon } from './shapes';
+import { drawShieldBubble, drawShieldPickup } from './shield';
 import { drawEnemyShip, drawPlayerShip } from './ships';
 import { drawCharge, drawProjectile } from './weapons';
 
@@ -122,7 +123,8 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   }
   for (const pickup of run.pickups) {
     drawAt(context, pickup.x, pickup.y, () => {
-      drawPickup(context, pickup);
+      if (pickup.kind === 'weapon') drawPickup(context, pickup);
+      else drawShieldPickup(context);
     });
   }
   drawPlayer(context, run.player, view);
@@ -184,6 +186,7 @@ function drawPlayer(
       context.lineWidth = 2;
       context.stroke();
     }
+    drawShieldBubble(context, player.shieldSeconds);
     context.translate(PLAYER.drawing.widthPx / 2 + 8, 0);
     drawCharge(context, player.chargedSeconds / BEAM.chargeSeconds, seconds);
   });
