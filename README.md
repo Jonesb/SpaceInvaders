@@ -109,7 +109,7 @@ Each destroyed enemy has a 4% chance of leaving a shield, however well you shoot
 ## Sound
 
 - Browsers don't allow sound until your first key press or click, so the title screen starts silent.
-- The music follows the game: one tune for the waves, another for the boss, and a short one for a victory or a game over. It stops in the break before the boss.
+- The music follows the game: one tune for the waves, another for the boss, and a short one for a finished level or a game over. It stops in the break before the boss.
 - Pausing holds all sound, and so does leaving the window. It carries on from the same place.
 - M and N work on every screen, and the browser remembers your choice.
 - If the browser can't play sound, a short message says so and the game runs without it.

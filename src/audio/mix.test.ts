@@ -112,14 +112,17 @@ function measure(next: NextPhase, weapon: WeaponKind, skill: Skill, seed: number
   const chooseInput = createInputs(skill, seed);
   const arsenal = { owned: WEAPON_ORDER, selected: weapon };
   const start = createRun(seed);
+  // The arc reaches only a short way, so its ship starts close to the enemies.
+  const player = { ...start.player, x: weapon === 'arc' ? 420 : start.player.x };
   let state: GameState = {
     kind: 'playing',
     run: {
       ...start,
-      // The arc reaches only a short way, so its ship starts close to the enemies.
-      player: { ...start.player, x: weapon === 'arc' ? 420 : start.player.x },
+      player,
       lives: 999,
       arsenal,
+      // A shield never drops for certain, so a wave starts with one just in front of the ship.
+      pickups: next.kind === 'wave' ? [{ kind: 'shield', x: player.x + 60, y: player.y }] : [],
       phase: { kind: 'intermission', secondsLeft: STEP_SECONDS, next },
     },
   };
@@ -154,7 +157,7 @@ describe('the whole mix never clips', () => {
   it.each(WEAPON_ORDER)('in the boss fight, to its end, with %s', (weapon) => {
     // The boss does nothing at random, so other seeds give almost the same fight.
     const { peak, heard, end } = measure({ kind: 'boss' }, weapon, SKILLS.strong, 1);
-    expect(end.kind).toBe('victory');
+    expect(end.kind).toBe('levelComplete');
     expect([...heard]).toEqual(expect.arrayContaining([weapon, 'beam', 'coreHitBeam', 'bossDefeated']));
     expect(peak).toBeLessThanOrEqual(1);
   }, TIMEOUT_MS);

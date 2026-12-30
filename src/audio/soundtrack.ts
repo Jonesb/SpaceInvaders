@@ -56,6 +56,8 @@ export function musicFor(state: GameState): Music | undefined {
       if (phase.kind === 'intermission' && phase.next.kind === 'boss') return undefined;
       return looping('waves');
     }
+    // The same tune, so that it carries on when the last summary turns into the victory screen.
+    case 'levelComplete':
     case 'victory':
       return { track: 'victory', delaySeconds: FINALE_SECONDS, followedBy: 'calm' };
     case 'gameOver':

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoss } from '../game/boss';
 import { WEAPON_ORDER } from '../game/config';
+import { waveAt } from '../game/levels';
 import { createRun, createTitle, pause } from '../game/step';
 import type { GameEvent, GameState, Phase } from '../game/types';
 import { createWave } from '../game/waves';
@@ -13,7 +14,8 @@ function playing(phase: Phase): GameState {
   return { kind: 'playing', run: { ...createRun(1), phase } };
 }
 
-const wave = playing({ kind: 'wave', waveIndex: 1, formation: createWave(1).formation });
+const { formation, waiting } = createWave(waveAt(0, 1));
+const wave = playing({ kind: 'wave', waveIndex: 1, formation, waiting });
 const breakBeforeWave = playing({
   kind: 'intermission',
   secondsLeft: 1,
@@ -71,8 +73,11 @@ describe('music', () => {
     expect(musicFor(breakBeforeBoss)).toBeUndefined();
   });
 
-  it('after a victory waits for the explosion, plays once and turns calm', () => {
-    expect(musicFor({ kind: 'victory', score: 1, seed: 1 })).toEqual({
+  it.each([
+    ['level', { kind: 'levelComplete', run: createRun(1) }],
+    ['victory', { kind: 'victory', score: 1, seed: 1 }],
+  ] as const satisfies readonly (readonly [string, GameState])[])('after a %s waits for the explosion, plays once and turns calm', (_, state) => {
+    expect(musicFor(state)).toEqual({
       track: 'victory',
       delaySeconds: FINALE_SECONDS,
       followedBy: 'calm',
@@ -80,7 +85,7 @@ describe('music', () => {
   });
 
   it('after a game over plays once and turns calm', () => {
-    expect(musicFor({ kind: 'gameOver', score: 1, seed: 1 })).toEqual({
+    expect(musicFor({ kind: 'gameOver', score: 1, seed: 1, levelIndex: 0 })).toEqual({
       track: 'gameOver',
       delaySeconds: 0,
       followedBy: 'calm',
