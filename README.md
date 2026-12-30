@@ -30,9 +30,9 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 | Music on or off | M |
 | Sound effects on or off | N |
 
-- You have three lives. A bullet, a mine, an enemy or the carrier's hull costs one.
+- You have three lives. A bullet, a mine, a shell, a Sniper's beam, an enemy or the carrier's hull costs one.
 - The game is over at once if a ship still in formation reaches the defence line, however many lives you have left. Only ships in formation count, so divers that have left it, and every enemy outside it, can pass.
-- The beam needs a full second of charge and goes through every enemy in its path, though it can't hurt one behind a shut plate. It works with every weapon selected, but you can't fire a weapon while charging.
+- The beam needs a full second of charge and goes through every enemy in its path, though it can't hurt one behind a shut plate or a shield. It works with every weapon selected, but you can't fire a weapon while charging.
 - Only the glowing core on the carrier's left side takes damage.
 - The game pauses when its window loses focus.
 
@@ -42,8 +42,8 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 | :- | :- | :- | :- | :- |
 | 1 | Ringed planet | Drone, Gunner, Diver, Turret, Mite, Skipper, Needle, Bombardier | At normal speed | A fan of 5 bullets |
 | 2 | Magenta nebula | Brood, Pinwheel, Layer, Phantom | 5% faster | A narrow fan of 3 |
-| 3 | Ice belt | Bulwark | 10% faster | A wide fan of 7 |
-| 4 | Broken moon | None | 15% faster | A fan of 4, while it drifts fastest |
+| 3 | Ice belt | Bulwark, Lobber, Dodger, Snare | 10% faster | A wide fan of 7 |
+| 4 | Broken moon | Sniper, Mirror, Warden, Mender | 15% faster | A fan of 4, while it drifts fastest |
 | 5 | Dark star | None | 20% faster | The widest fan, of 6 |
 
 - Every level has its own waves. The top of the screen always shows the level and the wave.
@@ -64,7 +64,7 @@ The summary after each level adds up to 3,000 points for each of these:
 - Shots at the carrier and between waves don't count towards accuracy. One press counts as one shot, even with Trident.
 - Time includes the carrier, but stops while the game is paused.
 - Enemies that leave without being destroyed count as missed, and so do mites from a Brood that get away.
-- A shot that a Bulwark's plate stops counts as a miss. One that destroys a mine counts as a hit.
+- A shot that a plate, a shell or a shield stops counts as a miss. One that destroys a mine or a web counts as a hit.
 
 ## Enemies
 
@@ -83,6 +83,13 @@ The summary after each level adds up to 3,000 points for each of these:
 | Layer | 2 | 250 | Crosses in a slow wave and leaves a mine every second |
 | Phantom | 2 | 250 | Fires two aimed bullets, fades out and moves unseen. Nothing can hit it while it is hidden |
 | Bulwark | 3 | 350 | Opens its plate to fire 3 aimed bullets, and can't be hurt while the plate is shut |
+| Lobber | 3 | 280 | Throws shells in a high arc to where you are. Each bursts into 8 bullets after 1.35 s |
+| Dodger | 1 | 250 | Aims at you, and jumps up or down when a shot comes close |
+| Snare | 2 | 300 | Hangs on a thread and spits slow webs at you |
+| Sniper | 2 | 300 | Follows you with a thin line, holds it still for half a second, then fires a beam along it |
+| Mirror | 3 | 400 | Sends your shots back while its shell is shut. Never fires |
+| Warden | 3 | 400 | Shields the four ships nearest to it until it is destroyed. Never fires |
+| Mender | 1 | 300 | Gives a damaged ship one hit back each second. Never fires |
 
 - **Flying groups** follow a curved path in single file, and leave if you don't shoot them. Only gunners fire in flight.
 - **Turrets** move left with the ground. They never fire once they are behind you, or when you are very close.
@@ -95,8 +102,15 @@ The summary after each level adds up to 3,000 points for each of these:
 - **Pinwheels** ignore where you are. Move around one in the direction of its spiral, and attack while it rests.
 - **Mines** blink for 0.7 s when you come near or after 4.5 s, and then burst into 6 bullets. One hit destroys a mine before it bursts, for no points.
 - **Phantoms** leave a faint shimmer while they are hidden. Follow it, and be level with one when it returns. A hidden phantom can't hurt you, and a Seeker ignores it.
-- A Pinwheel or a Phantom leaves after 24 seconds.
-- A wave ends when everything in it has been destroyed or has left. It doesn't wait for mines.
+- **Lobbers** aim at where you are when they throw, so keep moving. A shell can't be shot.
+- **Dodgers** can't jump again for 1.2 s. Fire once, and then again at the place where one lands.
+- **Webs** cost no life, but halve your speed for 2 s. One hit destroys a web, for no points. They pass through you while a shield is active.
+- **Snipers** can't turn once their line gets thicker and blinks. Leave the line then.
+- **Mirrors** are shut for 2.8 s and open for 1.5 s. Hold your fire while one is shut. Every shot that hits it comes back as one bullet, and so does a beam.
+- **Wardens** have no shield of their own. Shoot one through a gap in the rows, or use the rail gun or the beam, which go through the ships that it shields.
+- **Menders** fly to the ship with the least health. They never repair themselves, each other or turrets, and leave when no other ship is left.
+- A Pinwheel, Phantom, Dodger, Snare, Sniper or Mender leaves after 24 seconds.
+- A wave ends when everything in it has been destroyed or has left. It doesn't wait for mines, shells or webs.
 
 ## Weapons
 
@@ -120,7 +134,7 @@ You start with Pulse. Destroyed enemies sometimes leave one of the other five. Y
 
 Each destroyed enemy has a 4% chance of leaving a shield, however well you shoot. It is a round orb, and you collect it by flying into it before it drifts off the left edge.
 
-- For 6 seconds, bullets, mines, enemies and the carrier's hull can't cost you a life. You can still fire and charge the beam.
+- For 6 seconds, bullets, mines, shells, beams, enemies and the carrier's hull can't cost you a life. You can still fire and charge the beam.
 - The bubble around your ship blinks for the last 2 seconds.
 - Enemies pass through you unharmed.
 - The game is still over if a ship in formation reaches the defence line.

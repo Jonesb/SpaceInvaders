@@ -79,7 +79,7 @@ interface Ring {
   readonly bulletSpeedPxPerSecond: number;
 }
 
-function burstAt(centre: Point, ring: Ring): Bullet[] {
+export function burstAt(centre: Point, ring: Ring): Bullet[] {
   const { bulletCount, firstAngleRadians, bulletSpeedPxPerSecond } = ring;
   return Array.from({ length: bulletCount }, (_, i) =>
     bulletAtAngle(

@@ -1,15 +1,41 @@
 import { bossCore } from './boss';
 import { overlaps } from './collisions';
-import { BOSS, DIVE, ENEMIES, HOMING_MITE, MINE, NEEDLE, PLAYER, STEP_SECONDS, WEAPONS } from './config';
+import {
+  BOSS,
+  DIVE,
+  ENEMIES,
+  HOMING_MITE,
+  MINE,
+  NEEDLE,
+  PLAYER,
+  SHELL,
+  SNIPER,
+  STEP_SECONDS,
+  WEAPONS,
+} from './config';
 import type { SizePx } from './config';
 import { defenceOf } from './defenders';
+import { burstAt } from './hazards';
 import { movePlayer } from './player';
 import { isPlayerShot, projectileSize } from './projectiles';
 import type { Velocity } from './projectiles';
 import { nextRandom } from './rng';
+import { isInBeam, lineOfFire } from './shooters';
+import type { Ray } from './shooters';
 import { steerMite } from './swarm';
 import { inputWith } from './testHelpers';
-import type { Bullet, Enemy, Hazard, Input, Player, Point, Run, WeaponKind } from './types';
+import type {
+  Act,
+  Bullet,
+  Enemy,
+  Hazard,
+  Input,
+  Player,
+  Point,
+  Run,
+  Shell,
+  WeaponKind,
+} from './types';
 
 export interface Skill {
   readonly aimIntervalSteps: number;
@@ -77,10 +103,24 @@ interface Danger extends Point {
   readonly size: SizePx;
   readonly xPerStepPx: number;
   readonly yPerStepPx: number;
-  /** How it changes its course to follow the player, if it does. */
-  readonly chase: 'diver' | 'mite' | undefined;
+  /** How it changes its course, if it does. A shell falls, and the others follow the player. */
+  readonly turn: 'diver' | 'mite' | 'shell' | undefined;
   /** Above 0 while it still warns of its move. */
   readonly waitSteps: number;
+  /** Whether it can be touched before it moves. The bullets of a shell come out only when it bursts. */
+  readonly isHereWhileWaiting: boolean;
+}
+
+/** A line that costs a life to be on for a while, counted in steps from now. */
+interface Beam {
+  readonly line: Ray;
+  readonly fromStep: number;
+  readonly untilStep: number;
+}
+
+interface Dangers {
+  readonly moving: readonly Danger[];
+  readonly beams: readonly Beam[];
 }
 
 /**
@@ -129,7 +169,12 @@ export function createTestPlayer(skill: Skill, startingSeed: number): (run: Run)
     if (stepCount % skill.dodgeIntervalSteps === 0) {
       dodge =
         random() < skill.noticeChance
-          ? chooseDodge(player, goal, dangersIn(run, previous), skill.lookAheadSteps)
+          ? chooseDodge(
+              player,
+              goal,
+              { moving: dangersIn(run, previous), beams: run.enemies.flatMap(beamsFrom) },
+              skill.lookAheadSteps,
+            )
           : undefined;
     }
     const direction = dodge ?? towards(player, goal);
@@ -184,22 +229,70 @@ function dangersIn(run: Run, previous: Run | undefined): Danger[] {
     .map((enemy) => dangerFrom(enemy, movementOf(enemy, previous)));
   for (const projectile of run.projectiles) {
     if (isPlayerShot(projectile)) continue;
-    const { velocityXPxPerSecond, velocityYPxPerSecond } = velocityOf(projectile);
-    dangers.push({
-      x: projectile.x,
-      y: projectile.y,
-      size: projectileSize(projectile),
-      xPerStepPx: velocityXPxPerSecond * STEP_SECONDS,
-      yPerStepPx: velocityYPxPerSecond * STEP_SECONDS,
-      chase: undefined,
-      waitSteps: 0,
-    });
+    dangers.push(dangerOf(projectile, 0));
+    if (projectile.kind === 'shell') dangers.push(...burstOf(projectile));
   }
   if (run.phase.kind === 'boss') {
     const { x, y } = run.phase.boss;
-    dangers.push({ x, y, size: BOSS.hull, xPerStepPx: 0, yPerStepPx: 0, chase: undefined, waitSteps: 0 });
+    dangers.push({ x, y, size: BOSS.hull, xPerStepPx: 0, yPerStepPx: 0, turn: undefined, waitSteps: 0, isHereWhileWaiting: true });
   }
   return dangers;
+}
+
+function dangerOf(projectile: Bullet | Hazard, waitSteps: number): Danger {
+  const { velocityXPxPerSecond, velocityYPxPerSecond } = velocityOf(projectile);
+  return {
+    x: projectile.x,
+    y: projectile.y,
+    size: projectileSize(projectile),
+    xPerStepPx: velocityXPxPerSecond * STEP_SECONDS,
+    yPerStepPx: velocityYPxPerSecond * STEP_SECONDS,
+    turn: projectile.kind === 'shell' ? 'shell' : undefined,
+    waitSteps,
+    isHereWhileWaiting: false,
+  };
+}
+
+/** The bullets that a shell will burst into, waiting at the place where it comes down. */
+function burstOf({ x, y, velocityXPxPerSecond, velocityYPxPerSecond, fuseSeconds }: Shell): Danger[] {
+  const landing = {
+    x: x + velocityXPxPerSecond * fuseSeconds,
+    y:
+      y +
+      velocityYPxPerSecond * fuseSeconds +
+      (SHELL.fallPxPerSecondSquared * fuseSeconds ** 2) / 2,
+  };
+  const waitSteps = Math.round(fuseSeconds / STEP_SECONDS);
+  return burstAt(landing, SHELL).map((bullet) => dangerOf(bullet, waitSteps));
+}
+
+/** The beam that a sniper fires now, or would fire if it locked its aim where it points now. */
+function beamsFrom(enemy: Enemy): Beam[] {
+  const line = lineOfFire(enemy);
+  const secondsLeft = secondsToBeam(enemy.act);
+  if (line === undefined || secondsLeft === undefined) return [];
+  const stepsAt = (seconds: number): number => Math.round(seconds / STEP_SECONDS);
+  return [
+    {
+      line,
+      fromStep: stepsAt(secondsLeft) - 1,
+      untilStep: stepsAt(secondsLeft + SNIPER.beamSeconds) + 1,
+    },
+  ];
+}
+
+/** Below 0 once the beam has started. Nothing while it has only just gone out. */
+function secondsToBeam({ step, seconds }: Act): number | undefined {
+  switch (step) {
+    case 'waiting':
+      return SNIPER.aimSeconds + SNIPER.lockedSeconds - seconds;
+    case 'warning':
+      return SNIPER.lockedSeconds - seconds;
+    case 'attacking':
+      return -seconds;
+    case 'resting':
+      return undefined;
+  }
 }
 
 function velocityOf(hazard: Bullet | Hazard): Velocity {
@@ -210,13 +303,13 @@ function velocityOf(hazard: Bullet | Hazard): Velocity {
 
 function dangerFrom(enemy: Enemy, movement: Point): Danger {
   const { kind, x, y, course, act } = enemy;
-  const danger = { x, y, size: ENEMIES[kind].size, waitSteps: 0 };
+  const danger = { x, y, size: ENEMIES[kind].size, waitSteps: 0, isHereWhileWaiting: true };
   if (course.kind === 'homing') {
     return {
       ...danger,
       xPerStepPx: course.velocityXPxPerSecond * STEP_SECONDS,
       yPerStepPx: course.velocityYPxPerSecond * STEP_SECONDS,
-      chase: 'mite',
+      turn: 'mite',
     };
   }
   if (course.kind === 'lining' && act.step === 'warning') {
@@ -224,7 +317,7 @@ function dangerFrom(enemy: Enemy, movement: Point): Danger {
       ...danger,
       xPerStepPx: -NEEDLE.chargeSpeedPxPerSecond * STEP_SECONDS,
       yPerStepPx: 0,
-      chase: undefined,
+      turn: undefined,
       waitSteps: Math.round((NEEDLE.warningSeconds - act.seconds) / STEP_SECONDS),
     };
   }
@@ -232,7 +325,7 @@ function dangerFrom(enemy: Enemy, movement: Point): Danger {
     ...danger,
     xPerStepPx: movement.x,
     yPerStepPx: movement.y,
-    chase: course.kind === 'diving' ? 'diver' : undefined,
+    turn: course.kind === 'diving' ? 'diver' : undefined,
   };
 }
 
@@ -240,10 +333,13 @@ function dangerFrom(enemy: Enemy, movement: Point): Danger {
 function chooseDodge(
   player: Player,
   goal: Point,
-  allDangers: readonly Danger[],
+  { moving, beams }: Dangers,
   lookAheadSteps: number,
 ): Point | undefined {
-  const dangers = allDangers.filter((danger) => canMeet(player, danger, lookAheadSteps));
+  const dangers = {
+    moving: moving.filter((danger) => canMeet(player, danger, lookAheadSteps)),
+    beams: beams.filter(({ fromStep }) => fromStep < lookAheadSteps),
+  };
   const planned = safeSteps(player, dangers, lookAheadSteps, (at) => towards(at, goal));
   if (planned >= lookAheadSteps) return undefined;
 
@@ -262,7 +358,7 @@ function chooseDodge(
 function canMeet(player: Player, danger: Danger, steps: number): boolean {
   const touchingPx = (PLAYER.hitbox.widthPx + danger.size.widthPx) / 2;
   const speedPx =
-    danger.chase === 'mite'
+    danger.turn === 'mite'
       ? HOMING_MITE.speedPxPerSecond * STEP_SECONDS
       : Math.abs(danger.xPerStepPx);
   const closingPx = (STEP_PX + speedPx) * steps;
@@ -271,19 +367,31 @@ function canMeet(player: Player, danger: Danger, steps: number): boolean {
 
 function safeSteps(
   start: Player,
-  dangers: readonly Danger[],
+  { moving: startingDangers, beams }: Dangers,
   lookAheadSteps: number,
   chooseDirection: (at: Point) => Point,
 ): number {
   let at = start;
-  let moving = dangers;
+  let moving = startingDangers;
   for (let i = 0; i < lookAheadSteps; i++) {
     const { x, y } = chooseDirection(at);
     at = movePlayer(at, inputWith({ moveX: x, moveY: y }));
     moving = moving.map((danger) => moveDanger(danger, at));
-    if (moving.some((danger) => overlaps(at, PLAYER.hitbox, danger, danger.size))) return i;
+    if (moving.some((danger) => touches(at, danger))) return i;
+    if (beams.some((beam) => isLitAt(beam, i) && isInBeam(at, beam.line))) return i;
   }
   return lookAheadSteps;
+}
+
+function touches(player: Player, danger: Danger): boolean {
+  return (
+    (danger.waitSteps === 0 || danger.isHereWhileWaiting) &&
+    overlaps(player, PLAYER.hitbox, danger, danger.size)
+  );
+}
+
+function isLitAt({ fromStep, untilStep }: Beam, stepIndex: number): boolean {
+  return stepIndex >= fromStep && stepIndex < untilStep;
 }
 
 function moveDanger(danger: Danger, player: Point): Danger {
@@ -299,7 +407,7 @@ function moveDanger(danger: Danger, player: Point): Danger {
 }
 
 function turned(danger: Danger, player: Point): Pick<Danger, 'xPerStepPx' | 'yPerStepPx'> {
-  switch (danger.chase) {
+  switch (danger.turn) {
     case undefined:
       return danger;
     case 'diver': {
@@ -307,6 +415,11 @@ function turned(danger: Danger, player: Point): Pick<Danger, 'xPerStepPx' | 'yPe
       const yPerStepPx = Math.max(-limitPx, Math.min(limitPx, player.y - danger.y));
       return { xPerStepPx: danger.xPerStepPx, yPerStepPx };
     }
+    case 'shell':
+      return {
+        xPerStepPx: danger.xPerStepPx,
+        yPerStepPx: danger.yPerStepPx + SHELL.fallPxPerSecondSquared * STEP_SECONDS ** 2,
+      };
     case 'mite': {
       const velocity = {
         velocityXPxPerSecond: danger.xPerStepPx / STEP_SECONDS,

@@ -25,6 +25,9 @@ const V = 'diver';
 const B = 'bombardier';
 const O = 'brood';
 const K = 'bulwark';
+const L = 'lobber';
+const R = 'mirror';
+const W = 'warden';
 /** An empty place in a formation. */
 const _ = 'gap';
 
@@ -198,39 +201,36 @@ export const LEVELS: readonly Level[] = [
           flight('hook', [G, D, D, G], 0),
           flight('ribbon', lineOf(6, D), 3),
           flight('loop', [D, D, G, D, D], 8),
-          flight('hook', [G, D, D, G], 12),
         ],
         turretDelaysSeconds: [2, 6],
-        solos: [],
+        solos: [solo('dodger', 12, 170), solo('dodger', 13, 370)],
         fireIntervalSeconds: 1.1,
       },
       {
         rows: [
-          [G, _, _, _, V],
+          [G, _, _, _, L],
           [_, D, D, V, _],
           [_, _, G, _, _],
           [_, D, D, V, _],
-          [G, _, _, _, V],
+          [G, _, _, _, L],
         ],
-        flights: [
-          flight('crescent', lineOf(6, D), 5),
-        ],
+        flights: [],
         turretDelaysSeconds: [3, 8],
-        solos: [],
+        solos: [solo('snare', 4, 150), solo('snare', 9, 350)],
         fireIntervalSeconds: 1.2,
       },
       {
         rows: [
           [K, D, D, _],
-          [_, G, D, V],
+          [_, G, D, L],
           [K, D, D, _],
-          [_, G, D, V],
+          [_, G, D, L],
         ],
         flights: [
           mirrored(flight('ribbon', lineOf(6, V), 5)),
         ],
         turretDelaysSeconds: [1, 2, 8],
-        solos: [],
+        solos: [solo('snare', 8, 200), solo('dodger', 12, 300)],
         fireIntervalSeconds: 1.1,
       },
     ],
@@ -248,18 +248,17 @@ export const LEVELS: readonly Level[] = [
         flights: [
           flight('ribbon', lineOf(6, D), 0),
           mirrored(flight('ribbon', lineOf(6, D), 1.5)),
-          flight('crescent', [G, D, G, D, G], 7),
           mirrored(flight('loop', lineOf(5, V), 11)),
         ],
         turretDelaysSeconds: [3, 6],
-        solos: [],
+        solos: [solo('sniper', 6, 150), solo('sniper', 9, 380)],
         fireIntervalSeconds: 1.1,
       },
       {
         rows: [
-          [V, D, _, D, V],
-          [_, G, D, G, _],
-          [V, D, _, D, V],
+          [G, D, _, D, V],
+          [_, _, _, W, _],
+          [G, D, _, D, V],
         ],
         flights: [
           flight('hook', [D, G, G, D], 4),
@@ -271,30 +270,29 @@ export const LEVELS: readonly Level[] = [
       },
       {
         rows: [
-          [G, D, V, _],
+          [R, D, V, _],
           [_, G, D, V],
           [G, D, V, _],
           [_, G, D, V],
-          [G, D, V, _],
+          [R, D, V, _],
         ],
         flights: [],
         turretDelaysSeconds: [1, 3, 5, 7],
-        solos: [],
+        solos: [solo('mender', 3, 200)],
         fireIntervalSeconds: 1,
       },
       {
         rows: [
-          [G, _, D, V],
-          [_, G, D, _],
-          [G, _, D, V],
+          [G, D, _, V],
+          [_, _, W, _],
+          [R, D, _, V],
         ],
         flights: [
           flight('loop', lineOf(6, D), 3),
-          mirrored(flight('loop', lineOf(6, D), 6)),
           flight('crescent', lineOf(4, V), 12),
         ],
         turretDelaysSeconds: [2, 8],
-        solos: [],
+        solos: [solo('mender', 5, 250), solo('sniper', 8, 130), solo('sniper', 10, 400)],
         fireIntervalSeconds: 1,
       },
     ],

@@ -166,6 +166,20 @@ describe('the whole mix never clips', () => {
     expect(peak).toBeLessThanOrEqual(1);
   }, TIMEOUT_MS);
 
+  it('in the waves with webs, snipers and menders', () => {
+    // Webs rarely catch a player and menders rarely live to do their work, so these seeds are chosen.
+    const games = [
+      measure({ kind: 'wave', waveIndex: 2 }, 'arc', SKILLS.average, 2, 2),
+      measure({ kind: 'wave', waveIndex: 2 }, 'trident', SKILLS.strong, 3, 3),
+      measure({ kind: 'wave', waveIndex: 3 }, 'pulse', SKILLS.strong, 1, 3),
+    ];
+    const heard = games.flatMap((game) => [...game.heard]);
+    expect(heard).toEqual(
+      expect.arrayContaining(['webCaught', 'enemyBeamFired', 'enemyMended', 'shotBlocked']),
+    );
+    for (const { peak } of games) expect(peak).toBeLessThanOrEqual(1);
+  }, TIMEOUT_MS);
+
   it.each(WEAPON_ORDER)('in the boss fight, to its end, with %s', (weapon) => {
     // The boss does nothing at random, so other seeds give almost the same fight.
     const { peak, heard, end } = measure({ kind: 'boss' }, weapon, SKILLS.strong, 1);

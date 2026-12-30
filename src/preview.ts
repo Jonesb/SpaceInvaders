@@ -260,9 +260,16 @@ function climbAndDive(stepIndex: number): Input {
   return Math.floor(stepIndex / 60) % 2 === 0 ? CLIMB : DIVE;
 }
 
-/** Waits for the line of a needle to show, and then steps aside. */
+/** Waits for the line of a needle, or for a sniper to lock its aim, and then steps aside. */
 function stepAside(stepIndex: number): Input {
   return stepIndex >= 125 && stepIndex < 140 ? CLIMB : IDLE;
+}
+
+/** Leaves every ship that has entered with one hit of health, to give a mender some work. */
+function damaged(state: GameState): GameState {
+  if (state.kind !== 'playing') return state;
+  const enemies = state.run.enemies.map((enemy) => ({ ...enemy, health: 1 }));
+  return { kind: 'playing', run: { ...state.run, enemies } };
 }
 
 const betweenWaves: GameState = {
@@ -401,6 +408,74 @@ const moments: readonly Moment[] = [
     inputAt: () => FIRE,
     stillStep: toSteps(4.4),
     replaySteps: toSteps(8),
+  },
+  {
+    name: 'Lobber',
+    start: customWave({ rows: [['lobber', 'gap', 'gap', 'gap']] }),
+    inputAt: () => IDLE,
+    // The first shell is on its way down.
+    stillStep: toSteps(4.7),
+    replaySteps: toSteps(9),
+  },
+  {
+    name: 'Dodger',
+    start: customWave({ solos: [{ kind: 'dodger', delaySeconds: 0, yPx: 288 }] }, 288),
+    // One shot at a time, so that it can jump away from each.
+    inputAt: (stepIndex) => (stepIndex % 100 === 60 ? FIRE : IDLE),
+    stillStep: 109,
+    replaySteps: toSteps(8),
+  },
+  {
+    name: 'Snare',
+    start: customWave({ solos: [{ kind: 'snare', delaySeconds: 0, yPx: 200 }] }, 288),
+    inputAt: () => IDLE,
+    // A web has caught the ship, and the next one is on its way.
+    stillStep: toSteps(6.6),
+    replaySteps: toSteps(10),
+  },
+  {
+    name: 'Sniper',
+    start: customWave({ solos: [{ kind: 'sniper', delaySeconds: 0, yPx: 200 }] }, 288),
+    inputAt: stepAside,
+    stillStep: toSteps(2.6),
+    replaySteps: toSteps(7),
+  },
+  {
+    name: 'Mirror',
+    start: customWave({ rows: [['mirror', 'gap', 'gap', 'gap']] }, 288),
+    // It waits for its first shots to come back, and fires again once the shell opens.
+    inputAt: (stepIndex) => (stepIndex < 90 || stepIndex >= 240 ? FIRE : IDLE),
+    stillStep: toSteps(1.6),
+    replaySteps: toSteps(8),
+  },
+  {
+    name: 'Warden',
+    start: customWave(
+      {
+        rows: [
+          ['drone', 'gap', 'gap', 'drone'],
+          ['gap', 'gap', 'warden', 'gap'],
+          ['drone', 'gap', 'gap', 'drone'],
+        ],
+      },
+      288,
+    ),
+    // The shots reach the warden through the gap in front of it, and then all the shields are gone.
+    inputAt: (stepIndex) => (stepIndex < 25 ? IDLE : FIRE),
+    stillStep: toSteps(1.25),
+    replaySteps: toSteps(5),
+  },
+  {
+    name: 'Mender',
+    start: damaged(
+      customWave({
+        rows: [['bulwark', 'gap', 'gap', 'gap'], ['bulwark', 'gap', 'gap', 'gap']],
+        solos: [{ kind: 'mender', delaySeconds: 0, yPx: 200 }],
+      }),
+    ),
+    inputAt: () => IDLE,
+    stillStep: toSteps(4.4),
+    replaySteps: toSteps(10),
   },
 ];
 

@@ -71,6 +71,13 @@ describe('the levels', () => {
     ['layer', 2],
     ['phantom', 2],
     ['bulwark', 3],
+    ['lobber', 3],
+    ['dodger', 3],
+    ['snare', 3],
+    ['sniper', 4],
+    ['mirror', 4],
+    ['warden', 4],
+    ['mender', 4],
   ] as const)('first show a %s in level %i', (kind, levelNumber) => {
     const isInLevel = LEVELS.map((level) =>
       level.waves.some((wave) => {
@@ -79,6 +86,13 @@ describe('the levels', () => {
       }),
     );
     expect(isInLevel.indexOf(true) + 1).toBe(levelNumber);
+  });
+
+  it('have the planned number of ships in the waves of levels 3 and 4', () => {
+    expect(LEVELS.slice(2, 4).map((level) => level.waves.map(shipCount))).toEqual([
+      [10, 17, 13, 20],
+      [19, 17, 16, 20],
+    ]);
   });
 
   it('count formation ships, flying ships, ships on their own and turrets as enemies', () => {
