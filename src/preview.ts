@@ -358,6 +358,44 @@ const moments: readonly Moment[] = [
     replaySteps: toSteps(5),
   },
   {
+    name: 'Mite',
+    start: customWave({ solos: [{ kind: 'mite', delaySeconds: 0, yPx: 240 }] }),
+    // Each mite flies at where the ship was, so a ship that keeps moving shows the most.
+    inputAt: climbAndDive,
+    stillStep: toSteps(4.4),
+    replaySteps: toSteps(10),
+  },
+  {
+    name: 'Skipper',
+    start: customWave({ solos: [{ kind: 'skipper', delaySeconds: 0, yPx: 270 }] }),
+    inputAt: () => IDLE,
+    // In the middle of the third jump, with the bullet of the second still in flight.
+    stillStep: 178,
+    replaySteps: toSteps(8),
+  },
+  {
+    name: 'Pinwheel',
+    start: customWave({ solos: [{ kind: 'pinwheel', delaySeconds: 0, yPx: 240 }] }),
+    inputAt: () => IDLE,
+    stillStep: toSteps(4.5),
+    replaySteps: toSteps(9),
+  },
+  {
+    name: 'Layer',
+    start: customWave({ solos: [{ kind: 'layer', delaySeconds: 0, yPx: 250 }] }),
+    inputAt: () => IDLE,
+    // Just after the first mine has burst, while the second is about to.
+    stillStep: toSteps(6.7),
+    replaySteps: toSteps(12),
+  },
+  {
+    name: 'Phantom',
+    start: customWave({ solos: [{ kind: 'phantom', delaySeconds: 0, yPx: 200 }] }),
+    inputAt: () => IDLE,
+    stillStep: toSteps(1.3),
+    replaySteps: toSteps(8),
+  },
+  {
     name: 'Bulwark',
     start: customWave({ rows: [['bulwark', 'gap', 'gap', 'gap']] }, 288),
     inputAt: () => FIRE,

@@ -30,7 +30,7 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 | Music on or off | M |
 | Sound effects on or off | N |
 
-- You have three lives. A bullet, an enemy or the carrier's hull costs one.
+- You have three lives. A bullet, a mine, an enemy or the carrier's hull costs one.
 - The game is over at once if a ship still in formation reaches the defence line, however many lives you have left. Only ships in formation count, so divers that have left it, and every enemy outside it, can pass.
 - The beam needs a full second of charge and goes through every enemy in its path, though it can't hurt one behind a shut plate. It works with every weapon selected, but you can't fire a weapon while charging.
 - Only the glowing core on the carrier's left side takes damage.
@@ -40,8 +40,8 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 
 | Level | Place | New enemies | Formations march | The carrier fires |
 | :- | :- | :- | :- | :- |
-| 1 | Ringed planet | Drone, Gunner, Diver, Turret, Needle, Bombardier | At normal speed | A fan of 5 bullets |
-| 2 | Magenta nebula | Brood | 5% faster | A narrow fan of 3 |
+| 1 | Ringed planet | Drone, Gunner, Diver, Turret, Mite, Skipper, Needle, Bombardier | At normal speed | A fan of 5 bullets |
+| 2 | Magenta nebula | Brood, Pinwheel, Layer, Phantom | 5% faster | A narrow fan of 3 |
 | 3 | Ice belt | Bulwark | 10% faster | A wide fan of 7 |
 | 4 | Broken moon | None | 15% faster | A fan of 4, while it drifts fastest |
 | 5 | Dark star | None | 20% faster | The widest fan, of 6 |
@@ -64,7 +64,7 @@ The summary after each level adds up to 3,000 points for each of these:
 - Shots at the carrier and between waves don't count towards accuracy. One press counts as one shot, even with Trident.
 - Time includes the carrier, but stops while the game is paused.
 - Enemies that leave without being destroyed count as missed, and so do mites from a Brood that get away.
-- A shot that a Bulwark's plate stops counts as a miss.
+- A shot that a Bulwark's plate stops counts as a miss. One that destroys a mine counts as a hit.
 
 ## Enemies
 
@@ -77,7 +77,11 @@ The summary after each level adds up to 3,000 points for each of these:
 | Needle | 1 | 180 | Matches your height, shows its path for half a second, then charges along it. Never fires |
 | Bombardier | 3 | 250 | Swells up, then sprays 5 bullets |
 | Brood | 3 | 200 | Fires straight ahead, and lets out three mites when it is destroyed |
-| Mite | 1 | 50 | Curves towards you |
+| Mite | 1 | 50 | Circles in a cloud of eight. Then they leave one at a time and fly at where you were. The ones from a Brood curve towards you |
+| Skipper | 1 | 120 | Sits still, jumps up or down and forward, and fires straight ahead as it lands |
+| Pinwheel | 4 | 350 | Spins out two spiral arms of bullets, then rests for about a second |
+| Layer | 2 | 250 | Crosses in a slow wave and leaves a mine every second |
+| Phantom | 2 | 250 | Fires two aimed bullets, fades out and moves unseen. Nothing can hit it while it is hidden |
 | Bulwark | 3 | 350 | Opens its plate to fire 3 aimed bullets, and can't be hurt while the plate is shut |
 
 - **Flying groups** follow a curved path in single file, and leave if you don't shoot them. Only gunners fire in flight.
@@ -86,7 +90,13 @@ The summary after each level adds up to 3,000 points for each of these:
 - **Bombardiers** are easiest to dodge from far away, where the gaps between the bullets are wide, or from very close.
 - **Broods** are best destroyed at long range, so that you have time for the mites. The splash of a Burst shell can catch all three.
 - **Bulwarks** stop every weapon while their plate is shut. The rail gun and the beam still fly on to whatever is behind, and a Seeker looks for another target.
-- A wave ends when everything in it has been destroyed or has left.
+- **Mite clouds** miss a player who keeps moving in a wide arc. Trident thins one out before it breaks up.
+- **Skippers** are easiest to hit while they sit. If you miss, change your height before one lands.
+- **Pinwheels** ignore where you are. Move around one in the direction of its spiral, and attack while it rests.
+- **Mines** blink for 0.7 s when you come near or after 4.5 s, and then burst into 6 bullets. One hit destroys a mine before it bursts, for no points.
+- **Phantoms** leave a faint shimmer while they are hidden. Follow it, and be level with one when it returns. A hidden phantom can't hurt you, and a Seeker ignores it.
+- A Pinwheel or a Phantom leaves after 24 seconds.
+- A wave ends when everything in it has been destroyed or has left. It doesn't wait for mines.
 
 ## Weapons
 
@@ -110,7 +120,7 @@ You start with Pulse. Destroyed enemies sometimes leave one of the other five. Y
 
 Each destroyed enemy has a 4% chance of leaving a shield, however well you shoot. It is a round orb, and you collect it by flying into it before it drifts off the left edge.
 
-- For 6 seconds, bullets, enemies and the carrier's hull can't cost you a life. You can still fire and charge the beam.
+- For 6 seconds, bullets, mines, enemies and the carrier's hull can't cost you a life. You can still fire and charge the beam.
 - The bubble around your ship blinks for the last 2 seconds.
 - Enemies pass through you unharmed.
 - The game is still over if a ship in formation reaches the defence line.

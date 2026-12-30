@@ -16,8 +16,9 @@ To add or change a dependency, use npm 10.9.4: `npx --yes npm@10.9.4 install <pa
 - `src/game/levels.ts`: the five levels as data. Each has a place, four waves, a march speed and a carrier attack.
 - `src/game/flight.ts`: the paths of flying groups, made of lines and arcs. A ship stores only how far along its path it is.
 - `src/game/formation.ts`: moves formations, divers, flying groups and turrets.
-- `src/game/solos.ts`: applies the rules of every other kind of enemy, from one file for each role: `swarm.ts`, `shooters.ts` and `defenders.ts`. `act` is the step of an enemy's own cycle. Enemies in a formation use it only to attack.
-- `src/game/defenders.ts`: `defenceOf` says whether an enemy can be hurt now. The rules for shots and the simulated players both ask it.
+- `src/game/solos.ts`: applies the rules of every other kind of enemy, from one file for each role: `swarm.ts`, `shooters.ts`, `defenders.ts` and `tricksters.ts`. `courses.ts` holds the movement that they share. `act` is the step of an enemy's own cycle. Enemies in a formation use it only to attack.
+- `src/game/hazards.ts`: what enemies leave behind that bursts by itself. Mines are projectiles and not enemies, so no wave waits for them.
+- `src/game/defenders.ts`: `defenceOf` says whether an enemy can be hurt now. The rules for shots, the rules for touching the player and the simulated players all ask it.
 - `src/game/summary.ts`: the bonuses at the end of a level. The rules add them and the renderer shows them, both from this one function.
 - `src/game/config.ts`: every other tuning number, with its unit in the name.
 - `src/audio`: the music and sound effects. `soundtrack.ts` chooses them from events and state, `jukebox.ts` makes every other decision, and only `webAudio.ts` uses Web Audio. Like the drawing, it never changes the game.

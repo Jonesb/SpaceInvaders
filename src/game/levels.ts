@@ -75,11 +75,15 @@ export const LEVELS: readonly Level[] = [
         rows: [],
         flights: [
           flight('ribbon', lineOf(6, D), 0),
-          flight('loop', [D, D, G, D, D], 4),
-          mirrored(flight('ribbon', lineOf(6, D), 9)),
+          flight('loop', [D, D, G, D, D], 5),
         ],
         turretDelaysSeconds: [2],
-        solos: [],
+        solos: [
+          solo('skipper', 3, 170),
+          solo('skipper', 3.3, 270),
+          solo('skipper', 3.6, 370),
+          solo('mite', 10, 240),
+        ],
         fireIntervalSeconds: 1.1,
       },
       {
@@ -123,10 +127,9 @@ export const LEVELS: readonly Level[] = [
         flights: [
           flight('crescent', [D, D, V, D, D], 0),
           mirrored(flight('crescent', [D, D, V, D, D], 3)),
-          flight('loop', lineOf(6, V), 8),
         ],
         turretDelaysSeconds: [1],
-        solos: [],
+        solos: [solo('layer', 6, 200), solo('layer', 10, 340)],
         fireIntervalSeconds: 1.2,
       },
       {
@@ -150,10 +153,9 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [
           flight('ribbon', lineOf(8, D), 3),
-          flight('hook', lineOf(4, V), 8),
         ],
         turretDelaysSeconds: [3],
-        solos: [],
+        solos: [solo('pinwheel', 6, 200), solo('pinwheel', 12, 380)],
         fireIntervalSeconds: 1.1,
       },
       {
@@ -163,11 +165,9 @@ export const LEVELS: readonly Level[] = [
           [D, V, _, D, V],
           [_, D, O, D, _],
         ],
-        flights: [
-          mirrored(flight('loop', lineOf(5, D), 6)),
-        ],
+        flights: [],
         turretDelaysSeconds: [2, 4, 9],
-        solos: [],
+        solos: [solo('phantom', 5, 170), solo('phantom', 6, 370)],
         fireIntervalSeconds: 1.1,
       },
     ],

@@ -1,14 +1,15 @@
 import { bossCore } from './boss';
 import { overlaps } from './collisions';
-import { BOSS, DIVE, ENEMIES, HOMING_MITE, NEEDLE, PLAYER, STEP_SECONDS, WEAPONS } from './config';
+import { BOSS, DIVE, ENEMIES, HOMING_MITE, MINE, NEEDLE, PLAYER, STEP_SECONDS, WEAPONS } from './config';
 import type { SizePx } from './config';
 import { defenceOf } from './defenders';
 import { movePlayer } from './player';
-import { projectileSize } from './projectiles';
+import { isPlayerShot, projectileSize } from './projectiles';
+import type { Velocity } from './projectiles';
 import { nextRandom } from './rng';
 import { steerMite } from './swarm';
 import { inputWith } from './testHelpers';
-import type { Enemy, Input, Player, Point, Run, WeaponKind } from './types';
+import type { Bullet, Enemy, Input, Mine, Player, Point, Run, WeaponKind } from './types';
 
 export interface Skill {
   readonly aimIntervalSteps: number;
@@ -178,15 +179,18 @@ function towards(from: Point, goal: Point): Point {
 }
 
 function dangersIn(run: Run, previous: Run | undefined): Danger[] {
-  const dangers = run.enemies.map((enemy) => dangerFrom(enemy, movementOf(enemy, previous)));
+  const dangers = run.enemies
+    .filter((enemy) => defenceOf(enemy) !== 'hidden')
+    .map((enemy) => dangerFrom(enemy, movementOf(enemy, previous)));
   for (const projectile of run.projectiles) {
-    if (projectile.kind !== 'bullet') continue;
+    if (isPlayerShot(projectile)) continue;
+    const { velocityXPxPerSecond, velocityYPxPerSecond } = velocityOf(projectile);
     dangers.push({
       x: projectile.x,
       y: projectile.y,
       size: projectileSize(projectile),
-      xPerStepPx: projectile.velocityXPxPerSecond * STEP_SECONDS,
-      yPerStepPx: projectile.velocityYPxPerSecond * STEP_SECONDS,
+      xPerStepPx: velocityXPxPerSecond * STEP_SECONDS,
+      yPerStepPx: velocityYPxPerSecond * STEP_SECONDS,
       chase: undefined,
       waitSteps: 0,
     });
@@ -196,6 +200,12 @@ function dangersIn(run: Run, previous: Run | undefined): Danger[] {
     dangers.push({ x, y, size: BOSS.hull, xPerStepPx: 0, yPerStepPx: 0, chase: undefined, waitSteps: 0 });
   }
   return dangers;
+}
+
+function velocityOf(hazard: Bullet | Mine): Velocity {
+  return hazard.kind === 'mine'
+    ? { velocityXPxPerSecond: -MINE.driftSpeedPxPerSecond, velocityYPxPerSecond: 0 }
+    : hazard;
 }
 
 function dangerFrom(enemy: Enemy, movement: Point): Danger {

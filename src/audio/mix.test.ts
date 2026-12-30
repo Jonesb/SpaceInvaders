@@ -106,12 +106,18 @@ interface Measurement {
 }
 
 /** Plays with one weapon to the end of the phase, giving the weapon back after every lost life. */
-function measure(next: NextPhase, weapon: WeaponKind, skill: Skill, seed: number): Measurement {
+function measure(
+  next: NextPhase,
+  weapon: WeaponKind,
+  skill: Skill,
+  seed: number,
+  levelIndex = 0,
+): Measurement {
   const meter = createMeter();
   const jukebox = createJukebox(meter.output);
   const chooseInput = createInputs(skill, seed);
   const arsenal = { owned: WEAPON_ORDER, selected: weapon };
-  const start = createRun(seed);
+  const start = createRun(seed, levelIndex);
   // The arc reaches only a short way, so its ship starts close to the enemies.
   const player = { ...start.player, x: weapon === 'arc' ? 420 : start.player.x };
   let state: GameState = {
@@ -152,6 +158,12 @@ describe('the whole mix never clips', () => {
     const heard = games.flatMap((game) => [...game.heard]);
     expect(heard).toEqual(expect.arrayContaining([weapon, 'beam', 'explosion', 'shieldCollected']));
     for (const { peak } of games) expect(peak).toBeLessThanOrEqual(1);
+  }, TIMEOUT_MS);
+
+  it('in the wave with mines', () => {
+    const { peak, heard } = measure({ kind: 'wave', waveIndex: 0 }, 'pulse', SKILLS.strong, 1, 1);
+    expect([...heard]).toEqual(expect.arrayContaining(['ringBurst', 'enemyWarning', 'explosion']));
+    expect(peak).toBeLessThanOrEqual(1);
   }, TIMEOUT_MS);
 
   it.each(WEAPON_ORDER)('in the boss fight, to its end, with %s', (weapon) => {
