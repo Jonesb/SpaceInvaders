@@ -1,8 +1,8 @@
 import { addWeapon } from './arsenal';
 import { overlaps } from './collisions';
-import { PICKUP, PLAYER, STEP_SECONDS, WEAPON_ORDER } from './config';
+import { PICKUP, PLAYER, SHIELD, STEP_SECONDS, WEAPON_ORDER } from './config';
 import { nextRandom } from './rng';
-import type { Arsenal, Enemy, GameEvent, Performance, Pickup, Point, WeaponKind } from './types';
+import type { Arsenal, Enemy, GameEvent, Performance, Pickup, Player, WeaponKind } from './types';
 
 /** The chance that a destroyed enemy leaves a weapon. It takes both accuracy and speed. */
 export function dropChance({ hitRate, killSpeed }: Performance): number {
@@ -20,6 +20,7 @@ export function movePickups(pickups: readonly Pickup[]): Pickup[] {
 
 export interface Collection {
   readonly pickups: readonly Pickup[];
+  readonly player: Player;
   readonly arsenal: Arsenal;
   readonly events: readonly GameEvent[];
 }
@@ -27,17 +28,24 @@ export interface Collection {
 /** Any part of the drawn ship can catch a pickup, not just its small hitbox. */
 export function collectPickups(scene: {
   readonly pickups: readonly Pickup[];
-  readonly player: Point;
+  readonly player: Player;
   readonly arsenal: Arsenal;
 }): Collection {
   const isCaught = (pickup: Pickup): boolean =>
     overlaps(scene.player, PLAYER.drawing, pickup, PICKUP.size);
-  const caught = scene.pickups.filter(isCaught);
-  return {
-    pickups: scene.pickups.filter((pickup) => !isCaught(pickup)),
-    arsenal: caught.reduce((arsenal, { weapon }) => addWeapon(arsenal, weapon), scene.arsenal),
-    events: caught.map(({ x, y, weapon }) => ({ kind: 'weaponCollected', x, y, weapon })),
-  };
+  let { player, arsenal } = scene;
+  const events: GameEvent[] = [];
+  for (const pickup of scene.pickups.filter(isCaught)) {
+    const { x, y } = pickup;
+    if (pickup.kind === 'weapon') {
+      arsenal = addWeapon(arsenal, pickup.weapon);
+      events.push({ kind: 'weaponCollected', x, y, weapon: pickup.weapon });
+    } else {
+      player = { ...player, shieldSeconds: SHIELD.activeSeconds };
+      events.push({ kind: 'shieldCollected', x, y });
+    }
+  }
+  return { pickups: scene.pickups.filter((pickup) => !isCaught(pickup)), player, arsenal, events };
 }
 
 export interface DropRoll {
@@ -46,8 +54,8 @@ export interface DropRoll {
 }
 
 /**
- * Rolls once for each destroyed enemy. Only one pickup can be on the field at a time, and it is
- * always a weapon that the player doesn't hold.
+ * Rolls once for each destroyed enemy. Only one weapon can be on the field at a time, and it is
+ * always one that the player doesn't hold.
  */
 export function rollForPickup(
   scene: DropRoll & {
@@ -59,7 +67,7 @@ export function rollForPickup(
   const missing = WEAPON_ORDER.filter((weapon) => !scene.owned.includes(weapon));
   let { pickups, seed } = scene;
   for (const { x, y } of scene.destroyed) {
-    if (pickups.length > 0 || missing.length === 0) break;
+    if (missing.length === 0 || pickups.some(({ kind }) => kind === 'weapon')) break;
     const roll = nextRandom(seed);
     seed = roll.nextSeed;
     if (roll.value >= dropChance(scene.performance)) continue;
@@ -67,7 +75,25 @@ export function rollForPickup(
     const choice = nextRandom(seed);
     seed = choice.nextSeed;
     const weapon = missing[Math.floor(choice.value * missing.length)];
-    if (weapon !== undefined) pickups = [{ x, y, weapon }];
+    if (weapon !== undefined) pickups = [...pickups, { kind: 'weapon', x, y, weapon }];
+  }
+  return { pickups, seed };
+}
+
+/**
+ * Rolls once for each destroyed enemy, at the same chance for every player. Only one shield can be
+ * on the field at a time, and none drops while the player has one active.
+ */
+export function rollForShield(
+  scene: DropRoll & { readonly destroyed: readonly Enemy[]; readonly isShielded: boolean },
+): DropRoll {
+  let { pickups, seed } = scene;
+  if (scene.isShielded) return { pickups, seed };
+  for (const { x, y } of scene.destroyed) {
+    if (pickups.some(({ kind }) => kind === 'shield')) break;
+    const roll = nextRandom(seed);
+    seed = roll.nextSeed;
+    if (roll.value < SHIELD.dropChance) pickups = [...pickups, { kind: 'shield', x, y }];
   }
   return { pickups, seed };
 }

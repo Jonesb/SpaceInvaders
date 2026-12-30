@@ -33,6 +33,7 @@ function effectFor(event: GameEvent): EffectName {
     case 'shellBurst':
     case 'explosion':
     case 'weaponCollected':
+    case 'shieldCollected':
     case 'playerLost':
     case 'waveStarted':
     case 'bossArrived':

@@ -21,6 +21,7 @@ const EFFECT_LIMITS = {
   coreHit: [0.08, 0.13],
   coreHitBeam: [0.45, 0.3],
   weaponCollected: [0.4, 0.25],
+  shieldCollected: [0.5, 0.22],
   playerLost: [0.9, 0.36],
   waveStarted: [0.35, 0.2],
   bossArrived: [1.6, 0.28],

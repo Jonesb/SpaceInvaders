@@ -37,6 +37,7 @@ describe('effects', () => {
     [{ kind: 'coreHit', ...at, by: 'shot' }, 'coreHit'],
     [{ kind: 'coreHit', ...at, by: 'beam' }, 'coreHitBeam'],
     [{ kind: 'weaponCollected', ...at, weapon: 'arc' }, 'weaponCollected'],
+    [{ kind: 'shieldCollected', ...at }, 'shieldCollected'],
     [{ kind: 'playerLost', ...at }, 'playerLost'],
     [{ kind: 'waveStarted', waveIndex: 0 }, 'waveStarted'],
     [{ kind: 'bossArrived' }, 'bossArrived'],

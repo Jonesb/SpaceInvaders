@@ -73,6 +73,14 @@ describe('collecting a weapon', () => {
   });
 });
 
+describe('collecting a shield', () => {
+  it('is one ring, wider than the one for a weapon, with no flash', () => {
+    const collected: GameEvent = { kind: 'shieldCollected', x: 300, y: 200 };
+    const { particles } = advanceEffects(NO_EFFECTS, [collected], STEP_SECONDS);
+    expect(particles).toMatchObject([{ kind: 'ring', x: 300, y: 200, sizePx: 60 }]);
+  });
+});
+
 const shotHit: GameEvent = { kind: 'coreHit', x: 720, y: 290, by: 'shot' };
 const beamHit: GameEvent = { kind: 'coreHit', x: 720, y: 290, by: 'beam' };
 const angered: GameEvent = { kind: 'bossAngered', x: 734, y: 288 };

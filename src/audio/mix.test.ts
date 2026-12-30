@@ -147,7 +147,7 @@ describe('the whole mix never clips', () => {
       [1, 2].map((seed) => measure({ kind: 'wave', waveIndex: 3 }, weapon, skill, seed)),
     );
     const heard = games.flatMap((game) => [...game.heard]);
-    expect(heard).toEqual(expect.arrayContaining([weapon, 'beam', 'explosion']));
+    expect(heard).toEqual(expect.arrayContaining([weapon, 'beam', 'explosion', 'shieldCollected']));
     for (const { peak } of games) expect(peak).toBeLessThanOrEqual(1);
   }, TIMEOUT_MS);
 

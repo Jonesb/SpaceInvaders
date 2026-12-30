@@ -1,5 +1,6 @@
 import { BEAM, ENEMIES, PLAYER, WEAPONS } from './config';
 import type { SizePx } from './config';
+import { canBeHurt } from './player';
 import { projectileSize } from './projectiles';
 import type { Enemy, GameEvent, Player, Point, Projectile } from './types';
 
@@ -100,7 +101,7 @@ export function isPlayerHit(
   enemies: readonly Enemy[],
   projectiles: readonly Projectile[],
 ): boolean {
-  if (player.invulnerableSeconds > 0) return false;
+  if (!canBeHurt(player)) return false;
   return (
     enemies.some((enemy) => overlaps(player, PLAYER.hitbox, enemy, ENEMIES[enemy.kind].size)) ||
     projectiles.some(

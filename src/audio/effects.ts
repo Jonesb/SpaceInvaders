@@ -10,6 +10,7 @@ export interface Effect {
 
 const NOTE_HZ = {
   aSharp3: 233.08,
+  d4: 293.66,
   e4: 329.63,
   a4: 440,
   d5: 587.33,
@@ -153,6 +154,21 @@ export const EFFECTS = {
       seconds: i === 3 ? 0.19 : 0.1,
       level: 1,
       decayPerSecond: 10,
+    })),
+  },
+  /** One soft chord that swells and shimmers, where a weapon is a run of separate notes. */
+  shieldCollected: {
+    seconds: 0.5,
+    peak: 0.22,
+    voices: [NOTE_HZ.d4, NOTE_HZ.a4, NOTE_HZ.d5].map((pitchHz): Voice => ({
+      kind: 'tone',
+      wave: 'sine',
+      pitchesHz: [pitchHz],
+      wobble: { timesPerSecond: 9, pitchShare: 0.015 },
+      seconds: 0.5,
+      level: 1,
+      attackSeconds: 0.12,
+      releaseSeconds: 0.25,
     })),
   },
   playerLost: {

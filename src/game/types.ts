@@ -23,7 +23,10 @@ export interface Input {
 export interface Player extends Point {
   readonly shotCooldownSeconds: number;
   readonly chargedSeconds: number;
+  /** Set after losing a life. */
   readonly invulnerableSeconds: number;
+  /** Set by collecting a shield. */
+  readonly shieldSeconds: number;
 }
 
 export type EnemyKind = 'drone' | 'gunner' | 'diver';
@@ -46,12 +49,13 @@ export interface Arsenal {
   readonly selected: WeaponKind;
 }
 
-/** A weapon left by a destroyed enemy, drifting left until it is caught or lost. */
-export interface Pickup extends Point {
-  readonly weapon: WeaponKind;
-}
+export type WeaponPickup = Point & { readonly kind: 'weapon'; readonly weapon: WeaponKind };
+export type ShieldPickup = Point & { readonly kind: 'shield' };
 
-/** How well the player has been shooting. It decides how likely a pickup is. */
+/** Left by a destroyed enemy, and drifts left until it is caught or lost. */
+export type Pickup = WeaponPickup | ShieldPickup;
+
+/** How well the player has been shooting. It decides how likely a weapon pickup is. */
 export interface Performance {
   /** Running average from 0 to 1 of trigger pulls that hit an enemy. */
   readonly hitRate: number;
@@ -180,6 +184,7 @@ export type GameEvent =
       readonly y: number;
       readonly weapon: WeaponKind;
     }
+  | { readonly kind: 'shieldCollected'; readonly x: number; readonly y: number }
   | { readonly kind: 'playerLost'; readonly x: number; readonly y: number }
   | { readonly kind: 'waveStarted'; readonly waveIndex: number }
   | { readonly kind: 'bossArrived' }

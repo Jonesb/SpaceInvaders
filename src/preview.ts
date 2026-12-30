@@ -1,5 +1,5 @@
 import { createBoss } from './game/boss';
-import { BOSS, STEP_SECONDS, WEAPON_ORDER } from './game/config';
+import { BOSS, SHIELD, STEP_SECONDS, WEAPON_ORDER } from './game/config';
 import { createPlayer } from './game/player';
 import { createRun, createTitle, pause, step } from './game/step';
 import type { GameState, Input, NextPhase, Player, Run, WeaponKind } from './game/types';
@@ -102,11 +102,28 @@ const allPickups = runBefore(
   { kind: 'wave', waveIndex: 1 },
   {
     pickups: WEAPON_ORDER.filter((weapon) => weapon !== 'pulse').map((weapon, i) => ({
+      kind: 'weapon',
       weapon,
       x: 560 + (i % 2) * 90,
       y: 120 + i * 84,
     })),
   },
+);
+
+/** A shield beside a weapon, so that the two are easy to compare. */
+const shieldPickup = runBefore(
+  { kind: 'wave', waveIndex: 1 },
+  {
+    pickups: [
+      { kind: 'shield', x: 560, y: 240 },
+      { kind: 'weapon', weapon: 'arc', x: 560, y: 320 },
+    ],
+  },
+);
+
+const shielded = runBefore(
+  { kind: 'wave', waveIndex: 1 },
+  { player: { ...createPlayer(), shieldSeconds: SHIELD.activeSeconds } },
 );
 
 /** A boss fight with the player in line with the core, so that the first shot or beam hits it. */
@@ -159,6 +176,10 @@ const screens: readonly Screen[] = [
   playFrom('Full charge', runBefore({ kind: 'wave', waveIndex: 0 }), CHARGE, 1.8),
   ...WEAPON_ORDER.map(firing),
   playFrom('All pickups', allPickups, IDLE, 2),
+  playFrom('Shield pickup', shieldPickup, IDLE, 2),
+  playFrom('Shield', shielded, FIRE, 2.4),
+  // 0.6 s before the end, which is between two gaps in the blinking.
+  playFrom('Shield running out', shielded, FIRE, 5.4),
   playFrom('Boss cut-in', toBoss, IDLE, 0.9),
   playFrom('Boss', toBoss, FIRE, 4.6),
   playFrom(

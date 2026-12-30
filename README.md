@@ -49,10 +49,20 @@ You start with Pulse. Destroyed enemies sometimes leave one of the other five, a
 | Burst | 4 | Also does 1 damage to enemies near the one it hits | Weak against scattered enemies |
 | Arc | 3 | Wide, and fires quickly | Reaches only a short way, so you must get close |
 
-- **Earning pickups:** the chance depends on how often your shots hit and how quickly you destroy enemies. You need both. It is never more than 8% for each enemy, and it is nothing if about a third of your shots or fewer hit.
-- **Collecting:** fly into the capsule before it drifts off the left edge. It is always a weapon you don't hold, and it doesn't change the one you have selected.
+- **Earning weapons:** the chance depends on how often your shots hit and how quickly you destroy enemies. You need both. It is never more than 8% for each enemy, and it is nothing if about a third of your shots or fewer hit.
+- **Collecting weapons:** fly into the capsule before it drifts off the left edge. It is always a weapon you don't hold, and it doesn't change the one you have selected.
 - **Losing a life** costs you the selected weapon and puts you back on Pulse. You keep the others, and you can't lose Pulse.
 - The slots at the top of the screen show which weapons you hold.
+
+## Shield
+
+Each destroyed enemy has a 4% chance of leaving a shield, however well you shoot. It is a round orb, and you collect it by flying into it before it drifts off the left edge.
+
+- For 6 seconds, bullets, enemies and the carrier's hull can't cost you a life. You can still fire and charge the beam.
+- The bubble around your ship blinks for the last 2 seconds.
+- Enemies pass through you unharmed.
+- The run still ends if a ship in formation reaches the defence line.
+- No shield drops while one is active. If you catch one that was already out, the time goes back to 6 seconds.
 
 ## Sound
 
