@@ -274,6 +274,7 @@ const CONTROLS = [
   ['Q / E', 'Switch weapon'],
   ['X / K', 'Hold to charge, release to fire'],
   ['P / Esc', 'Pause'],
+  ['M / N', 'Music / sound effects on or off'],
 ] as const;
 
 function drawTitle(context: CanvasRenderingContext2D, seconds: number): void {
@@ -309,7 +310,7 @@ function drawTitle(context: CanvasRenderingContext2D, seconds: number): void {
   drawText(context, 'it reaches the defence line', 224, 244, { sizePx: 16, colour: PALETTE.mutedText });
 
   CONTROLS.forEach(([keys, action], i) => {
-    const y = 314 + i * 28;
+    const y = 314 + i * 26;
     drawText(context, keys, 48, y, { sizePx: 16, colour: PALETTE.cyan });
     drawText(context, action, 208, y, { sizePx: 16 });
   });

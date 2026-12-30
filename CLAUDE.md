@@ -17,6 +17,8 @@ To add or change a dependency, use npm 10.9.4: `npx --yes npm@10.9.4 install <pa
 - `src/game/flight.ts`: the paths of flying groups, made of lines and arcs. A ship stores only how far along its path it is.
 - `src/game/summary.ts`: the bonuses at the end of a level. The rules add them and the renderer shows them, both from this one function.
 - `src/game/config.ts`: every other tuning number, with its unit in the name.
+- `src/game/config.ts`: every tuning number, with its unit in the name.
+- `src/audio`: the music and sound effects. `soundtrack.ts` chooses them from events and state, `jukebox.ts` makes every other decision, and only `webAudio.ts` uses Web Audio. Like the drawing, it never changes the game.
 - `src/input`, `src/loop.ts`, `src/main.ts`: the keyboard, the fixed 1/60 s step, and the code that joins everything up.
 - `src/render`: the drawing. It reads game state and never changes it. Particles, the boss cut-in, the glow of a hit core and the boss's finale start from events, not from comparing states. The one thing taken from comparing states is the player's bank, because the rules keep no vertical speed.
 
@@ -35,3 +37,13 @@ Everything must be original and drawn in code. Don't add image files, trace anyt
 - **Effects:** no full-screen flashes, for photosensitive players.
 
 Check drawing changes on `/preview.html`, which plays the real rules from fixed starts and draws them with the real renderer. When you add a screen, add it to `src/preview.ts`.
+
+## Sound
+
+Everything must be original and made in code. Don't add audio files, or borrow melodies or sounds from any other work.
+
+- **New sounds:** add the recipe to `effects.ts` or the notes to `tunes.ts`. `library.ts` and the worker pick them up by name. A new `GameEvent` fails the typecheck until `soundtrack.ts` gives it a sound.
+- **Volume:** `peak` is the largest sample. Keep frequent sounds short and quiet. `mix.test.ts` plays real games and fails if the whole mix clips, so run it after changing a sound.
+- **Events, not guesses:** effects start from events. Only the music and the hum of a charging beam read the state.
+
+Check sound changes on `/sounds.html`, which plays every sound and tune, and two busy scenes. The dev server needs Firefox 114 or later for this, because older versions can't run its worker.
