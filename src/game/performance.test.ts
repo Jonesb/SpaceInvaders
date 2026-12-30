@@ -9,6 +9,7 @@ function waveWith(motion: FormationMotion): Phase {
     kind: 'wave',
     waveIndex: 0,
     formation: { motion, startingCount: 20, fireCooldownSeconds: 1, diveCooldownSeconds: 1 },
+    waiting: [],
   };
 }
 

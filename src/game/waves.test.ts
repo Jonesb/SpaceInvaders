@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { FIELD, FORMATION } from './config';
 import { levelAt, waveAt } from './levels';
 import { createRun } from './step';
-import { inputWith, playSteps, runOf } from './testHelpers';
+import { flyerWith, inputWith, playSteps, runOf } from './testHelpers';
 import type { EnemyKind, Run } from './types';
 import { createWave } from './waves';
+import type { Wave } from './waves';
 
 const INTERMISSION_STEPS = 120;
 
@@ -14,7 +15,7 @@ function kindsIn(waveIndex: number): Set<EnemyKind> {
 
 function clearedWave(waveIndex: number): Run {
   const { formation } = createWave(waveAt(0, waveIndex));
-  return { ...createRun(1), phase: { kind: 'wave', waveIndex, formation } };
+  return { ...createRun(1), phase: { kind: 'wave', waveIndex, formation, waiting: [] } };
 }
 
 describe('wave data', () => {
@@ -45,6 +46,47 @@ describe('wave data', () => {
   });
 });
 
+describe('a new wave', () => {
+  const full: Wave = {
+    rows: [
+      ['drone', 'gunner', 'diver', 'drone'],
+      ['drone', 'gunner', 'diver', 'drone'],
+    ],
+    flights: [],
+    fireIntervalSeconds: 1,
+  };
+
+  it('leaves gaps empty without changing the ids or places of the other ships', () => {
+    const { enemies } = createWave(full);
+    const gappy = createWave({
+      ...full,
+      rows: [
+        ['gap', 'gunner', 'diver', 'drone'],
+        ['drone', 'gap', 'gap', 'drone'],
+      ],
+    });
+    expect(enemies.map(({ id }) => id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(gappy.enemies).toEqual(enemies.filter(({ id }) => ![0, 5, 6].includes(id)));
+    expect(gappy.formation.startingCount).toBe(5);
+  });
+
+  it('lines up flying groups 56 px apart, after their delay, with ids of their own', () => {
+    const { enemies, waiting, formation } = createWave({
+      ...full,
+      flights: [
+        { path: 'ribbon', isMirrored: true, kinds: ['drone', 'gunner'], delaySeconds: 2 },
+        { path: 'hook', isMirrored: false, kinds: ['diver'], delaySeconds: 0 },
+      ],
+    });
+    expect(formation.startingCount).toBe(enemies.length);
+    expect(waiting).toMatchObject([
+      { id: 8, kind: 'drone', course: { path: 'ribbon', isMirrored: true, distancePx: -380 } },
+      { id: 9, kind: 'gunner', health: 2, course: { path: 'ribbon', distancePx: -436 } },
+      { id: 10, kind: 'diver', course: { path: 'hook', isMirrored: false } },
+    ]);
+  });
+});
+
 describe('order of play', () => {
   it('starts wave 1 after a 2 s intermission', () => {
     const waiting = playSteps(createRun(1), inputWith(), INTERMISSION_STEPS - 1);
@@ -61,6 +103,17 @@ describe('order of play', () => {
 
     const next = playSteps(runOf(cleared.state), inputWith(), INTERMISSION_STEPS);
     expect(runOf(next.state).phase).toMatchObject({ kind: 'wave', waveIndex: 1 });
+  });
+
+  it('waits for groups that have not entered yet', () => {
+    const run = clearedWave(0);
+    if (run.phase.kind !== 'wave') throw new Error('Expected a wave');
+    const waiting = [flyerWith({ path: 'loop', distancePx: -100 })];
+    const { state } = playSteps({ ...run, phase: { ...run.phase, waiting } }, inputWith(), 60);
+    expect(runOf(state)).toMatchObject({
+      phase: { kind: 'wave', waveIndex: 0, waiting: [] },
+      enemies: [{ course: { kind: 'flying' } }],
+    });
   });
 
   it('follows the last wave with the boss', () => {

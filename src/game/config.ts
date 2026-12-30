@@ -188,6 +188,14 @@ export const DIVE = {
   intervalSeconds: 2.2,
 } as const;
 
+/** Groups that fly along a path in single file. */
+export const FLIGHT = {
+  speedPxPerSecond: 190,
+  spacingPx: 56,
+  /** Ships any higher are still coming in from the top, so they hold their fire. */
+  minFireYPx: 60,
+} as const;
+
 export const INTERMISSION_SECONDS = 2;
 
 export const BOSS = {

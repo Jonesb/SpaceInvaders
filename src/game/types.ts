@@ -31,13 +31,28 @@ export interface Player extends Point {
 
 export type EnemyKind = 'drone' | 'gunner' | 'diver';
 
+export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
+
+/** What an enemy is doing. It can only do one of these at a time. */
+export type Course =
+  | { readonly kind: 'formation' }
+  /** Has left the formation for good, and heads for the player. */
+  | { readonly kind: 'diving' }
+  | {
+      readonly kind: 'flying';
+      readonly path: FlightPathName;
+      /** Flips the path top to bottom. */
+      readonly isMirrored: boolean;
+      /** How far along its path the ship is. Below 0 while it waits to enter. */
+      readonly distancePx: number;
+    };
+
 export interface Enemy extends Point {
   readonly id: number;
   readonly kind: EnemyKind;
   readonly row: number;
   readonly health: number;
-  /** A diving enemy has left the formation for good. */
-  readonly isDiving: boolean;
+  readonly course: Course;
 }
 
 export type WeaponKind = 'pulse' | 'trident' | 'rail' | 'seeker' | 'burst' | 'arc';
@@ -126,7 +141,13 @@ export type Phase =
       readonly secondsLeft: number;
       readonly next: NextPhase;
     }
-  | { readonly kind: 'wave'; readonly waveIndex: number; readonly formation: Formation }
+  | {
+      readonly kind: 'wave';
+      readonly waveIndex: number;
+      readonly formation: Formation;
+      /** Enemies of this wave that have not entered yet, so nothing can hit or aim at them. */
+      readonly waiting: readonly Enemy[];
+    }
   | { readonly kind: 'boss'; readonly boss: Boss };
 
 export interface Run {

@@ -92,7 +92,7 @@ describe('while shielded', () => {
     const run = quietRun({
       player: shielded,
       enemies: [enemyWith({ x: FIELD.defenceLineXPx, y: 100 })],
-      phase: { kind: 'wave', waveIndex: 0, formation },
+      phase: { kind: 'wave', waveIndex: 0, formation, waiting: [] },
     });
     expect(step({ kind: 'playing', run }, inputWith()).state.kind).toBe('gameOver');
   });

@@ -188,7 +188,7 @@ describe('in a run', () => {
       performance: best,
       enemies: [enemyWith({ id: 1 }), enemyWith({ id: 2, y: 400 })],
       projectiles: [shotWith()],
-      phase: { kind: 'wave', waveIndex: 0, formation },
+      phase: { kind: 'wave', waveIndex: 0, formation, waiting: [] },
     };
   }
   const dropFor = (seed: number): readonly WeaponPickup[] =>

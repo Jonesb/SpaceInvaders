@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STEP_SECONDS } from '../game/config';
-import { levelAt } from '../game/levels';
+import { LEVELS } from '../game/levels';
 import { createRun } from '../game/step';
 import { inputWith, playSteps } from '../game/testHelpers';
 import type { GameState, Input, Point, Run } from '../game/types';
@@ -93,15 +93,18 @@ describe('poseFrame', () => {
   it('keeps neighbours in every wave out of step', () => {
     // The shortest cycle of a ship in formation. Every longer one is a multiple of it.
     const cycleFrames = 4;
-    levelAt(0).waves.forEach((wave) => {
+    LEVELS.flatMap(({ waves }) => waves).forEach((wave) => {
       const { enemies } = createWave(wave);
-      const phases = wave.rows.map((_, row) =>
-        enemies
-          .filter((enemy) => enemy.row === row)
-          .map((enemy) => poseFrame(0, enemy.id + enemy.row) % cycleFrames),
+      const phases = wave.rows.map((cells, row) =>
+        cells.map((_, column) => {
+          const ship = enemies.find((enemy) => enemy.id === row * cells.length + column);
+          return ship && poseFrame(0, ship.id + ship.row) % cycleFrames;
+        }),
       );
       phases.forEach((phasesInRow, row) => {
         phasesInRow.forEach((phase, column) => {
+          // A gap has no phase, and there is nothing to be in step with.
+          if (phase === undefined) return;
           expect(phase).not.toBe(phasesInRow[column + 1]);
           expect(phase).not.toBe(phases[row + 1]?.[column]);
         });

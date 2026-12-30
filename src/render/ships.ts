@@ -1,3 +1,4 @@
+import { flightAt } from '../game/flight';
 import type { Enemy } from '../game/types';
 import { PALETTE } from './palette';
 import { enemyPose, playerPose, poseFrame } from './poses';
@@ -198,19 +199,26 @@ export function drawPlayerShip(
   drawPart(context, PLAYER.lowerWing, pose.lowerWing);
 }
 
+/** Turns the drawing of a flying ship, so call it inside `drawAt`. */
 export function drawEnemyShip(
   context: CanvasRenderingContext2D,
   enemy: Enemy,
   seconds: number,
 ): void {
-  if (enemy.isDiving) {
+  const isDiving = enemy.course.kind === 'diving';
+  if (enemy.course.kind === 'flying') {
+    const { path, isMirrored, distancePx } = enemy.course;
+    // The drawings face left, which is a heading of 180 degrees.
+    context.rotate(flightAt(path, isMirrored, distancePx).headingRadians - Math.PI);
+  }
+  if (isDiving) {
     const flamePx = 10 + Math.sin(seconds * 40) * 3;
     fillPolygon(context, [[17, -4.5], [23 + flamePx, 0], [17, 4.5]], PALETTE.plum);
     fillPolygon(context, [[17, -3], [20 + flamePx * 0.6, 0], [17, 3]], PALETTE.plumLight);
   }
 
   // Neighbours get different offsets, so a ripple runs diagonally across the formation.
-  const pose = enemyPose(enemy.kind, enemy.isDiving, poseFrame(seconds, enemy.id + enemy.row));
+  const pose = enemyPose(enemy.kind, isDiving, poseFrame(seconds, enemy.id + enemy.row));
   switch (pose.kind) {
     case 'drone':
       drawPart(context, DRONE.legs, pose.legs);

@@ -160,7 +160,7 @@ function advancePhase(run: Run): PhaseUpdate {
     }
 
     case 'wave': {
-      if (run.enemies.length === 0) {
+      if (run.enemies.length === 0 && phase.waiting.length === 0) {
         const nextWaveIndex = phase.waveIndex + 1;
         const next: NextPhase =
           nextWaveIndex < level.waves.length
@@ -175,9 +175,10 @@ function advancePhase(run: Run): PhaseUpdate {
           hasBreached: false,
         };
       }
-      const { formation, enemies, bullets, seed, hasBreached } = updateFormation({
+      const { formation, enemies, waiting, bullets, seed, hasBreached } = updateFormation({
         formation: phase.formation,
         enemies: run.enemies,
+        waiting: phase.waiting,
         player: run.player,
         seed: run.seed,
         fireIntervalSeconds: waveAt(run.levelIndex, phase.waveIndex).fireIntervalSeconds,
@@ -189,7 +190,7 @@ function advancePhase(run: Run): PhaseUpdate {
           seed,
           enemies,
           projectiles: [...run.projectiles, ...bullets],
-          phase: { ...phase, formation },
+          phase: { ...phase, formation, waiting },
         },
         events: [],
         hasBreached,
@@ -219,9 +220,9 @@ function startPhase(run: Run, next: NextPhase): { run: Run; events: GameEvent[] 
     };
   }
   const { waveIndex } = next;
-  const { enemies, formation } = createWave(waveAt(run.levelIndex, waveIndex));
+  const { enemies, waiting, formation } = createWave(waveAt(run.levelIndex, waveIndex));
   return {
-    run: { ...run, enemies, phase: { kind: 'wave', waveIndex, formation } },
+    run: { ...run, enemies, phase: { kind: 'wave', waveIndex, formation, waiting } },
     events: [{ kind: 'waveStarted', waveIndex }],
   };
 }

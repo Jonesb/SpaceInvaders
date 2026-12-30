@@ -1,4 +1,5 @@
-import { BULLET, DIVE, ENEMIES, FIELD, FORMATION, STEP_SECONDS } from './config';
+import { BULLET, DIVE, ENEMIES, FIELD, FLIGHT, FORMATION, STEP_SECONDS } from './config';
+import { flightAt, flightLengthPx } from './flight';
 import { aimedBullet } from './projectiles';
 import { nextRandom } from './rng';
 import { countDown } from './timers';
@@ -7,6 +8,7 @@ import type { Bullet, Enemy, Formation, Point } from './types';
 export interface FormationUpdate {
   readonly formation: Formation;
   readonly enemies: readonly Enemy[];
+  readonly waiting: readonly Enemy[];
   readonly bullets: readonly Bullet[];
   readonly seed: number;
   /** True once a ship still in formation has reached the defence line. */
@@ -16,43 +18,47 @@ export interface FormationUpdate {
 export interface FormationScene {
   readonly formation: Formation;
   readonly enemies: readonly Enemy[];
+  readonly waiting: readonly Enemy[];
   readonly player: Point;
   readonly seed: number;
   readonly fireIntervalSeconds: number;
   readonly marchSpeedScale: number;
 }
 
-/** Moves the formation and its divers by one step, then lets them fire and dive. */
+/** Moves every enemy of a wave by one step, then lets them fire and dive. */
 export function updateFormation(scene: FormationScene): FormationUpdate {
-  const moved = moveFormation(
+  const { player, enemies } = scene;
+  const { formation, ships } = moveFormation(
     scene.formation,
-    scene.enemies.filter((enemy) => !enemy.isDiving),
+    enemies.filter((enemy) => enemy.course.kind === 'formation'),
     scene.marchSpeedScale,
   );
-  const divers = scene.enemies
-    .filter((enemy) => enemy.isDiving)
-    .map((diver) => moveDiver(diver, scene.player))
+  const divers = enemies
+    .filter((enemy) => enemy.course.kind === 'diving')
+    .map((diver) => moveDiver(diver, player))
     .filter((diver) => diver.x > -ENEMIES.diver.size.widthPx / 2);
-  const hasBreached = moved.ships.some((ship) => ship.x <= FIELD.defenceLineXPx);
+  const flyers = enemies.flatMap(moveFlyer);
+  const waiting = scene.waiting.flatMap(moveFlyer);
+  const hasArrived = formation.motion.kind !== 'arriving';
 
-  if (moved.formation.motion.kind === 'arriving') {
-    return {
-      formation: moved.formation,
-      enemies: [...moved.ships, ...divers],
-      bullets: [],
-      seed: scene.seed,
-      hasBreached,
-    };
-  }
-
-  const volley = fire(moved.formation, moved.ships, scene);
-  const launch = launchDiver(volley.formation, moved.ships, volley.seed);
+  const volley = fire(
+    formation,
+    [
+      ...(hasArrived ? leftmostArmedShips(ships) : []),
+      ...flyers.filter((ship) => canFireInFlight(ship, player)),
+    ],
+    scene,
+  );
+  const launch = hasArrived
+    ? launchDiver(volley.formation, ships, volley.seed)
+    : { formation: volley.formation, ships, seed: volley.seed };
   return {
     formation: launch.formation,
-    enemies: [...launch.ships, ...divers],
+    enemies: [...launch.ships, ...divers, ...flyers, ...waiting.filter(hasEntered)],
+    waiting: waiting.filter((enemy) => !hasEntered(enemy)),
     bullets: volley.bullets,
     seed: launch.seed,
-    hasBreached,
+    hasBreached: ships.some((ship) => ship.x <= FIELD.defenceLineXPx),
   };
 }
 
@@ -68,8 +74,11 @@ function moveFormation(
   ships: readonly Enemy[],
   marchSpeedScale: number,
 ): { formation: Formation; ships: readonly Enemy[] } {
-  if (ships.length === 0) return { formation, ships };
   const { motion } = formation;
+  if (ships.length === 0) {
+    // Nothing is left to arrive, so whatever waits for the formation can go ahead.
+    return { formation: { ...formation, motion: { kind: 'marching', direction: 1 } }, ships };
+  }
 
   switch (motion.kind) {
     case 'arriving': {
@@ -151,13 +160,36 @@ function moveDiver(diver: Enemy, player: Point): Enemy {
   };
 }
 
+/** Moves a flying ship along its path, and drops it at the end. Every other enemy is left out. */
+function moveFlyer(enemy: Enemy): Enemy[] {
+  const { course } = enemy;
+  if (course.kind !== 'flying') return [];
+  const distancePx = course.distancePx + FLIGHT.speedPxPerSecond * STEP_SECONDS;
+  if (distancePx >= flightLengthPx(course.path)) return [];
+  const { x, y } = flightAt(course.path, course.isMirrored, distancePx);
+  return [{ ...enemy, x, y, course: { ...course, distancePx } }];
+}
+
+function hasEntered({ course }: Enemy): boolean {
+  return course.kind !== 'flying' || course.distancePx >= 0;
+}
+
+/** Only gunners fire in flight, because a drone's bullet would hide on top of the drone. */
+function canFireInFlight(ship: Enemy, player: Point): boolean {
+  return (
+    ship.kind === 'gunner' &&
+    ship.x < FIELD.widthPx &&
+    ship.y > FLIGHT.minFireYPx &&
+    ship.x > player.x
+  );
+}
+
 function fire(
   formation: Formation,
-  ships: readonly Enemy[],
+  shooters: readonly Enemy[],
   scene: FormationScene,
 ): { formation: Formation; bullets: Bullet[]; seed: number } {
   const fireCooldownSeconds = countDown(formation.fireCooldownSeconds);
-  const shooters = leftmostArmedShips(ships);
   if (fireCooldownSeconds > 0 || shooters.length === 0) {
     return { formation: { ...formation, fireCooldownSeconds }, bullets: [], seed: scene.seed };
   }
@@ -206,7 +238,9 @@ function launchDiver(
   const chosen = waiting[Math.floor(value * waiting.length)];
   return {
     formation: { ...formation, diveCooldownSeconds: DIVE.intervalSeconds },
-    ships: ships.map((ship) => (ship.id === chosen?.id ? { ...ship, isDiving: true } : ship)),
+    ships: ships.map((ship) =>
+      ship.id === chosen?.id ? { ...ship, course: { kind: 'diving' } } : ship,
+    ),
     seed: nextSeed,
   };
 }
