@@ -54,7 +54,13 @@ export function updatePlayer(player: Player, input: Input, trigger: Trigger): Pl
 
   if (input.charge) {
     const chargedSeconds = countUp(player.chargedSeconds, BEAM.chargeSeconds);
-    return { player: { ...rested, chargedSeconds }, fired: [], events: [] };
+    const charging: Player = { ...rested, chargedSeconds };
+    const isNowReady = isFullyCharged(charging) && !isFullyCharged(player);
+    return {
+      player: charging,
+      fired: [],
+      events: isNowReady ? [{ kind: 'beamReady', x: noseX, y: moved.y }] : [],
+    };
   }
 
   const released: Player = { ...rested, chargedSeconds: 0 };
@@ -78,7 +84,7 @@ export function updatePlayer(player: Player, input: Input, trigger: Trigger): Pl
     return {
       player: { ...released, shotCooldownSeconds: WEAPONS[trigger.weapon].intervalSeconds },
       fired: fireWeapon(trigger, { x: noseX, y: moved.y }),
-      events: [{ kind: 'shotFired', x: noseX, y: moved.y }],
+      events: [{ kind: 'shotFired', x: noseX, y: moved.y, weapon: trigger.weapon }],
     };
   }
 

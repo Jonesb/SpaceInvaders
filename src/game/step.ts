@@ -101,7 +101,9 @@ function stepRun(run: Run, input: Input): StepResult {
       isShielded: collected.player.shieldSeconds > 0,
     }),
   };
+  const { selected } = arsenal;
   const events: GameEvent[] = [
+    ...(selected === run.arsenal.selected ? [] : [{ kind: 'weaponSwitched', weapon: selected } as const]),
     ...playerEvents,
     ...advanced.events,
     ...resolved.events,

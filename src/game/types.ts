@@ -152,7 +152,16 @@ export type GameState =
   | { readonly kind: 'victory'; readonly score: number; readonly seed: number };
 
 export type GameEvent =
-  | { readonly kind: 'shotFired'; readonly x: number; readonly y: number }
+  | {
+      readonly kind: 'shotFired';
+      readonly x: number;
+      readonly y: number;
+      readonly weapon: WeaponKind;
+    }
+  /** The player selected a different weapon. Losing one along with a life doesn't count. */
+  | { readonly kind: 'weaponSwitched'; readonly weapon: WeaponKind }
+  /** The beam has just become fully charged. */
+  | { readonly kind: 'beamReady'; readonly x: number; readonly y: number }
   | { readonly kind: 'beamFired'; readonly x: number; readonly y: number }
   | { readonly kind: 'hit'; readonly x: number; readonly y: number }
   | {

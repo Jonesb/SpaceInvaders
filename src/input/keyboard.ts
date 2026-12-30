@@ -83,6 +83,6 @@ export function createKeyboard(target: EventTarget): Keyboard {
   };
 }
 
-function isKeyboardEvent(event: Event): event is KeyboardEvent {
+export function isKeyboardEvent(event: Event): event is KeyboardEvent {
   return 'code' in event;
 }

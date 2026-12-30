@@ -32,10 +32,27 @@
         padding: 1rem;
         text-align: center;
       }
+
+      #sound-notice {
+        position: fixed;
+        bottom: 1.5rem;
+        left: 50%;
+        margin: 0;
+        padding: 0.4rem 1rem;
+        transform: translateX(-50%);
+        background: #0b0820;
+        pointer-events: none;
+      }
+
+      /* It stays in the page while empty, so that screen readers announce new text. */
+      #sound-notice:empty {
+        padding: 0;
+      }
     </style>
   </head>
   <body>
     <canvas id="game" aria-label="Hoshikaze, a side-scrolling space shooter played with the keyboard"></canvas>
+    <p id="sound-notice" role="status"></p>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

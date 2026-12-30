@@ -2,7 +2,7 @@
 
 A side-scrolling space shooter for desktop browsers. Enemy formations enter from the right, march up and down, and step towards the defence line behind you. Clear four waves, then destroy the carrier that sent them.
 
-"Hoshikaze" is a working title. All the artwork is original and drawn in code.
+"Hoshikaze" is a working title. All the artwork is original and drawn in code, and all the music and sound is original and made in code.
 
 ## Play
 
@@ -27,6 +27,8 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 | Charge the beam, release to fire | X or K |
 | Start or restart | Enter |
 | Pause | P or Escape |
+| Music on or off | M |
+| Sound effects on or off | N |
 
 - You have three lives. A bullet, an enemy or the carrier's hull costs one.
 - The run ends at once if a ship still in formation reaches the defence line, however many lives you have left. Divers that have left the formation don't count.
@@ -62,11 +64,19 @@ Each destroyed enemy has a 4% chance of leaving a shield, however well you shoot
 - The run still ends if a ship in formation reaches the defence line.
 - No shield drops while one is active. If you catch one that was already out, the time goes back to 6 seconds.
 
+## Sound
+
+- Browsers don't allow sound until your first key press or click, so the title screen starts silent.
+- The music follows the game: one tune for the waves, another for the boss, and a short one for a victory or a game over. It stops in the break before the boss.
+- Pausing holds all sound, and so does leaving the window. It carries on from the same place.
+- M and N work on every screen, and the browser remembers your choice.
+- If the browser can't play sound, a short message says so and the game runs without it.
+
 ## Develop
 
 | Command | What it does |
 | :- | :- |
-| `npm run dev` | Starts the game with live reload. `/preview.html` shows every screen at once |
+| `npm run dev` | Starts the game with live reload. `/preview.html` shows every screen at once, and `/sounds.html` plays every sound and tune |
 | `npm test` | Runs the tests once |
 | `npm run lint` | Runs ESLint |
 | `npm run typecheck` | Runs the TypeScript compiler without writing files |

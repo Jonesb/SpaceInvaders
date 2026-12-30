@@ -80,6 +80,27 @@ describe('weapons', () => {
     expect(runOf(back).arsenal.selected).toBe('rail');
   });
 
+  it('announces a switch before the shot that follows it', () => {
+    const { events } = playSteps(armed, inputWith({ fire: true, nextWeapon: true }), 1);
+    expect(events).toMatchObject([
+      { kind: 'weaponSwitched', weapon: 'arc' },
+      { kind: 'shotFired', weapon: 'arc' },
+    ]);
+  });
+
+  it('announces no switch when the selection stays the same', () => {
+    const next = inputWith({ nextWeapon: true });
+    expect(playSteps(createRun(1), next, 1).events).toEqual([]);
+    expect(playSteps(armed, inputWith({ nextWeapon: true, previousWeapon: true }), 1).events).toEqual([]);
+    expect(playSteps(armed, inputWith(), 5).events).toEqual([]);
+  });
+
+  it('names the weapon that fired on the step that loses it', () => {
+    const { x, y } = armed.player;
+    const { events } = playSteps({ ...armed, projectiles: [bulletAt(x, y)] }, fire, 1);
+    expect(events).toMatchObject([{ kind: 'shotFired', weapon: 'rail' }, { kind: 'playerLost' }]);
+  });
+
   it('gives every trigger pull its own volley', () => {
     const { state } = playSteps({ ...armed, arsenal: { ...arsenal, selected: 'pulse' } }, fire, 19);
     expect(runOf(state).projectiles).toMatchObject([{ volleyId: 0 }, { volleyId: 1 }, { volleyId: 2 }]);
