@@ -134,6 +134,8 @@ function particlesFor(event: GameEvent): Particle[] {
     // Several mines can burst at once, so this has no flash.
     case 'ringBurst':
       return burst(event.x, event.y, 34, [PALETTE.bulletRing, PALETTE.amberLight]);
+    case 'webCaught':
+      return [ring(event.x, event.y, 40, PALETTE.violetLight)];
     case 'shellBurst':
       return [ring(event.x, event.y, event.radiusPx, PALETTE.cyan)];
     case 'weaponCollected':

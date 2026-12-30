@@ -30,17 +30,37 @@ export function createRecorder(): {
   takeTexts: () => string[];
   /** The dashed lines drawn since the last call, each as its two ends. */
   takeDashedLines: () => (readonly [from: readonly number[], to: readonly number[]])[];
+  /** Every straight line since the last call, dashed or not, as its two ends. */
+  takeLines: () => (readonly [from: readonly number[], to: readonly number[]])[];
   /** The fill colours chosen since the last call. */
   takeFillColours: () => unknown[];
   /** The opacities chosen since the last call. */
   takeOpacities: () => unknown[];
+  /** The data of the paths stroked since the last call. */
+  takeStrokedPaths: () => string[];
+  /** The heights of the corners of the polygons filled with a colour since the last call. */
+  takeFilledTips: (colour: string) => number[];
 } {
+  let strokedPaths: string[] = [];
+  let fills: { colour: unknown; corners: number[] }[] = [];
+  let corners: number[] = [];
+  let fillColour: unknown;
+  const beginPath = (): void => {
+    corners = [];
+  };
+  const fill = (path?: unknown): void => {
+    if (path === undefined) fills.push({ colour: fillColour, corners });
+  };
+  const stroke = (path?: unknown): void => {
+    if (path instanceof FakePath2D) strokedPaths.push(path.data);
+  };
   let fillColours: unknown[] = [];
   let opacities: unknown[] = [];
   const transform = vi.fn<(...values: number[]) => void>();
   const rotate = vi.fn<(radians: number) => void>();
   const fillText = vi.fn<(text: string) => void>();
   let dashedLines: (readonly [readonly number[], readonly number[]])[] = [];
+  let lines: (readonly [readonly number[], readonly number[]])[] = [];
   let isDashed = false;
   let pen: readonly number[] = [];
   const setLineDash = (segments: readonly number[]): void => {
@@ -53,18 +73,23 @@ export function createRecorder(): {
     pen = point;
   };
   const lineTo = (...point: number[]): void => {
+    lines.push([pen, point]);
     if (isDashed) dashedLines.push([pen, point]);
+    corners.push(...point.slice(1));
     pen = point;
   };
   const canvas = { width: 960, height: 540 };
   const context: object = new Proxy(
-    { transform, rotate, fillText, canvas, setLineDash, restore, moveTo, lineTo },
+    { transform, rotate, fillText, canvas, setLineDash, restore, moveTo, lineTo, beginPath, fill, stroke },
     {
       has: () => true,
       get: (target, name): unknown =>
         name in target ? Reflect.get(target, name) : () => undefined,
       set: (_, name, value: unknown) => {
-        if (name === 'fillStyle') fillColours.push(value);
+        if (name === 'fillStyle') {
+          fillColours.push(value);
+          fillColour = value;
+        }
         if (name === 'globalAlpha') opacities.push(value);
         return true;
       },
@@ -93,6 +118,11 @@ export function createRecorder(): {
       dashedLines = [];
       return lines;
     },
+    takeLines: () => {
+      const taken = lines;
+      lines = [];
+      return taken;
+    },
     takeFillColours: () => {
       const colours = fillColours;
       fillColours = [];
@@ -102,6 +132,16 @@ export function createRecorder(): {
       const taken = opacities;
       opacities = [];
       return taken;
+    },
+    takeStrokedPaths: () => {
+      const paths = strokedPaths;
+      strokedPaths = [];
+      return paths;
+    },
+    takeFilledTips: (colour) => {
+      const tips = fills.filter((filled) => filled.colour === colour);
+      fills = [];
+      return tips.flatMap((filled) => filled.corners);
     },
   };
 }

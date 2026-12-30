@@ -5,7 +5,17 @@ import { nextRandom } from './rng';
 import { movesAlone, updateByKind, waitToEnter } from './solos';
 import { countDown } from './timers';
 import { fireTurrets, moveTurrets } from './turrets';
-import type { Bullet, Enemy, EnemyKind, Formation, GameEvent, Hazard, Point } from './types';
+import type {
+  Beam,
+  Bullet,
+  Enemy,
+  EnemyKind,
+  Formation,
+  GameEvent,
+  Hazard,
+  Point,
+  Shot,
+} from './types';
 
 export interface FormationUpdate {
   readonly formation: Formation;
@@ -25,6 +35,8 @@ export interface FormationScene {
   readonly enemies: readonly Enemy[];
   readonly waiting: readonly Enemy[];
   readonly player: Point;
+  /** The player's shots and beams in flight. */
+  readonly shots: readonly (Shot | Beam)[];
   readonly seed: number;
   readonly fireIntervalSeconds: number;
   readonly marchSpeedScale: number;
@@ -32,7 +44,7 @@ export interface FormationScene {
 
 /** Moves every enemy of a wave by one step, then lets them fire and dive. */
 export function updateFormation(scene: FormationScene): FormationUpdate {
-  const { player, enemies } = scene;
+  const { player, shots, enemies } = scene;
   const { formation, ships } = moveFormation(
     scene.formation,
     enemies.filter((enemy) => enemy.course.kind === 'formation'),
@@ -63,8 +75,8 @@ export function updateFormation(scene: FormationScene): FormationUpdate {
     ? launchDiver(volley.formation, ships, volley.seed)
     : { formation: volley.formation, ships, seed: volley.seed };
   // The attacks of a formation wait until it has arrived. Ships on their own wait for nobody.
-  const marchers = updateByKind(hasArrived ? launch.ships : [], { player, seed: launch.seed });
-  const solos = updateByKind(enemies.filter(movesAlone), { player, seed: marchers.seed });
+  const marchers = updateByKind(hasArrived ? launch.ships : [], { player, shots, seed: launch.seed });
+  const solos = updateByKind(enemies.filter(movesAlone), { player, shots, seed: marchers.seed });
   return {
     formation: launch.formation,
     enemies: [

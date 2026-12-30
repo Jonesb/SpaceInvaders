@@ -84,6 +84,14 @@ describe('the burst of a mine or a shell', () => {
   });
 });
 
+describe('being caught by a web', () => {
+  it('is one ring, with no flash', () => {
+    const caught: GameEvent = { kind: 'webCaught', x: 300, y: 200 };
+    const { particles } = advanceEffects(NO_EFFECTS, [caught], STEP_SECONDS);
+    expect(particles).toMatchObject([{ kind: 'ring', x: 300, y: 200 }]);
+  });
+});
+
 describe('collecting a weapon', () => {
   it('is one ring, with no flash', () => {
     const collected: GameEvent = { kind: 'weaponCollected', x: 300, y: 200, weapon: 'arc' };

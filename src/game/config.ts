@@ -178,6 +178,8 @@ export const ENEMIES: Record<
   phantom: { health: 2, points: 250, size: { widthPx: 40, heightPx: 44 } },
   lobber: { health: 3, points: 280, size: { widthPx: 44, heightPx: 36 } },
   bulwark: { health: 3, points: 350, size: { widthPx: 44, heightPx: 44 } },
+  dodger: { health: 1, points: 250, size: { widthPx: 38, heightPx: 36 } },
+  snare: { health: 2, points: 300, size: { widthPx: 40, heightPx: 36 } },
 };
 
 export const FORMATION = {
@@ -377,6 +379,45 @@ export const PHANTOM = {
   fadeOutPerSecond: 2.5,
   fadeInPerSecond: 5,
 } as const;
+
+export const DODGER = {
+  holdXPx: 800,
+  speedPxPerSecond: 200,
+  fireIntervalSeconds: 1.8,
+  bulletSpeedPxPerSecond: 200,
+  muzzleOffsetXPx: -22,
+  /** It reacts once the nose of a shot is this close. */
+  noticeDistancePx: 130,
+  /** It also reacts to shots that would miss it by less than this. */
+  noticeMarginPx: 5,
+  jumpSeconds: 0.15,
+  jumpSpeedPxPerSecond: 430,
+  /** From the start of one jump until it can make the next. */
+  jumpCooldownSeconds: 1.2,
+  /** With less room than this above or below, it always jumps the other way. */
+  jumpRoomPx: 50,
+} as const;
+
+export const SNARE = {
+  holdXPx: 780,
+  /** Behind the bar at the top of the screen. */
+  enterYPx: FIELD.playTopPx - 50,
+  speedPxPerSecond: 110,
+  /** At least this long between two webs. It also has to be in place. */
+  webIntervalSeconds: 2.4,
+  muzzleOffsetXPx: -24,
+} as const;
+
+export const WEB = {
+  size: { widthPx: 32, heightPx: 36 },
+  speedPxPerSecond: 170,
+  slowSeconds: 2,
+  /** What is left of the speed of a ship that is caught. */
+  speedShare: 0.5,
+} as const;
+
+/** How large the explosion of a mine or a web is that the player shoots. */
+export const SHOT_HAZARD_SIZE_PX = 22;
 
 export const DIVE = {
   speedPxPerSecond: 260,

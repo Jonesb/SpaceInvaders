@@ -2,6 +2,7 @@ import { ENEMIES, TURRET, WEAPONS } from './config';
 import { flightAt } from './flight';
 import { velocityAtAngle } from './projectiles';
 import { updateByKind } from './solos';
+import type { EnemyScene } from './solos';
 import { step } from './step';
 import type {
   Bullet,
@@ -82,6 +83,11 @@ export function bulletAt(x: number, y: number): Bullet {
   return { kind: 'bullet', x, y, velocityXPxPerSecond: 0, velocityYPxPerSecond: 0 };
 }
 
+/** What the rules of a kind can look at, with nothing in it but the player. */
+export function enemySceneWith(changes: Partial<EnemyScene> = {}): EnemyScene {
+  return { player: { x: 140, y: 288 }, shots: [], seed: 1, ...changes };
+}
+
 export interface Followed {
   /** After each step, for as long as the enemy is there. */
   readonly path: readonly Enemy[];
@@ -105,7 +111,7 @@ export function follow(
   const shots: { stepIndex: number; bullet: Bullet }[] = [];
   const hazards: { stepIndex: number; hazard: Hazard }[] = [];
   for (let stepIndex = 0; stepIndex < steps; stepIndex++) {
-    const update = updateByKind(enemies, { player, seed });
+    const update = updateByKind(enemies, enemySceneWith({ player, seed }));
     ({ enemies, seed } = update);
     path.push(...enemies);
     events.push(...update.events.map((event) => ({ stepIndex, event })));

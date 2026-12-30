@@ -1,6 +1,6 @@
 import { createArsenal, loseSelected, selectNext, selectPrevious } from './arsenal';
 import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
-import { hitEnemies, isPlayerHit } from './collisions';
+import { catchWebs, hitEnemies, isPlayerHit } from './collisions';
 import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
 import { defenceOf } from './defenders';
 import { updateFormation } from './formation';
@@ -116,6 +116,7 @@ function stepRun(run: Run, input: Input): StepResult {
     player,
     arsenal,
   });
+  const webs = catchWebs(collected.player, resolved.run.projectiles);
   const { performance, hitVolleyCount, missedVolleyCount } = updatePerformance(
     resolved.run.performance,
     {
@@ -143,7 +144,8 @@ function stepRun(run: Run, input: Input): StepResult {
       destroyedCount: run.tally.destroyedCount + resolved.destroyed.length,
       releasedCount: run.tally.releasedCount + resolved.releasedCount,
     },
-    player: collected.player,
+    player: webs.player,
+    projectiles: webs.projectiles,
     arsenal: collected.arsenal,
     ...rollForShield({
       ...weaponRoll,
@@ -159,6 +161,7 @@ function stepRun(run: Run, input: Input): StepResult {
     ...advanced.events,
     ...resolved.events,
     ...collected.events,
+    ...webs.events,
   ];
 
   if (next.phase.kind === 'boss' && next.phase.boss.health <= 0) {
@@ -233,6 +236,7 @@ function advancePhase(run: Run): PhaseUpdate {
         enemies: run.enemies,
         waiting: phase.waiting,
         player: run.player,
+        shots: run.projectiles.filter(isPlayerShot),
         seed: run.seed,
         fireIntervalSeconds: waveAt(run.levelIndex, phase.waveIndex).fireIntervalSeconds,
         marchSpeedScale: level.marchSpeedScale,

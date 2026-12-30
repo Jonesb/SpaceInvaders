@@ -1,6 +1,7 @@
 import {
   CYCLE_TURNS,
   DIVE,
+  DODGER,
   ENEMIES,
   FIELD,
   FLIGHT,
@@ -9,6 +10,7 @@ import {
   NEEDLE,
   PHANTOM,
   PINWHEEL,
+  SNARE,
   SOLO,
   TURRET,
 } from './config';
@@ -20,6 +22,8 @@ import type {
   FlightKind,
   FlightPathName,
   Formation,
+  HoldingExtra,
+  Point,
   RowKind,
   SoloKind,
 } from './types';
@@ -151,10 +155,12 @@ function createTurret(delaySeconds: number): Omit<Enemy, 'id'> {
 }
 
 function createSolo({ kind, delaySeconds, yPx }: SoloGroup): Omit<Enemy, 'id'>[] {
+  // A snare comes down from the top, and everything else comes in from the right.
+  const from = kind === 'snare' ? { x: SNARE.holdXPx, y: SNARE.enterYPx } : { x: SOLO.enterXPx, y: yPx };
   return Array.from({ length: kind === 'mite' ? MITE_CLOUD.count : 1 }, (_, slot) => ({
     kind,
-    x: SOLO.enterXPx + slot * MITE_CLOUD.spacingXPx,
-    y: yPx,
+    x: from.x + slot * MITE_CLOUD.spacingXPx,
+    y: from.y,
     row: 0,
     health: ENEMIES[kind].health,
     course: firstCourse(kind, slot, yPx),
@@ -171,20 +177,21 @@ function firstCourse(kind: SoloKind, slot: number, yPx: number): Course {
     case 'skipper':
       return { kind: 'jumping', targetYPx: yPx };
     case 'pinwheel':
-      return {
-        kind: 'holding',
-        holdPoint: { x: PINWHEEL.holdXPx, y: yPx },
-        stayedSeconds: 0,
-        extra: { kind: 'spiral', angleRadians: 0 },
-      };
+      return holdingAt({ x: PINWHEEL.holdXPx, y: yPx }, { kind: 'spiral', angleRadians: 0 });
     case 'phantom':
-      return {
-        kind: 'holding',
-        holdPoint: { x: PHANTOM.holdXPx, y: yPx },
-        stayedSeconds: 0,
-        extra: { kind: 'none' },
-      };
+      return holdingAt({ x: PHANTOM.holdXPx, y: yPx });
+    case 'dodger':
+      return holdingAt(
+        { x: DODGER.holdXPx, y: yPx },
+        { kind: 'jets', jumpedSeconds: DODGER.jumpCooldownSeconds, direction: 1 },
+      );
+    case 'snare':
+      return holdingAt({ x: SNARE.holdXPx, y: yPx });
     case 'layer':
       return { kind: 'crossing', centreYPx: yPx };
   }
+}
+
+function holdingAt(holdPoint: Point, extra: HoldingExtra = { kind: 'none' }): Course {
+  return { kind: 'holding', holdPoint, stayedSeconds: 0, extra };
 }

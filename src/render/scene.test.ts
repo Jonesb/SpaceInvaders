@@ -69,7 +69,7 @@ describe('drawScene', () => {
     ['phantom', 1],
     ['brood', 3],
     ['bulwark', 2],
-
+    ['dodger', 1],
   ] as const)('moves the parts of a %s as time passes', (kind, partCount) => {
     // The player is drawn after the enemies, so its poses come last.
     const enemyPosesAt = (seconds: number): Transform[] => {
@@ -168,6 +168,51 @@ describe('drawScene', () => {
     const others = linesFor('waiting');
     expect(linesFor('warning')).toEqual([...others, [[0, 200], [822, 200]]]);
     expect(linesFor('attacking')).toEqual(others);
+  });
+
+  /** Every path that a run strokes, as path data. */
+  function pathsStrokedIn(shown: Run, seconds = 0): string[] {
+    const { context, takeStrokedPaths } = createRecorder();
+    drawScene(context, { kind: 'playing', run: shown }, { ...createView(), seconds });
+    return takeStrokedPaths();
+  }
+
+  it('moves the legs of a snare', () => {
+    const snared = { ...run, enemies: [enemyWith({ kind: 'snare' })] };
+    expect(pathsStrokedIn(snared, 1 / 12)).not.toEqual(pathsStrokedIn(snared));
+  });
+
+  it('wraps a web around a ship for as long as it is slowed', () => {
+    const slowed = { ...run, player: { ...run.player, slowSeconds: 0.1 } };
+    const web = { kind: 'web', x: 600, y: 200, velocityXPxPerSecond: 0, velocityYPxPerSecond: 0 } as const;
+    const added = pathsStrokedIn(slowed).filter((path) => !pathsStrokedIn(run).includes(path));
+    expect(added).toHaveLength(2);
+    expect(pathsStrokedIn({ ...run, projectiles: [web] })).toEqual(expect.arrayContaining(added));
+  });
+
+  it('shows the jet of a dodger only during a jump, on the far side of its body', () => {
+    const jetFor = (jumpedSeconds: number, direction: 1 | -1): number[] => {
+      const { context, takeFilledTips } = createRecorder();
+      const extra = { kind: 'jets', jumpedSeconds, direction } as const;
+      const course = { kind: 'holding', holdPoint: { x: 0, y: 0 }, stayedSeconds: 0, extra } as const;
+      drawScene(
+        context,
+        { kind: 'playing', run: { ...run, enemies: [enemyWith({ kind: 'dodger', course })] } },
+        createView(),
+      );
+      return takeFilledTips(PALETTE.plumLight);
+    };
+    expect(jetFor(1.2, 1)).toEqual([]);
+    expect(jetFor(0.15, 1)).toEqual([]);
+    expect(jetFor(0, 1)).toEqual([-20, -38, -20]);
+    expect(jetFor(0.1, -1)).toEqual([20, 38, 20]);
+  });
+
+  it('hangs a snare on a thread from the top of the play area', () => {
+    const { context, takeLines } = createRecorder();
+    const enemies = [enemyWith({ kind: 'snare', x: 780, y: 200 })];
+    drawScene(context, { kind: 'playing', run: { ...run, enemies } }, createView());
+    expect(takeLines()).toContainEqual([[796, 48], [796, 200]]);
   });
 
   /** The angles that the enemies of a run add to its drawing. */

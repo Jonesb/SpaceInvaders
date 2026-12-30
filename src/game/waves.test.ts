@@ -100,6 +100,19 @@ describe('a mite in the solos of a wave', () => {
   });
 });
 
+it('a snare in the solos of a wave starts out of sight above the place where it will hang', () => {
+  const { waiting } = createWave({
+    rows: [],
+    flights: [],
+    turretDelaysSeconds: [],
+    solos: [{ kind: 'snare', delaySeconds: 4, yPx: 200 }],
+    fireIntervalSeconds: 1,
+  });
+  expect(waiting).toMatchObject([
+    { kind: 'snare', x: 780, y: -2, health: 2, course: { holdPoint: { x: 780, y: 200 } } },
+  ]);
+});
+
 describe('order of play', () => {
   it('starts wave 1 after a 2 s intermission', () => {
     const waiting = playSteps(createRun(1), inputWith(), INTERMISSION_STEPS - 1);

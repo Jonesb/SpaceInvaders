@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createBoss, hitBoss } from './boss';
-import { hitEnemies, isPlayerHit } from './collisions';
+import { catchWebs, hitEnemies, isPlayerHit } from './collisions';
 import { BOSS } from './config';
-import { layMine, lobShell, updateHazards } from './hazards';
+import { layMine, lobShell, spitWeb, updateHazards } from './hazards';
 import { createPlayer } from './player';
 import { moveProjectiles } from './projectiles';
 import { createRun } from './step';
-import { enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
-import type { Beam, Mine, Point, Projectile, Run, Shell } from './types';
+import { bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import type { Beam, Mine, Point, Projectile, Run, Shell, Web } from './types';
 
 const FAR = { x: 140, y: 288 };
 const BLINK_STEPS = 42;
@@ -150,6 +150,66 @@ describe('a shell', () => {
 
     const shot = shotWith({ x: 700, y: 200 });
     expect(hitEnemies([], [shot, { ...above, x: 700 }]).projectiles).toHaveLength(2);
+  });
+});
+
+describe('a web', () => {
+  const HELD_STEPS = 120;
+
+  function webAt(x: number, y: number): Web {
+    return { ...spitWeb({ x: 800, y: 288 }, FAR), x, y };
+  }
+
+  it('halves the speed of the ship that it catches for 2 s, for no life', () => {
+    const start = runWith([]);
+    const { x, y } = start.player;
+    const caught = playSteps({ ...start, projectiles: [webAt(x, y)] }, inputWith(), 1);
+    expect(caught.events).toEqual([{ kind: 'webCaught', x, y }]);
+    const held = runOf(caught.state);
+    expect(held).toMatchObject({ lives: 3, projectiles: [], player: { slowSeconds: 2 } });
+
+    const forward = inputWith({ moveX: 1 });
+    const slow = runOf(playSteps(held, forward, HELD_STEPS).state);
+    expect(slow.player.x - x).toBeCloseTo(320);
+    expect(slow.player.slowSeconds).toBe(0);
+    const free = runOf(playSteps(slow, forward, 30).state);
+    expect(free.player.x - slow.player.x).toBeCloseTo(160);
+  });
+
+  it('has a hit area of 32 x 36 px, and moves at 170 px/s', () => {
+    const player = createPlayer();
+    const isCaughtAt = (dx: number, dy: number): boolean =>
+      catchWebs(player, [webAt(player.x + dx, player.y + dy)]).events.length > 0;
+    expect([isCaughtAt(29, 0), isCaughtAt(31, 0), isCaughtAt(0, 23), isCaughtAt(0, 25)]).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+    const [moved] = moveProjectiles([webAt(700, 288)], []);
+    expect(moved?.x).toBeCloseTo(700 - 170 / 60);
+  });
+
+  it('flies on through a ship that can not be hurt', () => {
+    const player = createPlayer();
+    const web = webAt(player.x, player.y);
+    for (const safe of [{ shieldSeconds: 1 }, { invulnerableSeconds: 1 }]) {
+      const result = catchWebs({ ...player, ...safe }, [web]);
+      expect(result).toEqual({ player: { ...player, ...safe }, projectiles: [web], events: [] });
+    }
+  });
+
+  it('lets go of a ship that is lost, and is cleared with its life', () => {
+    const start = runWith([bulletAt(140, 288), webAt(600, 100)]);
+    const slowed = { ...start, player: { ...start.player, slowSeconds: 1 } };
+    const after = runOf(playSteps(slowed, inputWith(), 1).state);
+    expect(after).toMatchObject({ lives: 2, projectiles: [], player: { slowSeconds: 0 } });
+  });
+
+  it('is destroyed by one shot, for no points, which counts as a hit', () => {
+    const result = hitEnemies([], [shotWith({ x: 700, volleyId: 5 }), webAt(710, 288)]);
+    expect(result).toMatchObject({ projectiles: [], points: 0, hitVolleyIds: [5] });
+    expect(result.events).toEqual([{ kind: 'explosion', x: 710, y: 288, sizePx: 22 }]);
   });
 });
 

@@ -5,6 +5,7 @@ import { PALETTE } from './palette';
 import { poseFrame } from './poses';
 import { fillCircle, fillPolygon, fillStar } from './shapes';
 import { drawMine } from './shooters';
+import { drawWeb } from './tricksters';
 
 /** Draws a projectile around its centre. */
 export function drawProjectile(
@@ -43,6 +44,9 @@ export function drawProjectile(
       return;
     case 'mine':
       drawMine(context, projectile, poseFrame(seconds));
+      return;
+    case 'web':
+      drawWeb(context, poseFrame(seconds));
       return;
   }
 }

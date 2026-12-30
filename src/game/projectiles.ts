@@ -1,4 +1,4 @@
-import { BEAM, BULLET, FIELD, MINE, SHELL, STEP_SECONDS, WEAPONS } from './config';
+import { BEAM, BULLET, FIELD, MINE, SHELL, STEP_SECONDS, WEAPONS, WEB } from './config';
 import type { SizePx } from './config';
 import type { Beam, Bullet, Point, Projectile, Shell, Shot } from './types';
 
@@ -14,6 +14,8 @@ export function projectileSize(projectile: Projectile): SizePx {
       return MINE.size;
     case 'shell':
       return SHELL.size;
+    case 'web':
+      return WEB.size;
   }
 }
 
@@ -43,6 +45,7 @@ function moveProjectile(projectile: Projectile, targets: readonly Point[]): Proj
     case 'beam':
       return { ...projectile, x: projectile.x + BEAM.speedPxPerSecond * STEP_SECONDS };
     case 'bullet':
+    case 'web':
       return {
         ...projectile,
         x: projectile.x + projectile.velocityXPxPerSecond * STEP_SECONDS,

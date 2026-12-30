@@ -213,6 +213,23 @@ export const EFFECTS = {
       { kind: 'noise', keeps: 'low', cutoffsHz: [1600, 400], seconds: 0.12, level: 0.5, decayPerSecond: 25 },
     ],
   },
+  /** A wobble that sinks, as the ship slows down. */
+  webCaught: {
+    seconds: 0.4,
+    peak: 0.18,
+    voices: [
+      {
+        kind: 'tone',
+        wave: 'softSquare',
+        pitchesHz: [520, 130],
+        wobble: { timesPerSecond: 14, pitchShare: 0.12 },
+        seconds: 0.4,
+        level: 1,
+        attackSeconds: 0.01,
+        releaseSeconds: 0.2,
+      },
+    ],
+  },
   waveStarted: {
     seconds: 0.35,
     peak: 0.2,

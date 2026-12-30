@@ -27,6 +27,7 @@ import { drawAt, drawText, fillPolygon } from './shapes';
 import { drawShieldBubble, drawShieldPickup } from './shield';
 import { drawEnemyShip, drawPlayerShip } from './ships';
 import { drawSummary } from './summary';
+import { drawWeb } from './tricksters';
 import { drawCharge, drawProjectile } from './weapons';
 
 /** What the renderer remembers between frames. The game rules never see it. */
@@ -207,6 +208,9 @@ function drawFinale(
   drawParticles(context, effects.particles);
 }
 
+/** A web that has caught the ship is a little larger, so that it wraps around it. */
+const CAUGHT_WEB_SCALE = 1.25;
+
 function drawPlayer(
   context: CanvasRenderingContext2D,
   player: Player,
@@ -226,6 +230,17 @@ function drawPlayer(
       context.strokeStyle = PALETTE.cyanLight;
       context.lineWidth = 2;
       context.stroke();
+    }
+    if (player.slowSeconds > 0) {
+      drawAt(
+        context,
+        0,
+        0,
+        () => {
+          drawWeb(context, 0);
+        },
+        CAUGHT_WEB_SCALE,
+      );
     }
     drawShieldBubble(context, player.shieldSeconds);
     context.translate(PLAYER.drawing.widthPx / 2 + 8, 0);

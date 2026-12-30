@@ -68,6 +68,8 @@ const LAYER_WINGS_SCALE_Y = [1, 0.94, 0.86, 0.94];
 const PHANTOM_WINGS_SCALE_Y = [1, 0.86, 0.7, 0.86];
 const LOBBER_LEGS_SKEW_X = [0, 0.08, 0, -0.08];
 const LOBBER_MORTAR_SHIFT_Y_PX = [0, 0, 1, 1];
+const DODGER_WINGS_SCALE_Y = [1, 0.97, 0.94, 0.97];
+const SNARE_LEGS_SHIFT_PX = [0, 2, 3, 2];
 const BULWARK_PLATE_SHIFT_X_PX = [0, -1.5, -3, -1.5];
 const CARRIER_WINGS_SCALE_Y = [1, 0.98, 0.95, 0.93, 0.93, 0.95, 0.98, 1];
 /** The jaws only ever open, because the core between them is the only target. */
@@ -249,6 +251,21 @@ export function lobberPose(
       ? { ...REST, shiftXPx: 3, shiftYPx: 6 }
       : { ...REST, shiftYPx: valueAt(LOBBER_MORTAR_SHIFT_Y_PX, frame) },
   };
+}
+
+export function dodgerPose(frame: number): { readonly wings: PartPose } {
+  return { wings: { ...REST, scaleY: valueAt(DODGER_WINGS_SCALE_Y, frame) } };
+}
+
+/** How far out each pair of legs reaches, from front to back. They move one after another. */
+export function snareLegShiftsPx(frame: number): readonly number[] {
+  return SNARE_LEGS_SHIFT_PX.map((_, pair) => valueAt(SNARE_LEGS_SHIFT_PX, frame + pair));
+}
+
+const WEB_TURN_PER_POSE_RADIANS = 1 / 12;
+
+export function webPose(frame: number): { readonly threads: PartPose } {
+  return { threads: { ...REST, turnRadians: frame * WEB_TURN_PER_POSE_RADIANS } };
 }
 
 const PLATE_STEPS = 3;

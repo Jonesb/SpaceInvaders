@@ -467,6 +467,30 @@ describe('determinism', () => {
     expect(events.map(({ kind }) => kind)).toContain('ringBurst');
   });
 
+  it('holds for dodgers, snares and their webs', () => {
+    const { states } = playWave(
+      {
+        solos: [
+          { kind: 'dodger', delaySeconds: 0, yPx: 170 },
+          { kind: 'dodger', delaySeconds: 1, yPx: 400 },
+          // Several, because the random shots destroy some of them early.
+          ...[80, 200, 320, 440].map((yPx) => ({ kind: 'snare', delaySeconds: 0, yPx }) as const),
+        ],
+      },
+      900,
+    );
+    const isWebOut = (state: GameState): boolean =>
+      state.kind === 'playing' && state.run.projectiles.some(({ kind }) => kind === 'web');
+    expect(states.some(isWebOut)).toBe(true);
+    const dodgerHeights = states.flatMap((state) =>
+      state.kind === 'playing'
+        ? state.run.enemies.filter(({ kind }) => kind === 'dodger').map(({ y }) => y)
+        : [],
+    );
+    // They change their height only when they jump.
+    expect(new Set(dodgerHeights).size).toBeGreaterThan(2);
+  });
+
   it('holds for phantoms that come and go', () => {
     const { states } = playWave(
       {

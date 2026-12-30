@@ -27,6 +27,8 @@ export interface Player extends Point {
   readonly invulnerableSeconds: number;
   /** Set by collecting a shield. */
   readonly shieldSeconds: number;
+  /** Set by flying into a web, which halves the ship's speed. */
+  readonly slowSeconds: number;
 }
 
 /** The enemies that can fly along a path. */
@@ -34,7 +36,15 @@ export type FlightKind = 'drone' | 'gunner' | 'diver';
 /** The enemies that can have a place in a formation. */
 export type RowKind = FlightKind | 'bombardier' | 'brood' | 'bulwark' | 'lobber';
 /** The enemies that enter on their own and go their own way. */
-export type SoloKind = 'needle' | 'mite' | 'skipper' | 'pinwheel' | 'layer' | 'phantom';
+export type SoloKind =
+  | 'needle'
+  | 'mite'
+  | 'skipper'
+  | 'pinwheel'
+  | 'layer'
+  | 'phantom'
+  | 'dodger'
+  | 'snare';
 export type EnemyKind = RowKind | SoloKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
@@ -46,6 +56,12 @@ export type HoldingExtra =
       readonly kind: 'spiral';
       /** The direction of its next bullet. */
       readonly angleRadians: number;
+    }
+  | {
+      readonly kind: 'jets';
+      /** Since the start of its last jump, up to the time after which it can jump again. */
+      readonly jumpedSeconds: number;
+      readonly direction: VerticalDirection;
     };
 
 /** What an enemy is doing. It can only do one of these at a time. */
@@ -193,8 +209,15 @@ export interface Shell extends Point {
   readonly fuseSeconds: number;
 }
 
+/** Slows the player down, but costs no life. One shot destroys it. */
+export interface Web extends Point {
+  readonly kind: 'web';
+  readonly velocityXPxPerSecond: number;
+  readonly velocityYPxPerSecond: number;
+}
+
 /** Whatever enemies leave behind or throw, apart from plain bullets. */
-export type Hazard = Mine | Shell;
+export type Hazard = Mine | Shell | Web;
 
 export type Projectile = Shot | Beam | Bullet | Hazard;
 
@@ -306,6 +329,8 @@ export type GameEvent =
   | { readonly kind: 'enemyCharged'; readonly x: number; readonly y: number }
   /** A mine or a shell has burst into its bullets. */
   | { readonly kind: 'ringBurst'; readonly x: number; readonly y: number }
+  /** The player has flown into a web. */
+  | { readonly kind: 'webCaught'; readonly x: number; readonly y: number }
   /** A shot or a beam reached an enemy that it can't hurt now. */
   | { readonly kind: 'shotBlocked'; readonly x: number; readonly y: number }
   | { readonly kind: 'bossAngered'; readonly x: number; readonly y: number }

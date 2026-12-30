@@ -4,9 +4,18 @@ import { WEAPON_ORDER } from './config';
 import { defenceOf } from './defenders';
 import { createPlayer } from './player';
 import { createRun } from './step';
-import { enemyWith, follow, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import { updateByKind } from './solos';
+import {
+  enemySceneWith,
+  enemyWith,
+  follow,
+  inputWith,
+  playSteps,
+  runOf,
+  shotWith,
+} from './testHelpers';
 import { visibility } from './tricksters';
-import type { Act, Beam, Enemy, Projectile, Run } from './types';
+import type { Act, Beam, Enemy, Projectile, Run, Shot } from './types';
 import { createWave } from './waves';
 
 const VISIBLE: Act = { step: 'attacking', seconds: 0.5 };
@@ -31,8 +40,12 @@ function phantomWith(changes: Partial<Enemy> = {}): Enemy {
   });
 }
 
-/** A wave with only one phantom. */
-function waveWith(phantom: Enemy, projectiles: readonly Projectile[] = []): Run {
+function beamAt(x: number, y: number): Beam {
+  return { kind: 'beam', volleyId: 0, x, y, hitEnemyIds: [] };
+}
+
+/** A wave with only one enemy. */
+function waveWith(enemy: Enemy, projectiles: readonly Projectile[] = []): Run {
   const { formation } = createWave({
     rows: [],
     flights: [],
@@ -42,7 +55,7 @@ function waveWith(phantom: Enemy, projectiles: readonly Projectile[] = []): Run 
   });
   return {
     ...createRun(1),
-    enemies: [phantom],
+    enemies: [enemy],
     projectiles,
     phase: { kind: 'wave', waveIndex: 0, formation, waiting: [] },
   };
@@ -144,8 +157,7 @@ describe('a hidden phantom', () => {
   });
 
   it('is safe from the beam and from the splash of Burst', () => {
-    const beam: Beam = { kind: 'beam', volleyId: 0, x: 800, y: 200, hitEnemyIds: [] };
-    expect(hitEnemies([phantomWith({ act: HIDDEN })], [beam])).toMatchObject({
+    expect(hitEnemies([phantomWith({ act: HIDDEN })], [beamAt(800, 200)])).toMatchObject({
       enemies: [{ health: 2 }],
       projectiles: [{ hitEnemyIds: [] }],
       events: [],
@@ -185,5 +197,166 @@ describe('beating a phantom', () => {
     // Long enough for two shots to arrive, and then no more.
     const { state } = playSteps(level, inputWith({ fire: true }), 75);
     expect(runOf(state)).toMatchObject({ enemies: [], score: 250 });
+  });
+});
+
+describe('a dodger', () => {
+  const FIRE_STEPS = 108;
+  const COOLDOWN_STEPS = 72;
+
+  function dodgerWith(changes: Partial<Enemy> = {}): Enemy {
+    const { x = 800, y = 288 } = changes;
+    return enemyWith({
+      kind: 'dodger',
+      x,
+      y,
+      course: {
+        kind: 'holding',
+        holdPoint: { x: 800, y },
+        stayedSeconds: 0,
+        extra: { kind: 'jets', jumpedSeconds: 1.2, direction: 1 },
+      },
+      ...changes,
+    });
+  }
+
+  /** The heights of a dodger while the same shots stay near it. */
+  function heightsNear(shots: readonly (Shot | Beam)[], steps: number, start = dodgerWith()): number[] {
+    let enemies: readonly Enemy[] = [start];
+    return Array.from({ length: steps }, () => {
+      ({ enemies } = updateByKind(enemies, enemySceneWith({ shots })));
+      return enemies[0]?.y ?? NaN;
+    });
+  }
+
+  it('comes in at 200 px/s to x = 800, and fires at the player every 1.8 s', () => {
+    const player = { x: 140, y: 400 };
+    const { path, shots } = follow(dodgerWith({ x: 1020 }), FIRE_STEPS * 2, player);
+    expect(path[59]?.x).toBeCloseTo(820);
+    expect(path.at(-1)).toMatchObject({ x: 800, y: 288 });
+    expect(shots.map(({ stepIndex }) => stepIndex)).toEqual([FIRE_STEPS - 1, FIRE_STEPS * 2 - 1]);
+    for (const { bullet } of shots) {
+      const { x, y, velocityXPxPerSecond, velocityYPxPerSecond } = bullet;
+      expect({ x, y }).toEqual({ x: 778, y: 288 });
+      expect(Math.hypot(velocityXPxPerSecond, velocityYPxPerSecond)).toBeCloseTo(200);
+      expect(velocityYPxPerSecond / velocityXPxPerSecond).toBeCloseTo((400 - 288) / (140 - 778));
+    }
+  });
+
+  it('jumps 64.5 px away from a close shot in 0.15 s, and not again for 1.2 s', () => {
+    const below = shotWith({ x: 700, y: 290 });
+    const heights = heightsNear([below], COOLDOWN_STEPS);
+    expect(heights[8]).toBeCloseTo(288 - 64.5);
+    expect(heights.at(-1)).toBeCloseTo(288 - 64.5);
+    expect(heightsNear([shotWith({ x: 700, y: 286 })], 9).at(-1)).toBeCloseTo(288 + 64.5);
+
+    // The shot follows it here, to show when it could jump again.
+    let [dodger] = [dodgerWith()];
+    const jumpSteps: number[] = [];
+    for (let i = 0; i < COOLDOWN_STEPS * 2 + 1; i++) {
+      const shot = shotWith({ x: 700, y: dodger.y });
+      const [next] = updateByKind([dodger], enemySceneWith({ shots: [shot] })).enemies;
+      if (next?.course.kind !== 'holding' || next.course.extra.kind !== 'jets') throw new Error('It is gone');
+      if (next.course.extra.jumpedSeconds === 0) jumpSteps.push(i);
+      dodger = next;
+    }
+    expect(jumpSteps).toEqual([0, COOLDOWN_STEPS, COOLDOWN_STEPS * 2]);
+  });
+
+  it.each([
+    // A pulse is 20 x 6 px, and the beam is 140 x 36 px.
+    ['a shot 129 px away', shotWith({ x: 800 - 129 - 10 }), true],
+    ['a shot 131 px away', shotWith({ x: 800 - 131 - 10 }), false],
+    ['a shot that would just miss it', shotWith({ x: 700, y: 288 + 25 }), true],
+    ['a shot in another row', shotWith({ x: 700, y: 288 + 27 }), false],
+    ['a shot that has passed it', shotWith({ x: 810 }), false],
+    ['a beam 129 px away', beamAt(800 - 129 - 70, 288), true],
+    ['a beam that would just miss it', beamAt(700, 288 + 40), true],
+    ['a beam 131 px away', beamAt(800 - 131 - 70, 288), false],
+  ])('reacts to %s: %s', (_, shot, isJump) => {
+    const [y] = heightsNear([shot], 1);
+    expect(y !== 288).toBe(isJump);
+  });
+
+  it('jumps back inwards near the top and bottom, and stays inside the heights of a formation', () => {
+    const jumpFrom = (y: number, shotY: number): number =>
+      heightsNear([shotWith({ x: 700, y: shotY })], 9, dodgerWith({ y })).at(-1) ?? NaN;
+    expect(jumpFrom(117, 120)).toBeCloseTo(117 + 64.5);
+    expect(jumpFrom(119, 122)).toBe(68);
+    expect(jumpFrom(427, 424)).toBeCloseTo(427 - 64.5);
+    expect(jumpFrom(425, 422)).toBe(476);
+  });
+
+  it('leaves to the right after 24 s', () => {
+    const { path } = follow(dodgerWith(), 24 * 60 + 200);
+    expect(path[24 * 60 - 2]?.course.kind).toBe('holding');
+    expect(path[24 * 60 - 1]?.course.kind).toBe('leaving');
+    expect(path.length).toBeLessThan(24 * 60 + 100);
+  });
+
+  it('escapes one shot, and is beaten by a second at the place where it lands', () => {
+    const first = shotWith({ x: 500, y: 288, volleyId: 1 });
+    const second = shotWith({ x: 400, y: 288 + 64.5, volleyId: 2 });
+    const alone = runOf(playSteps(waveWith(dodgerWith(), [first]), inputWith(), 45).state);
+    expect(alone.enemies).toMatchObject([{ kind: 'dodger' }]);
+    const beaten = runOf(playSteps(waveWith(dodgerWith(), [first, second]), inputWith(), 45).state);
+    expect(beaten).toMatchObject({ enemies: [], score: 250 });
+  });
+});
+
+describe('a snare', () => {
+  const WEB_STEPS = 144;
+  const PLACE = { x: 780, y: 200 };
+
+  function snareWith(changes: Partial<Enemy> = {}): Enemy {
+    return enemyWith({
+      kind: 'snare',
+      ...PLACE,
+      course: { kind: 'holding', holdPoint: PLACE, stayedSeconds: 0, extra: { kind: 'none' } },
+      ...changes,
+    });
+  }
+
+  it('comes straight down at 110 px/s', () => {
+    const { path } = follow(snareWith({ y: -2 }), 120);
+    expect(path[59]).toMatchObject({ x: 780, y: expect.closeTo(108) as number });
+    expect(path.at(-1)).toMatchObject(PLACE);
+  });
+
+  it('spits a web at the player 2.4 s after it enters, and then moves to another height', () => {
+    const player = { x: 140, y: 400 };
+    const { path, hazards, shots } = follow(snareWith({ y: -2 }), WEB_STEPS + 1, player);
+    expect(shots).toEqual([]);
+    expect(hazards).toHaveLength(1);
+    expect(hazards[0]?.stepIndex).toBe(WEB_STEPS - 1);
+    const web = hazards[0]?.hazard;
+    if (web?.kind !== 'web') throw new Error('Expected a web');
+    expect(web).toMatchObject({ x: 756, y: 200 });
+    expect(Math.hypot(web.velocityXPxPerSecond, web.velocityYPxPerSecond)).toBeCloseTo(170);
+    expect(web.velocityYPxPerSecond / web.velocityXPxPerSecond).toBeCloseTo((400 - 200) / (140 - 756));
+    expect(path.at(-1)?.y).not.toBe(200);
+  });
+
+  it('waits for as long as it needs to reach its place, between the heights of a formation', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const { path, hazards } = follow(snareWith(), 24 * 60 - 1, undefined, seed);
+      expect(hazards.length).toBeGreaterThan(4);
+      hazards.forEach(({ stepIndex }, i) => {
+        const course = path[stepIndex - 1]?.course;
+        if (course?.kind !== 'holding') throw new Error('Expected it to hold a place');
+        expect(path[stepIndex]?.y).toBe(course.holdPoint.y);
+        const before = hazards[i - 1]?.stepIndex ?? -1;
+        expect(stepIndex - before).toBeGreaterThanOrEqual(WEB_STEPS);
+      });
+      const heights = path.map(({ y }) => y);
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(68);
+      expect(Math.max(...heights)).toBeLessThanOrEqual(476);
+    }
+  });
+
+  it('is beaten by two hits', () => {
+    const shots = [0, 1].map((i) => shotWith({ volleyId: i, x: 700 - i * 24, y: 200 }));
+    const beaten = runOf(playSteps(waveWith(snareWith(), shots), inputWith(), 15).state);
+    expect(beaten).toMatchObject({ enemies: [], score: 300 });
   });
 });

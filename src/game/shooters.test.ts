@@ -7,7 +7,7 @@ import { createPlayer } from './player';
 import { moveProjectiles } from './projectiles';
 import { updateByKind } from './solos';
 import { createRun } from './step';
-import { enemyWith, follow, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import { enemySceneWith, enemyWith, follow, inputWith, playSteps, runOf, shotWith } from './testHelpers';
 import type { Enemy, Input, Point, Projectile, Run } from './types';
 import { createWave } from './waves';
 
@@ -24,6 +24,7 @@ function sceneOf(rows: Parameters<typeof createWave>[0]['rows']): FormationScene
     waiting,
     formation,
     player: { x: 140, y: 288 },
+    shots: [],
     seed: 1,
     fireIntervalSeconds: 1,
     marchSpeedScale: 1,
@@ -260,7 +261,7 @@ describe('a pinwheel', () => {
         const angle = angleAt(i / 60);
         const x = 720 + Math.cos(angle) * radiusPx;
         const y = 200 + Math.sin(angle) * radiusPx;
-        const update = updateByKind(enemies, { player: { x, y }, seed: 1 });
+        const update = updateByKind(enemies, enemySceneWith({ player: { x, y } }));
         ({ enemies } = update);
         projectiles = [...moveProjectiles(projectiles, []), ...update.bullets];
         if (isPlayerHit({ ...createPlayer(), x, y }, enemies, projectiles)) return true;

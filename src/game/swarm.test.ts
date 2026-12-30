@@ -4,7 +4,7 @@ import { updateFormation } from './formation';
 import { createRun } from './step';
 import { updateByKind } from './solos';
 import { summariseLevel } from './summary';
-import { enemyWith, follow, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import { enemySceneWith, enemyWith, follow, inputWith, playSteps, runOf, shotWith } from './testHelpers';
 import type { Followed } from './testHelpers';
 import type { Act, Enemy, Run } from './types';
 import { createWave } from './waves';
@@ -283,7 +283,7 @@ describe('a cloud of mites', () => {
   function watch(steps: number, player = PLAYER_POSITION): (readonly Enemy[])[] {
     let enemies = newCloud();
     return Array.from({ length: steps }, () => {
-      enemies = updateByKind(enemies, { player, seed: 1 }).enemies;
+      enemies = updateByKind(enemies, enemySceneWith({ player })).enemies;
       return enemies;
     });
   }
@@ -323,7 +323,7 @@ describe('a cloud of mites', () => {
     expect(ySpeed / xSpeed).toBeCloseTo((288 - start.y) / (140 - start.x));
     // The player has moved away since.
     for (let i = 0; i < 60; i++) {
-      ({ enemies: mites } = updateByKind(mites, { player: { x: 140, y: 480 }, seed: 1 }));
+      ({ enemies: mites } = updateByKind(mites, enemySceneWith({ player: { x: 140, y: 480 } })));
     }
     expect(mites[0]?.x).toBeCloseTo(start.x + xSpeed);
     expect(mites[0]?.y).toBeCloseTo(start.y + ySpeed);
@@ -473,6 +473,7 @@ describe('ships that enter alone', () => {
       enemies,
       waiting,
       player: PLAYER_POSITION,
+      shots: [],
       seed: 1,
       fireIntervalSeconds: 1,
       marchSpeedScale: 1,

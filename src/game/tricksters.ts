@@ -1,10 +1,11 @@
-import { PHANTOM, SOLO } from './config';
+import { DODGER, ENEMIES, PHANTOM, SNARE, SOLO, STEP_SECONDS } from './config';
 import { hold } from './courses';
-import { aimedBullet } from './projectiles';
+import { spitWeb } from './hazards';
+import { aimedBullet, projectileSize } from './projectiles';
 import { nextRandom } from './rng';
 import type { EnemyScene, EnemyUpdate } from './solos';
-import { hasCrossed, tickAct } from './timers';
-import type { Act, Enemy, Point } from './types';
+import { countUp, hasCrossed, intervalsIn, tickAct } from './timers';
+import type { Act, Beam, Enemy, HoldingExtra, Point, Shot, VerticalDirection } from './types';
 
 /** How clearly a phantom shows, up to 1. Its cycle rests while it is hidden. */
 export function visibility({ step, seconds }: Act): number {
@@ -78,5 +79,88 @@ function chooseHoldPoint(seed: number): { holdPoint: Point; nextSeed: number } {
       y: SOLO.minYPx + down.value * (SOLO.maxYPx - SOLO.minYPx),
     },
     nextSeed: down.nextSeed,
+  };
+}
+
+type Jets = Extract<HoldingExtra, { kind: 'jets' }>;
+
+/** Whether a dodger's jets are carrying it aside now. */
+export function isJumping({ jumpedSeconds }: Jets): boolean {
+  return intervalsIn(jumpedSeconds, DODGER.jumpSeconds) === 0;
+}
+
+/** Hovers and fires aimed bullets. It jumps aside from a shot that comes close, if its jets are ready. */
+export function moveDodger(dodger: Enemy, { player, shots, seed }: EnemyScene): EnemyUpdate {
+  const { course } = dodger;
+  if (course.kind !== 'holding' || course.extra.kind !== 'jets') {
+    throw new Error(`A dodger can't be ${course.kind} without its jets`);
+  }
+  const extra = readyJets(dodger, course.extra, shots);
+  const jumpPx = isJumping(extra) ? extra.direction * DODGER.jumpSpeedPxPerSecond * STEP_SECONDS : 0;
+  const y = Math.max(SOLO.minYPx, Math.min(SOLO.maxYPx, dodger.y + jumpPx));
+  const moved = hold(
+    { ...dodger, y },
+    { ...course, extra, holdPoint: { ...course.holdPoint, y } },
+    // It doesn't drift in while it jumps.
+    isJumping(extra) ? 0 : DODGER.speedPxPerSecond,
+  );
+  if (moved.course.kind !== 'holding') return { enemy: moved, seed };
+
+  const seconds = countUp(dodger.act.seconds, DODGER.fireIntervalSeconds);
+  const isFiring = seconds === DODGER.fireIntervalSeconds && !isJumping(extra);
+  const muzzle = { x: moved.x + DODGER.muzzleOffsetXPx, y };
+  return {
+    enemy: { ...moved, act: { step: 'waiting', seconds: isFiring ? 0 : seconds } },
+    bullets: isFiring ? [aimedBullet(muzzle, player, DODGER.bulletSpeedPxPerSecond)] : [],
+    seed,
+  };
+}
+
+/** Counts up to the next jump, and starts it if there is a reason to. */
+function readyJets(dodger: Point, jets: Jets, shots: readonly (Shot | Beam)[]): Jets {
+  const jumpedSeconds = countUp(jets.jumpedSeconds, DODGER.jumpCooldownSeconds);
+  const threat =
+    jumpedSeconds === DODGER.jumpCooldownSeconds
+      ? shots.find((shot) => isThreat(shot, dodger))
+      : undefined;
+  if (threat === undefined) return { ...jets, jumpedSeconds };
+  return { kind: 'jets', jumpedSeconds: 0, direction: directionAwayFrom(threat, dodger) };
+}
+
+function isThreat(shot: Shot | Beam, dodger: Point): boolean {
+  const { widthPx, heightPx } = projectileSize(shot);
+  const noseXPx = shot.x + widthPx / 2;
+  const touchingPx = (heightPx + ENEMIES.dodger.size.heightPx) / 2;
+  return (
+    shot.x < dodger.x &&
+    dodger.x - noseXPx < DODGER.noticeDistancePx &&
+    Math.abs(shot.y - dodger.y) < touchingPx + DODGER.noticeMarginPx
+  );
+}
+
+function directionAwayFrom(shot: Point, dodger: Point): VerticalDirection {
+  if (dodger.y < SOLO.minYPx + DODGER.jumpRoomPx) return 1;
+  if (dodger.y > SOLO.maxYPx - DODGER.jumpRoomPx) return -1;
+  return shot.y > dodger.y ? -1 : 1;
+}
+
+/** Lets itself down on a thread, spits a web at the player, and moves to another height. */
+export function moveSnare(snare: Enemy, { player, seed }: EnemyScene): EnemyUpdate {
+  if (snare.course.kind !== 'holding') throw new Error(`A snare can't be ${snare.course.kind}`);
+  const moved = hold(snare, snare.course, SNARE.speedPxPerSecond);
+  if (moved.course.kind !== 'holding') return { enemy: moved, seed };
+
+  const { course, x, y } = moved;
+  const seconds = countUp(snare.act.seconds, SNARE.webIntervalSeconds);
+  const isInPlace = x === course.holdPoint.x && y === course.holdPoint.y;
+  if (seconds < SNARE.webIntervalSeconds || !isInPlace) {
+    return { enemy: { ...moved, act: { step: 'waiting', seconds } }, seed };
+  }
+  const { value, nextSeed } = nextRandom(seed);
+  const holdPoint = { x, y: SOLO.minYPx + value * (SOLO.maxYPx - SOLO.minYPx) };
+  return {
+    enemy: { ...moved, act: { step: 'waiting', seconds: 0 }, course: { ...course, holdPoint } },
+    hazards: [spitWeb({ x: x + SNARE.muzzleOffsetXPx, y }, player)],
+    seed: nextSeed,
   };
 }

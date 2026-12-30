@@ -1,7 +1,7 @@
-import { MINE, SHELL } from './config';
-import { bulletAtAngle } from './projectiles';
+import { MINE, SHELL, WEB } from './config';
+import { bulletAtAngle, velocityAtAngle } from './projectiles';
 import { countDown, countUp } from './timers';
-import type { Bullet, GameEvent, Mine, Point, Projectile, Shell } from './types';
+import type { Bullet, GameEvent, Mine, Point, Projectile, Shell, Web } from './types';
 
 export function layMine({ x, y }: Point): Mine {
   return { kind: 'mine', x, y, ageSeconds: 0, armedSeconds: undefined };
@@ -18,6 +18,12 @@ export function lobShell({ x, y }: Point, target: Point): Shell {
     velocityYPxPerSecond: (target.y - y) / fuseSeconds - (fallPxPerSecondSquared * fuseSeconds) / 2,
     fuseSeconds,
   };
+}
+
+/** Flies straight at where the target is now. */
+export function spitWeb({ x, y }: Point, target: Point): Web {
+  const angle = Math.atan2(target.y - y, target.x - x);
+  return { kind: 'web', x, y, ...velocityAtAngle(angle, WEB.speedPxPerSecond) };
 }
 
 export interface HazardUpdate {

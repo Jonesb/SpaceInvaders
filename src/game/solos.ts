@@ -3,12 +3,14 @@ import { fireBulwark } from './defenders';
 import { fireBombardier, fireLobber, moveLayer, movePinwheel } from './shooters';
 import { moveMite, moveNeedle, moveSkipper } from './swarm';
 import { countUp } from './timers';
-import { movePhantom } from './tricksters';
-import type { Bullet, Enemy, GameEvent, Hazard, Point } from './types';
+import { moveDodger, movePhantom, moveSnare } from './tricksters';
+import type { Beam, Bullet, Enemy, GameEvent, Hazard, Point, Shot } from './types';
 
 /** What the rules of a kind can look at. */
 export interface EnemyScene {
   readonly player: Point;
+  /** The player's shots and beams in flight. */
+  readonly shots: readonly (Shot | Beam)[];
   readonly seed: number;
 }
 
@@ -91,6 +93,10 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return moveLayer(enemy, scene);
     case 'phantom':
       return movePhantom(enemy, scene);
+    case 'dodger':
+      return moveDodger(enemy, scene);
+    case 'snare':
+      return moveSnare(enemy, scene);
     case 'lobber':
       return fireLobber(enemy, scene);
     case 'bulwark':
