@@ -175,6 +175,7 @@ export const ENEMIES: Record<
   bombardier: { health: 3, points: 250, size: { widthPx: 46, heightPx: 36 } },
   pinwheel: { health: 4, points: 350, size: { widthPx: 40, heightPx: 40 } },
   layer: { health: 2, points: 250, size: { widthPx: 50, heightPx: 32 } },
+  phantom: { health: 2, points: 250, size: { widthPx: 40, heightPx: 44 } },
   bulwark: { health: 3, points: 350, size: { widthPx: 44, heightPx: 44 } },
 };
 
@@ -329,6 +330,30 @@ export const BULWARK = {
   shotSeconds: [0.45, 0.63, 0.81],
   bulletSpeedPxPerSecond: 240,
   muzzleOffsetXPx: -24,
+} as const;
+
+export const PHANTOM = {
+  /** It attacks from here or from farther left. */
+  holdXPx: 800,
+  speedPxPerSecond: 180,
+  firstShotSeconds: 0.6,
+  /** Counted from the first shot. */
+  secondShotSeconds: 0.3,
+  /** From the first shot until it starts to fade. */
+  attackSeconds: 1.1,
+  bulletSpeedPxPerSecond: 200,
+  muzzleOffsetXPx: -18,
+  hiddenSeconds: 1.9,
+  hiddenSpeedPxPerSecond: 170,
+  /** While it is hidden, it heads for a place between these two. */
+  minHiddenXPx: 640,
+  maxHiddenXPx: 860,
+  /** From 0 to 1. What is left of it is a faint shimmer. */
+  hiddenVisibility: 0.13,
+  /** Any fainter than this, and nothing can hit it. */
+  solidVisibility: 0.6,
+  fadeOutPerSecond: 2.5,
+  fadeInPerSecond: 5,
 } as const;
 
 export const DIVE = {

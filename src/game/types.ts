@@ -34,17 +34,19 @@ export type FlightKind = 'drone' | 'gunner' | 'diver';
 /** The enemies that can have a place in a formation. */
 export type RowKind = FlightKind | 'bombardier' | 'brood' | 'bulwark';
 /** The enemies that enter on their own and go their own way. */
-export type SoloKind = 'needle' | 'mite' | 'skipper' | 'pinwheel' | 'layer';
+export type SoloKind = 'needle' | 'mite' | 'skipper' | 'pinwheel' | 'layer' | 'phantom';
 export type EnemyKind = RowKind | SoloKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
 
 /** What only one kind of ship has to remember while it holds its place. */
-export interface HoldingExtra {
-  readonly kind: 'spiral';
-  /** The direction of its next bullet. */
-  readonly angleRadians: number;
-}
+export type HoldingExtra =
+  | { readonly kind: 'none' }
+  | {
+      readonly kind: 'spiral';
+      /** The direction of its next bullet. */
+      readonly angleRadians: number;
+    };
 
 /** What an enemy is doing. It can only do one of these at a time. */
 export type Course =

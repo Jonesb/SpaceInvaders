@@ -35,6 +35,22 @@ export function drawFlame(
   fillPolygon(context, [[x, -3], [x + 3 + reachPx * 0.6, 0], [x, 3]], PALETTE.plumLight);
 }
 
+/** A line with rounded ends and the dark edge that every part of a ship has. */
+export function drawWire(
+  context: CanvasRenderingContext2D,
+  path: Path2D,
+  colour: string,
+  widthPx: number,
+): void {
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  for (const [lineWidthPx, strokeStyle] of [[widthPx + 2.6, PALETTE.outline], [widthPx, colour]] as const) {
+    context.lineWidth = lineWidthPx;
+    context.strokeStyle = strokeStyle;
+    context.stroke(path);
+  }
+}
+
 export function drawEye(context: CanvasRenderingContext2D, x: number, y: number, radiusPx: number): void {
   fillCircle(context, x, y, radiusPx + 1.5, PALETTE.outline);
   fillCircle(context, x, y, radiusPx, PALETTE.coral);

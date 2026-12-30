@@ -3,6 +3,7 @@ import { fireBulwark } from './defenders';
 import { fireBombardier, moveLayer, movePinwheel } from './shooters';
 import { moveMite, moveNeedle, moveSkipper } from './swarm';
 import { countUp } from './timers';
+import { movePhantom } from './tricksters';
 import type { Bullet, Enemy, GameEvent, Mine, Point } from './types';
 
 /** What the rules of a kind can look at. */
@@ -88,6 +89,8 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return movePinwheel(enemy, scene);
     case 'layer':
       return moveLayer(enemy, scene);
+    case 'phantom':
+      return movePhantom(enemy, scene);
     case 'bulwark':
       return fireBulwark(enemy, scene);
     case 'drone':

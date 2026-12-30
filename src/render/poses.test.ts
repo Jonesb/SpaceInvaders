@@ -17,6 +17,7 @@ import {
   minePose,
   mitePose,
   needlePose,
+  phantomPose,
   pinwheelPose,
   playerPose,
   poseFrame,
@@ -89,6 +90,7 @@ describe('every ship animates in its own body', () => {
     ['needle wings', 5, { x: -6, y: -25 }, (f: number) => needlePose(WAITING, f).wings],
     ['skipper legs', 2.5, { x: 8, y: 22 }, (f: number) => skipperPose(WAITING, f).legs],
     ['layer wings', 2.5, { x: 8, y: -21 }, (f: number) => layerPose(WAITING, f).wings],
+    ['phantom wings', 5, { x: -14, y: -31 }, (f: number) => phantomPose(f).wings],
     ['bombardier legs', 3, { x: 0, y: 22 }, (f: number) => bombardierPose(WAITING, f).legs],
     ['bombardier body', 1, { x: 24, y: 0 }, (f: number) => bombardierPose(WAITING, f).body],
   ])('%s: at least %d px', (_, leastPx, tip, poseAt) => {
@@ -112,6 +114,7 @@ describe('every ship animates in its own body', () => {
     expect(layerPose(WAITING, 0)).toEqual({ wings: REST, tail: REST });
     expect(pinwheelPose(WAITING, 0).blades[0]).toEqual(REST);
     expect(minePose(0)).toEqual({ shell: REST });
+    expect(phantomPose(0)).toEqual({ wings: REST });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
     expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
   });

@@ -65,6 +65,7 @@ const SKIPPER_LEGS_SCALE_Y = [1, 0.94, 0.88, 0.94];
 const BOMBARDIER_LEGS_SKEW_X = [0, 0.1, 0, -0.1];
 const BOMBARDIER_BODY_SCALE = [1, 1.02, 1.05, 1.02];
 const LAYER_WINGS_SCALE_Y = [1, 0.94, 0.86, 0.94];
+const PHANTOM_WINGS_SCALE_Y = [1, 0.86, 0.7, 0.86];
 const BULWARK_PLATE_SHIFT_X_PX = [0, -1.5, -3, -1.5];
 const CARRIER_WINGS_SCALE_Y = [1, 0.98, 0.95, 0.93, 0.93, 0.95, 0.98, 1];
 /** The jaws only ever open, because the core between them is the only target. */
@@ -228,6 +229,10 @@ const MINE_TURN_PER_POSE_RADIANS = 0.13;
 
 export function minePose(frame: number): { readonly shell: PartPose } {
   return { shell: { ...REST, turnRadians: frame * MINE_TURN_PER_POSE_RADIANS } };
+}
+
+export function phantomPose(frame: number): { readonly wings: PartPose } {
+  return { wings: { ...REST, scaleY: valueAt(PHANTOM_WINGS_SCALE_Y, frame) } };
 }
 
 const PLATE_STEPS = 3;

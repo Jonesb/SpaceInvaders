@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bossCore, createBoss } from './boss';
 import { BOSS, FIELD, WEAPONS } from './config';
+import { defenceOf } from './defenders';
 import { LEVELS, waveAt } from './levels';
 import { nextRandom } from './rng';
 import { createRun, createTitle, pause, step } from './step';
@@ -456,6 +457,22 @@ describe('determinism', () => {
         : 0,
     );
     expect(Math.max(...bulletCounts)).toBeGreaterThan(10);
+  });
+
+  it('holds for phantoms that come and go', () => {
+    const { states } = playWave(
+      {
+        solos: [
+          { kind: 'phantom', delaySeconds: 0, yPx: 170 },
+          { kind: 'phantom', delaySeconds: 1, yPx: 370 },
+        ],
+      },
+      900,
+    );
+    const defences = states.flatMap((state) =>
+      state.kind === 'playing' ? state.run.enemies.map(defenceOf) : [],
+    );
+    expect(new Set(defences)).toEqual(new Set(['open', 'hidden']));
   });
 
   it('holds across a summary and into a level with flying ships and turrets', () => {

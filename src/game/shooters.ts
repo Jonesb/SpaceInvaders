@@ -68,6 +68,7 @@ function spin(pinwheel: Enemy, course: CourseOf<'holding'>, seed: number): Enemy
     };
     return { enemy: { ...pinwheel, act, course: { ...course, holdPoint } }, seed: nextSeed };
   }
+  if (course.extra.kind !== 'spiral') throw new Error('A pinwheel needs the angle of its spiral');
   const angleRadians = course.extra.angleRadians + PINWHEEL.turnRadiansPerSecond * STEP_SECONDS;
   const shotCountAt = (seconds: number): number =>
     intervalsIn(seconds, PINWHEEL.fireIntervalSeconds);

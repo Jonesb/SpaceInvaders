@@ -35,9 +35,9 @@ export function hitEnemies(
   const hitVolleyIds: number[] = [];
   const events: GameEvent[] = [];
 
-  /** Does nothing to an enemy behind a shield, however the damage reaches it. */
+  /** Does nothing to an enemy that is hidden or behind a shield, however the damage reaches it. */
   const damage = (target: Enemy, amount: number, by: Shot | Beam): void => {
-    if (defenceOf(target) === 'blocks') return;
+    if (defenceOf(target) !== 'open') return;
     hitVolleyIds.push(by.volleyId);
     const health = target.health - amount;
     if (health > 0) {
@@ -70,8 +70,10 @@ export function hitEnemies(
 
   for (const projectile of startingProjectiles.filter(isPlayerShot)) {
     const size = projectileSize(projectile);
-    const touched = enemies.filter((enemy) =>
-      overlaps(projectile, size, enemy, ENEMIES[enemy.kind].size),
+    const touched = enemies.filter(
+      (enemy) =>
+        defenceOf(enemy) !== 'hidden' &&
+        overlaps(projectile, size, enemy, ENEMIES[enemy.kind].size),
     );
     const touchedMines = hazards
       .filter((hazard) => hazard.kind === 'mine')
@@ -117,7 +119,7 @@ export function hitEnemies(
   return { enemies, projectiles: [...shots, ...hazards], points, destroyed, hitVolleyIds, events };
 }
 
-/** True when a bullet, a mine or an enemy touches a player who can be hurt. */
+/** True when a bullet, a mine or an enemy that isn't hidden touches a player who can be hurt. */
 export function isPlayerHit(
   player: Player,
   enemies: readonly Enemy[],
@@ -125,7 +127,11 @@ export function isPlayerHit(
 ): boolean {
   if (!canBeHurt(player)) return false;
   return (
-    enemies.some((enemy) => overlaps(player, PLAYER.hitbox, enemy, ENEMIES[enemy.kind].size)) ||
+    enemies.some(
+      (enemy) =>
+        defenceOf(enemy) !== 'hidden' &&
+        overlaps(player, PLAYER.hitbox, enemy, ENEMIES[enemy.kind].size),
+    ) ||
     projectiles.some(
       (projectile) =>
         !isPlayerShot(projectile) &&

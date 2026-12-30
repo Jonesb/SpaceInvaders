@@ -32,8 +32,11 @@ export function createRecorder(): {
   takeDashedLines: () => (readonly [from: readonly number[], to: readonly number[]])[];
   /** The fill colours chosen since the last call. */
   takeFillColours: () => unknown[];
+  /** The opacities chosen since the last call. */
+  takeOpacities: () => unknown[];
 } {
   let fillColours: unknown[] = [];
+  let opacities: unknown[] = [];
   const transform = vi.fn<(...values: number[]) => void>();
   const rotate = vi.fn<(radians: number) => void>();
   const fillText = vi.fn<(text: string) => void>();
@@ -62,6 +65,7 @@ export function createRecorder(): {
         name in target ? Reflect.get(target, name) : () => undefined,
       set: (_, name, value: unknown) => {
         if (name === 'fillStyle') fillColours.push(value);
+        if (name === 'globalAlpha') opacities.push(value);
         return true;
       },
     },
@@ -93,6 +97,11 @@ export function createRecorder(): {
       const colours = fillColours;
       fillColours = [];
       return colours;
+    },
+    takeOpacities: () => {
+      const taken = opacities;
+      opacities = [];
+      return taken;
     },
   };
 }

@@ -66,6 +66,7 @@ describe('drawScene', () => {
     ['needle', 1],
     ['mite', 1],
     ['skipper', 1],
+    ['phantom', 1],
     ['brood', 3],
     ['bulwark', 2],
   ] as const)('moves the parts of a %s as time passes', (kind, partCount) => {
@@ -115,6 +116,18 @@ describe('drawScene', () => {
     expect(posesAt('waiting', 5 / 12)[0]).not.toEqual(wings);
     expect(posesAt('waiting', 5 / 12)[1]).toEqual(tail);
     expect(posesAt('attacking', 0)[1]).not.toEqual(tail);
+  });
+
+  it('draws a hidden phantom as a faint shimmer, and a visible one in full', () => {
+    const opacitiesFor = (act: Act): unknown[] => {
+      const { context, takeOpacities } = createRecorder();
+      const enemies = [enemyWith({ kind: 'phantom', act })];
+      drawScene(context, { kind: 'playing', run: { ...run, enemies } }, createView());
+      return takeOpacities();
+    };
+    // Other things on the screen have opacities of their own.
+    expect(opacitiesFor({ step: 'attacking', seconds: 0 })).not.toContain(0.13);
+    expect(opacitiesFor({ step: 'resting', seconds: 1 })).toContain(0.13);
   });
 
   it('lights a mine only once it blinks', () => {

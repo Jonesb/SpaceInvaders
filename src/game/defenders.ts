@@ -1,14 +1,17 @@
-import { BULWARK } from './config';
+import { BULWARK, PHANTOM } from './config';
 import { aimedBullet } from './projectiles';
 import type { EnemyScene, EnemyUpdate } from './solos';
 import { hasCrossed, tickAct } from './timers';
+import { visibility } from './tricksters';
 import type { Act, Enemy } from './types';
 
-/** What happens to a shot that reaches an enemy: it does damage, or it stops without any. */
-export type Defence = 'open' | 'blocks';
+/** What happens to a shot that reaches an enemy: it does damage, stops without any, or flies through. */
+export type Defence = 'open' | 'blocks' | 'hidden';
 
 export function defenceOf({ kind, act }: Enemy): Defence {
-  return kind === 'bulwark' && openness(act) <= 0.5 ? 'blocks' : 'open';
+  if (kind === 'bulwark' && openness(act) <= 0.5) return 'blocks';
+  if (kind === 'phantom' && visibility(act) < PHANTOM.solidVisibility) return 'hidden';
+  return 'open';
 }
 
 /** How far the plate of a bulwark is open, from 0 (shut) to 1. Its cycle rests while it closes. */

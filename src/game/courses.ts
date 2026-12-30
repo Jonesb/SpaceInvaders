@@ -31,5 +31,6 @@ export function hold(ship: Enemy, course: CourseOf<'holding'>, speedPxPerSecond:
 /** Flies off to the right. Returns nothing once the ship is out of sight. */
 export function leave(ship: Enemy): Enemy | undefined {
   const x = ship.x + HOLDING.leaveSpeedPxPerSecond * STEP_SECONDS;
-  return x > FIELD.widthPx + ENEMIES[ship.kind].size.widthPx / 2 ? undefined : { ...ship, x };
+  if (x > FIELD.widthPx + ENEMIES[ship.kind].size.widthPx / 2) return undefined;
+  return { ...ship, x, act: { ...ship.act, seconds: ship.act.seconds + STEP_SECONDS } };
 }
