@@ -8,9 +8,11 @@ import { createWave } from '../game/waves';
 import {
   advanceFlight,
   bombardierPose,
+  broodPose,
   carrierPose,
   enemyPose,
   LEVEL_FLIGHT,
+  mitePose,
   needlePose,
   playerPose,
   poseFrame,
@@ -77,6 +79,7 @@ describe('every ship animates in its own body', () => {
     ['diver wings in a dive', 1.5, { x: 10, y: -14 }, (f: number) => diver(f, true).wings],
     ['calm carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, false).wings],
     ['angry carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, true).wings],
+    ['mite legs', 5, { x: -6, y: 11 }, (f: number) => mitePose(f).legs],
     ['needle wings', 5, { x: -6, y: -25 }, (f: number) => needlePose(WAITING, f).wings],
     ['bombardier legs', 3, { x: 0, y: 22 }, (f: number) => bombardierPose(WAITING, f).legs],
     ['bombardier body', 1, { x: 24, y: 0 }, (f: number) => bombardierPose(WAITING, f).body],
@@ -94,6 +97,7 @@ describe('every ship animates in its own body', () => {
     expect(enemyPose('gunner', false, 0)).toEqual({ kind: 'gunner', barrel: REST, armour: REST });
     expect(enemyPose('diver', false, 0)).toEqual({ kind: 'diver', wings: REST, antennae: REST });
     expect(enemyPose('turret', false, 0)).toEqual({ kind: 'turret', barrel: REST });
+    expect(mitePose(0)).toEqual({ legs: REST });
     expect(needlePose(WAITING, 0)).toEqual({ wings: REST });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
     expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
@@ -242,6 +246,16 @@ describe('warnings', () => {
     expect(fired).toMatchObject({ body: { scaleX: 1, shiftXPx: 4 }, horn: { scaleY: 1.25 } });
     const resting = bombardierPose({ step: 'resting', seconds: 0.25 }, 0);
     expect(resting).toEqual(bombardierPose(WAITING, 0));
+  });
+
+  it('swell the eggs of a brood when one more hit would hatch them', () => {
+    const calm = broodPose(false, 0).eggs;
+    const ready = broodPose(true, 0).eggs;
+    expect(calm).toHaveLength(3);
+    calm.forEach(({ scaleX, scaleY }, i) => {
+      expect(ready[i]?.scaleX).toBeCloseTo(scaleX * 1.15);
+      expect(ready[i]?.scaleY).toBeCloseTo(scaleY * 1.15);
+    });
   });
 
   it('fold the wings of a needle once it charges', () => {

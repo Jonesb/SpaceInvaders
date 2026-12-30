@@ -229,7 +229,7 @@ function fire(
 }
 
 /** The ships that take turns to fire for their row. The ship behind any other kind fires instead. */
-const ROW_GUN_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['drone', 'gunner']);
+const ROW_GUN_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['drone', 'gunner', 'brood']);
 
 /** The leftmost ship of each row that has a gun for it. */
 function leftmostArmedShips(ships: readonly Enemy[]): Enemy[] {

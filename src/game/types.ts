@@ -32,10 +32,10 @@ export interface Player extends Point {
 /** The enemies that can fly along a path. */
 export type FlightKind = 'drone' | 'gunner' | 'diver';
 /** The enemies that can have a place in a formation. */
-export type RowKind = FlightKind | 'bombardier';
+export type RowKind = FlightKind | 'bombardier' | 'brood';
 /** The enemies that enter on their own and go their own way. */
 export type SoloKind = 'needle';
-export type EnemyKind = RowKind | SoloKind | 'turret';
+export type EnemyKind = RowKind | SoloKind | 'turret' | 'mite';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
 
@@ -63,6 +63,12 @@ export type Course =
       readonly velocityYPxPerSecond: number;
       /** How many more charges follow this one. */
       readonly chargesLeft: number;
+    }
+  /** Turns towards the player, until it has passed. */
+  | {
+      readonly kind: 'homing';
+      readonly velocityXPxPerSecond: number;
+      readonly velocityYPxPerSecond: number;
     };
 
 /** The step of its own cycle that an enemy is in. Kinds without a cycle stay in `waiting`. */
@@ -115,6 +121,8 @@ export interface LevelTally {
   readonly hitVolleyCount: number;
   readonly missedVolleyCount: number;
   readonly destroyedCount: number;
+  /** Enemies that others let out during the level, on top of the ones in its waves. */
+  readonly releasedCount: number;
 }
 
 export interface Shot extends Point {

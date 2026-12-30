@@ -20,6 +20,8 @@ function shipCount({ rows, flights }: Wave): number {
 describe('the enemies', () => {
   // The figures of the design, written out so that tuning one by accident is noticed.
   it.each([
+    ['mite', 1, 50, 20, 16],
+    ['brood', 3, 200, 44, 36],
     ['needle', 1, 180, 60, 14],
     ['bombardier', 3, 250, 46, 36],
   ] as const)('give a %s %i health, %i points and a hit area of %i x %i px', (kind, health, points, widthPx, heightPx) => {

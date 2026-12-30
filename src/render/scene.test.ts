@@ -63,6 +63,8 @@ describe('drawScene', () => {
     ['diver', 2],
     ['turret', 1],
     ['needle', 1],
+    ['mite', 1],
+    ['brood', 3],
   ] as const)('moves the parts of a %s as time passes', (kind, partCount) => {
     // The player is drawn after the enemies, so its poses come last.
     const enemyPosesAt = (seconds: number): Transform[] => {
@@ -174,6 +176,7 @@ describe('the summary of a level', () => {
       hitVolleyCount: 64,
       missedVolleyCount: 36,
       destroyedCount: enemyCountAt(0) - 2,
+      releasedCount: 0,
     },
     phase: { kind: 'boss', boss: { ...createBoss(), health: 0 } },
   };

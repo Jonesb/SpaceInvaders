@@ -66,6 +66,20 @@ describe('the bonus for enemies destroyed', () => {
   });
 });
 
+describe('enemies that others let out', () => {
+  const enemyCount = enemyCountAt(0) + 3;
+
+  it('count towards the total, so that one that gets away costs 500', () => {
+    const summary = summaryOf({ releasedCount: 3, destroyedCount: enemyCount - 1 });
+    expect(summary).toMatchObject({ enemyCount, enemyBonus: 2500 });
+  });
+
+  it('leave the full bonus in reach', () => {
+    const summary = summaryOf({ releasedCount: 3, destroyedCount: enemyCount });
+    expect(summary.enemyBonus).toBe(3000);
+  });
+});
+
 it('adds the three bonuses up', () => {
   const summary = summaryOf({
     stepCount: 90 * STEPS_PER_SECOND,

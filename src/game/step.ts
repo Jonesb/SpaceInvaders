@@ -9,6 +9,7 @@ import { collectPickups, movePickups, rollForPickup, rollForShield } from './pic
 import { createPlayer, updatePlayer } from './player';
 import { isPlayerShot, moveProjectiles } from './projectiles';
 import { summariseLevel } from './summary';
+import { releasedBy } from './swarm';
 import { countDown } from './timers';
 import type { Arsenal, Enemy, GameEvent, GameState, Input, NextPhase, Point, Run, StepResult } from './types';
 import { createWave } from './waves';
@@ -30,7 +31,7 @@ export function createRun(seed: number, levelIndex = 0): Run {
     nextVolleyId: 0,
     nextEnemyId: 0,
     performance: createPerformance(),
-    tally: { stepCount: 0, hitVolleyCount: 0, missedVolleyCount: 0, destroyedCount: 0 },
+    tally: { stepCount: 0, hitVolleyCount: 0, missedVolleyCount: 0, destroyedCount: 0, releasedCount: 0 },
     pickups: [],
     phase: {
       kind: 'intermission',
@@ -137,6 +138,7 @@ function stepRun(run: Run, input: Input): StepResult {
       hitVolleyCount: run.tally.hitVolleyCount + hitVolleyCount,
       missedVolleyCount: run.tally.missedVolleyCount + missedVolleyCount,
       destroyedCount: run.tally.destroyedCount + resolved.destroyed.length,
+      releasedCount: run.tally.releasedCount + resolved.releasedCount,
     },
     player: collected.player,
     arsenal: collected.arsenal,
@@ -276,6 +278,8 @@ interface HitsUpdate {
   readonly run: Run;
   readonly events: readonly GameEvent[];
   readonly destroyed: readonly Enemy[];
+  /** How many enemies the destroyed ones let out. */
+  readonly releasedCount: number;
   readonly hitVolleyIds: readonly number[];
 }
 
@@ -287,11 +291,26 @@ function resolveHits(run: Run): HitsUpdate {
       run: { ...run, projectiles, phase: { kind: 'boss', boss } },
       events,
       destroyed: [],
+      releasedCount: 0,
       hitVolleyIds: [],
     };
   }
   const { enemies, projectiles, points, ...hits } = hitEnemies(run.enemies, run.projectiles);
-  return { run: { ...run, enemies, projectiles, score: run.score + points }, ...hits };
+  // These join after the hits of this step, so whatever let them out can't hit them too.
+  const released = hits.destroyed
+    .flatMap(releasedBy)
+    .map((enemy, i): Enemy => ({ ...enemy, id: run.nextEnemyId + i }));
+  return {
+    run: {
+      ...run,
+      enemies: [...enemies, ...released],
+      nextEnemyId: run.nextEnemyId + released.length,
+      projectiles,
+      score: run.score + points,
+    },
+    releasedCount: released.length,
+    ...hits,
+  };
 }
 
 function loseLife(run: Run, earlierEvents: readonly GameEvent[]): StepResult {

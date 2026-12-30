@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { NEEDLE, SOLO } from './config';
+import { FIELD, NEEDLE, SOLO, STEP_SECONDS } from './config';
 import { updateFormation } from './formation';
 import { createRun } from './step';
+import { summariseLevel } from './summary';
 import { enemyWith, follow, inputWith, playSteps, runOf, shotWith } from './testHelpers';
 import type { Followed } from './testHelpers';
 import type { Act, Enemy, Run } from './types';
@@ -128,6 +129,137 @@ describe('beating a needle', () => {
     );
     expect(events.map(({ kind }) => kind)).toEqual(['enemyWarning', 'explosion']);
     expect(runOf(state).score).toBe(180);
+  });
+});
+
+/** A wave with nothing left in it but these enemies. */
+function waveWith(enemies: readonly Enemy[], changes: Partial<Run> = {}): Run {
+  return { ...aboutToWarn(), enemies, nextEnemyId: 40, ...changes };
+}
+
+describe('a brood', () => {
+  const brood = enemyWith({ id: 7, kind: 'brood', x: 700, y: 200, health: 1 });
+  /** The step in which a shot destroys the brood. */
+  const hatched = playSteps(
+    waveWith([brood], { projectiles: [shotWith({ x: 690, y: 200 })] }),
+    inputWith(),
+    1,
+  );
+
+  it('lets out three mites when it is destroyed, each with an id of its own', () => {
+    const run = runOf(hatched.state);
+    expect(run.enemies).toMatchObject([
+      { id: 40, kind: 'mite', health: 1, course: { kind: 'homing', velocityYPxPerSecond: -200 } },
+      { id: 41, kind: 'mite', health: 1, course: { kind: 'homing', velocityYPxPerSecond: 0 } },
+      { id: 42, kind: 'mite', health: 1, course: { kind: 'homing', velocityYPxPerSecond: 200 } },
+    ]);
+    const [above, middle, below] = run.enemies.map(({ y }) => y);
+    expect(above).toBe((middle ?? 0) - 8);
+    expect(below).toBe((middle ?? 0) + 8);
+    expect(run).toMatchObject({
+      nextEnemyId: 43,
+      score: 200,
+      tally: { destroyedCount: 1, releasedCount: 3 },
+    });
+  });
+
+  it('lets nothing out when it is only hurt', () => {
+    const run = waveWith([{ ...brood, health: 3 }], { projectiles: [shotWith({ x: 690, y: 200 })] });
+    const next = runOf(playSteps(run, inputWith(), 1).state);
+    expect(next.enemies).toMatchObject([{ id: 7, health: 2 }]);
+    expect(next.tally.releasedCount).toBe(0);
+  });
+
+  it('protects its mites from the splash and the shots of the step that destroys it', () => {
+    const projectiles = [
+      shotWith({ weapon: 'burst', x: 690, y: 200 }),
+      shotWith({ weapon: 'rail', x: 690, y: 200 }),
+      shotWith({ x: 700, y: 200 }),
+    ];
+    const { state } = playSteps(waveWith([brood], { projectiles }), inputWith(), 1);
+    expect(runOf(state).enemies).toHaveLength(3);
+  });
+
+  it('can lose all three mites to one later shell', () => {
+    const start = runOf(hatched.state);
+    const shell = shotWith({ weapon: 'burst', x: 690, y: 200 });
+    const { state } = playSteps({ ...start, projectiles: [shell] }, inputWith(), 1);
+    expect(runOf(state)).toMatchObject({ enemies: [], score: 350, tally: { destroyedCount: 4 } });
+  });
+
+  it('keeps its wave going until the mites are gone', () => {
+    const start = runOf(hatched.state);
+    // Out of reach, so that no mite costs a life.
+    let run: Run = { ...start, player: { ...start.player, invulnerableSeconds: 60 } };
+    let steps = 0;
+    while (run.enemies.length > 0 && steps < 1200) {
+      expect(run.phase.kind).toBe('wave');
+      run = runOf(playSteps(run, inputWith(), 1).state);
+      steps += 1;
+    }
+    expect(run.enemies).toEqual([]);
+    expect(runOf(playSteps(run, inputWith(), 1).state).phase.kind).toBe('intermission');
+
+    // All three got away.
+    const { enemyCount, destroyedCount } = summariseLevel(run);
+    const before = summariseLevel(start);
+    expect({ enemyCount, destroyedCount }).toEqual({
+      enemyCount: before.enemyCount,
+      destroyedCount: before.destroyedCount,
+    });
+  });
+});
+
+describe('a homing mite', () => {
+  function miteWith(changes: Partial<Enemy> = {}): Enemy {
+    return enemyWith({
+      kind: 'mite',
+      x: 700,
+      y: 200,
+      course: { kind: 'homing', velocityXPxPerSecond: 80, velocityYPxPerSecond: -200 },
+      ...changes,
+    });
+  }
+
+  it('curves towards the player, and reaches one who keeps still', () => {
+    const player = { x: 140, y: 400 };
+    const { path } = follow(miteWith(), 400, player);
+    expect(path[10]?.y).toBeLessThan(200);
+    const nearest = Math.min(...path.map(({ x, y }) => Math.hypot(x - player.x, y - player.y)));
+    expect(nearest).toBeLessThan(10);
+  });
+
+  it('flies on to the left once it is close, and leaves without turning back', () => {
+    const player = { x: 400, y: 400 };
+    const { path } = follow(miteWith(), 600, player);
+    const passed = path.findIndex(({ x }) => x < player.x + 60);
+    expect(passed).toBeGreaterThan(0);
+    path.slice(passed + 1).forEach(({ x }, i) => {
+      expect((path[passed + i]?.x ?? 0) - x).toBeGreaterThanOrEqual(190 * STEP_SECONDS - 1e-9);
+    });
+    expect(path.length).toBeLessThan(600);
+    expect(path.at(-1)?.x).toBeGreaterThanOrEqual(-10);
+  });
+
+  it('stays in the play area', () => {
+    const { path } = follow(miteWith({ y: 70 }), 60);
+    for (const { y } of path) expect(y).toBeGreaterThanOrEqual(FIELD.playTopPx + 8);
+  });
+
+  it('takes seconds to arrive from a brood that was destroyed at long range', () => {
+    const secondsUntilHit = (x: number): number => {
+      const middle = { kind: 'homing', velocityXPxPerSecond: 80, velocityYPxPerSecond: 0 } as const;
+      let run = waveWith([miteWith({ x, y: 288, course: middle })]);
+      for (let i = 0; i < 600; i++) {
+        const { state, events } = playSteps(run, inputWith(), 1);
+        if (events.some(({ kind }) => kind === 'playerLost')) return i * STEP_SECONDS;
+        run = runOf(state);
+      }
+      return Infinity;
+    };
+    expect(secondsUntilHit(300)).toBeLessThan(2);
+    expect(secondsUntilHit(850)).toBeGreaterThan(4);
+    expect(secondsUntilHit(850)).toBeLessThan(6);
   });
 });
 

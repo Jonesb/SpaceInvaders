@@ -22,8 +22,8 @@ export function summariseLevel({ levelIndex, tally }: Run): LevelSummary {
   const judgedCount = tally.hitVolleyCount + tally.missedVolleyCount;
   const accuracyPercent =
     judgedCount === 0 ? 0 : Math.round((tally.hitVolleyCount / judgedCount) * 100);
-  const { destroyedCount } = tally;
-  const enemyCount = enemyCountAt(levelIndex);
+  const { destroyedCount, releasedCount } = tally;
+  const enemyCount = enemyCountAt(levelIndex) + releasedCount;
 
   const timeBonus = limited(
     BONUS.maxPoints - (seconds - BONUS.fullTimeSeconds) * BONUS.pointsLostPerSecond,

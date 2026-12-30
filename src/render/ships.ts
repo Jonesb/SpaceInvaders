@@ -6,7 +6,7 @@ import { AMBER, drawEye, drawPart, PLUM, VIOLET } from './shipParts';
 import { drawBombardier } from './shooters';
 import { drawCel, drawPosed, fillCircle, fillPolygon, trimmedCelShape } from './shapes';
 import type { CelColours, CelShape } from './shapes';
-import { drawNeedle } from './swarm';
+import { drawBrood, drawMite, drawNeedle } from './swarm';
 
 const WHITE: CelColours = { base: PALETTE.hull, shade: PALETTE.hullShade, light: PALETTE.hullLight };
 const STEEL: CelColours = { base: PALETTE.hullShade, shade: PALETTE.hullLine, light: PALETTE.hull };
@@ -252,6 +252,12 @@ export function drawEnemyShip(
   // Neighbours get different offsets, so a ripple runs diagonally across the formation.
   const frame = poseFrame(seconds, enemy.id + enemy.row);
   switch (enemy.kind) {
+    case 'mite':
+      drawMite(context, frame);
+      return;
+    case 'brood':
+      drawBrood(context, enemy, frame);
+      return;
     case 'needle':
       drawNeedle(context, enemy.act, frame);
       return;

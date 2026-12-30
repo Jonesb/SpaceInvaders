@@ -169,6 +169,8 @@ export const ENEMIES: Record<
   diver: { health: 1, points: 150, size: { widthPx: 44, heightPx: 28 } },
   turret: { health: 3, points: 250, size: { widthPx: 44, heightPx: 32 } },
   needle: { health: 1, points: 180, size: { widthPx: 60, heightPx: 14 } },
+  brood: { health: 3, points: 200, size: { widthPx: 44, heightPx: 36 } },
+  mite: { health: 1, points: 50, size: { widthPx: 20, heightPx: 16 } },
   bombardier: { health: 3, points: 250, size: { widthPx: 46, heightPx: 36 } },
 };
 
@@ -207,6 +209,22 @@ export const NEEDLE = {
   exitXPx: -70,
   /** It leaves for good after the last one. */
   chargeCount: 3,
+} as const;
+
+/** A brood lets out one mite for each of these when it is destroyed. */
+export const BROOD_MITES = {
+  offsetXPx: 10,
+  offsetsYPx: [-8, 0, 8],
+  velocityXPxPerSecond: 80,
+  velocitiesYPxPerSecond: [-200, 0, 200],
+} as const;
+
+export const HOMING_MITE = {
+  speedPxPerSecond: 190,
+  /** How much of the way to its wanted velocity a mite gets each second. */
+  turnSharePerSecond: 1.6,
+  /** Any closer than this in front of the player, it stops turning back and flies on to the left. */
+  passDistancePx: 60,
 } as const;
 
 export const BOMBARDIER = {

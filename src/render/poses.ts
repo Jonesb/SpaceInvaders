@@ -58,6 +58,8 @@ const GUNNER_ARMOUR_SCALE_Y = [1, 1, 0.94, 0.88, 0.82, 0.82, 0.88, 0.94];
 const DIVER_WINGS_SCALE_Y = [1, 0.85, 0.65, 0.85];
 const DIVER_ANTENNAE_SCALE_Y = [1, 1.08, 1.15, 1.08];
 const TURRET_BARREL_SHIFT_X_PX = [0, 0, 0, 0, 4, 3, 2, 1];
+const MITE_LEGS_SKEW_X = [0, 0.35, 0, -0.35];
+const BROOD_EGGS_SCALE = [1, 1.05, 1.1, 1.05];
 const NEEDLE_WINGS_SCALE_Y = [1, 0.8, 0.55, 0.8];
 const BOMBARDIER_LEGS_SKEW_X = [0, 0.1, 0, -0.1];
 const BOMBARDIER_BODY_SCALE = [1, 1.02, 1.05, 1.02];
@@ -134,6 +136,25 @@ const FRAMES_PER_WARNING_BEAT = 4;
  */
 export function warningBeat(frame: number): number {
   return Math.floor(frame / FRAMES_PER_WARNING_BEAT) % 2;
+}
+
+export function mitePose(frame: number): { readonly legs: PartPose } {
+  return { legs: { ...REST, skewX: valueAt(MITE_LEGS_SKEW_X, frame) } };
+}
+
+const BROOD_EGG_POSITIONS: readonly Point[] = [{ x: 10, y: -11 }, { x: 10, y: 11 }, { x: 19, y: 0 }];
+
+/** The eggs breathe one after another, and swell when one more hit would hatch them. */
+export function broodPose(
+  isAboutToHatch: boolean,
+  frame: number,
+): { readonly eggs: readonly PartPose[] } {
+  return {
+    eggs: BROOD_EGG_POSITIONS.map(({ x, y }, i) => {
+      const scale = valueAt(BROOD_EGGS_SCALE, frame + i) * (isAboutToHatch ? 1.15 : 1);
+      return { ...REST, scaleX: scale, scaleY: scale, shiftXPx: x, shiftYPx: y };
+    }),
+  };
 }
 
 /** The wings beat until the charge, and then fold back. */

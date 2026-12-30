@@ -154,7 +154,7 @@ describe('the next level', () => {
     arsenal: { owned: ['pulse', 'trident', 'arc'], selected: 'arc' },
     projectiles: [bulletAt(700, 400), shotWith({ x: 100, y: 500 })],
     pickups,
-    tally: { stepCount: 5000, hitVolleyCount: 30, missedVolleyCount: 20, destroyedCount: 70 },
+    tally: { stepCount: 5000, hitVolleyCount: 30, missedVolleyCount: 20, destroyedCount: 70, releasedCount: 3 },
   };
   const next = runOf(step(summaryAfter(finished), confirm).state);
 
@@ -217,10 +217,17 @@ describe('the tally of a level', () => {
     runOf(playSteps(runOf(playSteps(run, fire, 1).state), inputWith(), 90).state);
 
   it('starts at zero and counts steps, shots and enemies destroyed', () => {
-    expect(start).toEqual({ stepCount: 0, hitVolleyCount: 0, missedVolleyCount: 0, destroyedCount: 0 });
+    expect(start).toEqual({
+      stepCount: 0,
+      hitVolleyCount: 0,
+      missedVolleyCount: 0,
+      destroyedCount: 0,
+      releasedCount: 0,
+    });
     const hit = fireOnce(inWave);
-    expect(hit.tally).toEqual({ stepCount: 91, hitVolleyCount: 1, missedVolleyCount: 0, destroyedCount: 1 });
+    expect(hit.tally).toEqual({ ...start, stepCount: 91, hitVolleyCount: 1, destroyedCount: 1 });
     expect(fireOnce(hit).tally).toEqual({
+      ...start,
       stepCount: 182,
       hitVolleyCount: 1,
       missedVolleyCount: 1,
@@ -396,15 +403,18 @@ describe('determinism', () => {
   }
 
   it('holds for ships with a cycle of their own', () => {
-    const { events } = playWave(
+    const { states, events } = playWave(
       {
-        rows: [['bombardier', 'gap', 'gap', 'bombardier']],
+        rows: [['bombardier', 'brood', 'brood', 'bombardier']],
         solos: [{ kind: 'needle', delaySeconds: 1, yPx: 100 }],
       },
       900,
     );
     const kinds = events.map(({ kind }) => kind);
     expect(kinds).toEqual(expect.arrayContaining(['enemyWarning', 'enemyCharged']));
+    const isMiteOut = (state: GameState): boolean =>
+      state.kind === 'playing' && state.run.enemies.some(({ kind }) => kind === 'mite');
+    expect(states.some(isMiteOut)).toBe(true);
   });
 
   it('holds across a summary and into a level with flying ships and turrets', () => {

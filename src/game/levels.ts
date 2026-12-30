@@ -372,7 +372,7 @@ export function waveAt(levelIndex: number, waveIndex: number): Wave {
   return wave;
 }
 
-/** Everything that a player can destroy in a level, apart from the boss. */
+/** Every enemy in the waves of a level. The ones that others let out during play come on top. */
 export function enemyCountAt(levelIndex: number): number {
   return levelAt(levelIndex)
     .waves.map(createWave)

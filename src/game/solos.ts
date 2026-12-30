@@ -1,5 +1,5 @@
 import { fireBombardier } from './shooters';
-import { moveNeedle } from './swarm';
+import { moveMite, moveNeedle } from './swarm';
 import { countUp } from './timers';
 import type { Bullet, Enemy, GameEvent, Point } from './types';
 
@@ -35,6 +35,7 @@ export function movesAlone({ course }: Enemy): boolean {
       return false;
     case 'lining':
     case 'straight':
+    case 'homing':
       return true;
   }
 }
@@ -62,11 +63,14 @@ export function updateByKind(enemies: readonly Enemy[], scene: EnemyScene): Grou
 
 function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
   switch (enemy.kind) {
+    case 'mite':
+      return moveMite(enemy, scene);
     case 'needle':
       return moveNeedle(enemy, scene);
     case 'bombardier':
       return fireBombardier(enemy, scene);
     case 'drone':
+    case 'brood':
     case 'gunner':
     case 'diver':
     case 'turret':

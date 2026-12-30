@@ -214,6 +214,7 @@ function typicalResults(levelIndex: number): Pick<Run, 'levelIndex' | 'score' | 
       hitVolleyCount: 96,
       missedVolleyCount: 41,
       destroyedCount: enemyCountAt(levelIndex) - 2,
+      releasedCount: 0,
     },
   };
 }
