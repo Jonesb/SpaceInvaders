@@ -195,6 +195,15 @@ export const EFFECTS = {
       { kind: 'tone', wave: 'sine', pitchesHz: [70, 150, 60], seconds: 0.35, level: 0.7, attackSeconds: 0.05, releaseSeconds: 0.15 },
     ],
   },
+  /** A dull knock, where a hit rings. Holding fire at a shut plate repeats it all the time. */
+  shotBlocked: {
+    seconds: 0.06,
+    peak: 0.06,
+    voices: [
+      { kind: 'tone', wave: 'sine', pitchesHz: [210, 130], seconds: 0.06, level: 1, decayPerSecond: 45 },
+      { kind: 'noise', keeps: 'low', cutoffsHz: [900], seconds: 0.04, level: 0.6, decayPerSecond: 80 },
+    ],
+  },
   waveStarted: {
     seconds: 0.35,
     peak: 0.2,

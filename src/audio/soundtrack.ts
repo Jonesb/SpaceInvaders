@@ -38,6 +38,7 @@ function effectFor(event: GameEvent): EffectName {
     case 'waveStarted':
     case 'enemyWarning':
     case 'enemyCharged':
+    case 'shotBlocked':
     case 'bossArrived':
     case 'bossAngered':
     case 'bossDefeated':

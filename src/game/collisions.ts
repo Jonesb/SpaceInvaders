@@ -1,8 +1,9 @@
 import { BEAM, ENEMIES, PLAYER, WEAPONS } from './config';
 import type { SizePx } from './config';
+import { defenceOf } from './defenders';
 import { canBeHurt } from './player';
 import { projectileSize } from './projectiles';
-import type { Enemy, GameEvent, Player, Point, Projectile } from './types';
+import type { Beam, Enemy, GameEvent, Player, Point, Projectile, Shot } from './types';
 
 export function overlaps(a: Point, aSize: SizePx, b: Point, bSize: SizePx): boolean {
   return (
@@ -16,7 +17,7 @@ export interface EnemyHits {
   readonly projectiles: readonly Projectile[];
   readonly points: number;
   readonly destroyed: readonly Enemy[];
-  /** Volleys that hit an enemy in this step. A volley can be listed more than once. */
+  /** Volleys that did damage in this step. A volley can be listed more than once. */
   readonly hitVolleyIds: readonly number[];
   readonly events: readonly GameEvent[];
 }
@@ -33,7 +34,10 @@ export function hitEnemies(
   const hitVolleyIds: number[] = [];
   const events: GameEvent[] = [];
 
-  const damage = (target: Enemy, amount: number): void => {
+  /** Does nothing to an enemy behind a shield, however the damage reaches it. */
+  const damage = (target: Enemy, amount: number, by: Shot | Beam): void => {
+    if (defenceOf(target) === 'blocks') return;
+    hitVolleyIds.push(by.volleyId);
     const health = target.health - amount;
     if (health > 0) {
       enemies = enemies.map((enemy) => (enemy.id === target.id ? { ...enemy, health } : enemy));
@@ -47,6 +51,15 @@ export function hitEnemies(
     events.push({ kind: 'explosion', x: target.x, y: target.y, sizePx: size.widthPx });
   };
 
+  /** What a direct hit does. Splash is quieter: a shield stops it without a sign. */
+  const strike = (target: Enemy, amount: number, by: Shot | Beam): void => {
+    if (defenceOf(target) === 'blocks') {
+      const x = target.x - ENEMIES[target.kind].size.widthPx / 2;
+      events.push({ kind: 'shotBlocked', x, y: by.y });
+    }
+    damage(target, amount, by);
+  };
+
   for (const projectile of startingProjectiles) {
     if (projectile.kind === 'bullet') {
       projectiles.push(projectile);
@@ -57,12 +70,10 @@ export function hitEnemies(
       overlaps(projectile, projectileSize(projectile), enemy, ENEMIES[enemy.kind].size),
     );
 
-    if (touched.length > 0) hitVolleyIds.push(projectile.volleyId);
-
     const weapon = projectile.kind === 'shot' ? WEAPONS[projectile.weapon] : undefined;
     if (weapon === undefined || weapon.isPiercing) {
       const newlyHit = touched.filter((enemy) => !projectile.hitEnemyIds.includes(enemy.id));
-      for (const enemy of newlyHit) damage(enemy, weapon?.damage ?? BEAM.damage);
+      for (const enemy of newlyHit) strike(enemy, weapon?.damage ?? BEAM.damage, projectile);
       projectiles.push({
         ...projectile,
         hitEnemyIds: [...projectile.hitEnemyIds, ...newlyHit.map((enemy) => enemy.id)],
@@ -79,7 +90,7 @@ export function hitEnemies(
       (leftmost, enemy) => (enemy.x < leftmost.x ? enemy : leftmost),
       first,
     );
-    damage(target, weapon.damage);
+    strike(target, weapon.damage, projectile);
     if (weapon.splash !== undefined) {
       const { radiusPx, damage: splashDamage } = weapon.splash;
       events.push({ kind: 'shellBurst', x: target.x, y: target.y, radiusPx });
@@ -88,7 +99,7 @@ export function hitEnemies(
           enemy.id !== target.id &&
           Math.hypot(enemy.x - target.x, enemy.y - target.y) <= radiusPx,
       );
-      for (const enemy of splashed) damage(enemy, splashDamage);
+      for (const enemy of splashed) damage(enemy, splashDamage, projectile);
     }
   }
 

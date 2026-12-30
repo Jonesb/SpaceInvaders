@@ -15,6 +15,12 @@ export function tickAct(act: Act, lengthSeconds: number, next: Act['step']): Act
   return seconds === lengthSeconds ? { step: next, seconds: 0 } : { step: act.step, seconds };
 }
 
+/** Whether a timer that counts up reached a time in this step. */
+export function hasCrossed(atSeconds: number, beforeSeconds: number, nowSeconds: number): boolean {
+  const at = atSeconds - ROUNDING_SECONDS;
+  return beforeSeconds < at && nowSeconds >= at;
+}
+
 export function countUp(seconds: number, limitSeconds: number): number {
   const next = seconds + STEP_SECONDS;
   return next >= limitSeconds - ROUNDING_SECONDS ? limitSeconds : next;

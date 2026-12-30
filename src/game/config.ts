@@ -172,6 +172,7 @@ export const ENEMIES: Record<
   brood: { health: 3, points: 200, size: { widthPx: 44, heightPx: 36 } },
   mite: { health: 1, points: 50, size: { widthPx: 20, heightPx: 16 } },
   bombardier: { health: 3, points: 250, size: { widthPx: 46, heightPx: 36 } },
+  bulwark: { health: 3, points: 350, size: { widthPx: 44, heightPx: 44 } },
 };
 
 export const FORMATION = {
@@ -237,6 +238,19 @@ export const BOMBARDIER = {
   restSeconds: 0.6,
   /** How much of the rest shows the recoil. */
   recoilSeconds: 0.25,
+} as const;
+
+export const BULWARK = {
+  /** On top of the time that the plate takes to close. */
+  shutSeconds: 2.2,
+  openingSeconds: 0.25,
+  /** From the moment that the plate starts to open until it starts to close. */
+  openSeconds: 1.8,
+  closingSeconds: 0.2,
+  /** Counted from the moment that the plate starts to open. */
+  shotSeconds: [0.45, 0.63, 0.81],
+  bulletSpeedPxPerSecond: 240,
+  muzzleOffsetXPx: -24,
 } as const;
 
 export const DIVE = {

@@ -65,6 +65,18 @@ describe('a shell burst', () => {
   });
 });
 
+describe('a blocked shot', () => {
+  it('is only a few sparks that fly back, with no flash', () => {
+    const blocked: GameEvent = { kind: 'shotBlocked', x: 600, y: 200 };
+    const { particles } = advanceEffects(NO_EFFECTS, [blocked], STEP_SECONDS);
+    expect(particles).toHaveLength(3);
+    for (const particle of particles) {
+      if (particle.kind !== 'spark') throw new Error(`Expected only sparks, but got a ${particle.kind}`);
+      expect(particle.velocityXPxPerSecond).toBeLessThan(0);
+    }
+  });
+});
+
 describe('collecting a weapon', () => {
   it('is one ring, with no flash', () => {
     const collected: GameEvent = { kind: 'weaponCollected', x: 300, y: 200, weapon: 'arc' };

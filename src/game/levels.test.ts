@@ -24,6 +24,7 @@ describe('the enemies', () => {
     ['brood', 3, 200, 44, 36],
     ['needle', 1, 180, 60, 14],
     ['bombardier', 3, 250, 46, 36],
+    ['bulwark', 3, 350, 44, 44],
   ] as const)('give a %s %i health, %i points and a hit area of %i x %i px', (kind, health, points, widthPx, heightPx) => {
     expect(ENEMIES[kind]).toEqual({ health, points, size: { widthPx, heightPx } });
   });

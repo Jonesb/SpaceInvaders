@@ -405,13 +405,16 @@ describe('determinism', () => {
   it('holds for ships with a cycle of their own', () => {
     const { states, events } = playWave(
       {
-        rows: [['bombardier', 'brood', 'brood', 'bombardier']],
+        rows: [
+          ['bombardier', 'brood', 'brood', 'bombardier'],
+          ['bulwark', 'gap', 'gap', 'gap'],
+        ],
         solos: [{ kind: 'needle', delaySeconds: 1, yPx: 100 }],
       },
       900,
     );
     const kinds = events.map(({ kind }) => kind);
-    expect(kinds).toEqual(expect.arrayContaining(['enemyWarning', 'enemyCharged']));
+    expect(kinds).toEqual(expect.arrayContaining(['enemyWarning', 'enemyCharged', 'shotBlocked']));
     const isMiteOut = (state: GameState): boolean =>
       state.kind === 'playing' && state.run.enemies.some(({ kind }) => kind === 'mite');
     expect(states.some(isMiteOut)).toBe(true);

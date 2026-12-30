@@ -23,6 +23,7 @@ describe('the gap between repeats', () => {
     ['hit', 5],
     ['explosion', 5],
     ['shellBurst', 5],
+    ['shotBlocked', 5],
   ] as const)('of %s is at least %i steps', (name, gapSteps) => {
     const steps = startsWithin(gapSteps * 2 + 1, [name]).map(({ step }) => step);
     expect(steps).toEqual([0, gapSteps, gapSteps * 2]);

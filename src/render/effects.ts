@@ -129,6 +129,8 @@ function particlesFor(event: GameEvent): Particle[] {
       return [flash(event.x, event.y, 30, PALETTE.cyanLight), ring(event.x, event.y, 40, PALETTE.cyan)];
     case 'hit':
       return [flash(event.x, event.y, 16, PALETTE.hullLight)];
+    case 'shotBlocked':
+      return blockedShot(event);
     case 'shellBurst':
       return [ring(event.x, event.y, event.radiusPx, PALETTE.cyan)];
     case 'weaponCollected':
@@ -171,6 +173,17 @@ function shotCoreHit({ x, y }: Point): Particle[] {
       lifeSeconds: 0.3,
     }),
   ];
+}
+
+/** Sparks bounce back off a plate. It happens as often as the player fires, so it must never flash. */
+function blockedShot({ x, y }: Point): Particle[] {
+  return sparks(x, y, {
+    count: 3,
+    spreadRadians: (110 * Math.PI) / 180,
+    lengthPx: 10,
+    speedPxPerSecond: 140,
+    lifeSeconds: 0.25,
+  });
 }
 
 function beamCoreHit({ x, y }: Point): Particle[] {

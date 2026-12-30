@@ -9,6 +9,7 @@ import {
   advanceFlight,
   bombardierPose,
   broodPose,
+  bulwarkPose,
   carrierPose,
   enemyPose,
   LEVEL_FLIGHT,
@@ -79,6 +80,7 @@ describe('every ship animates in its own body', () => {
     ['diver wings in a dive', 1.5, { x: 10, y: -14 }, (f: number) => diver(f, true).wings],
     ['calm carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, false).wings],
     ['angry carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, true).wings],
+    ['bulwark plate', 3, { x: 0, y: -31 }, (f: number) => bulwarkPose(0, f).upperPlate],
     ['mite legs', 5, { x: -6, y: 11 }, (f: number) => mitePose(f).legs],
     ['needle wings', 5, { x: -6, y: -25 }, (f: number) => needlePose(WAITING, f).wings],
     ['bombardier legs', 3, { x: 0, y: 22 }, (f: number) => bombardierPose(WAITING, f).legs],
@@ -97,6 +99,7 @@ describe('every ship animates in its own body', () => {
     expect(enemyPose('gunner', false, 0)).toEqual({ kind: 'gunner', barrel: REST, armour: REST });
     expect(enemyPose('diver', false, 0)).toEqual({ kind: 'diver', wings: REST, antennae: REST });
     expect(enemyPose('turret', false, 0)).toEqual({ kind: 'turret', barrel: REST });
+    expect(bulwarkPose(0, 0)).toEqual({ upperPlate: REST });
     expect(mitePose(0)).toEqual({ legs: REST });
     expect(needlePose(WAITING, 0)).toEqual({ wings: REST });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
@@ -263,6 +266,16 @@ describe('warnings', () => {
       const { wings } = needlePose({ step: 'attacking', seconds: 0 }, frame);
       expect(wings).toEqual({ ...REST, scaleY: 0.55, shiftXPx: 8 });
     }
+  });
+});
+
+describe('a bulwark', () => {
+  it('swings its plate open in three steps, and looks more than half open only when it is', () => {
+    const liftAt = (openness: number): number => -bulwarkPose(openness, 0).upperPlate.shiftYPx;
+    expect([0, 0.34, 0.67, 1].map(liftAt).map((px) => px.toFixed(1))).toEqual(['0.0', '3.7', '7.3', '11.0']);
+    expect(liftAt(0.49)).toBeLessThan(5.5);
+    expect(liftAt(0.51)).toBeGreaterThan(5.5);
+    expect(bulwarkPose(1, 0).upperPlate.turnRadians).toBeCloseTo(0.3);
   });
 });
 

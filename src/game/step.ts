@@ -2,6 +2,7 @@ import { createArsenal, loseSelected, selectNext, selectPrevious } from './arsen
 import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
 import { hitEnemies, isPlayerHit } from './collisions';
 import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
+import { defenceOf } from './defenders';
 import { updateFormation } from './formation';
 import { levelAt, LEVELS, waveAt } from './levels';
 import { createPerformance, updatePerformance } from './performance';
@@ -182,9 +183,11 @@ function switchWeapon(arsenal: Arsenal, input: Input): Arsenal {
   return input.previousWeapon ? selectPrevious(forwards) : forwards;
 }
 
-/** What a shot that turns can aim for. */
+/** What a shot that turns can aim for. It ignores enemies that it couldn't hurt now. */
 function targetsOf(run: Run): readonly Point[] {
-  return run.phase.kind === 'boss' ? [bossCore(run.phase.boss)] : run.enemies;
+  return run.phase.kind === 'boss'
+    ? [bossCore(run.phase.boss)]
+    : run.enemies.filter((enemy) => defenceOf(enemy) === 'open');
 }
 
 interface PhaseUpdate {

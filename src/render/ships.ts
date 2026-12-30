@@ -1,5 +1,6 @@
 import { flightAt } from '../game/flight';
 import type { Enemy, FlightKind, Point } from '../game/types';
+import { drawBulwark } from './defenders';
 import { PALETTE } from './palette';
 import { barrelDegrees, enemyPose, playerPose, poseFrame } from './poses';
 import { AMBER, drawEye, drawPart, PLUM, VIOLET } from './shipParts';
@@ -263,6 +264,9 @@ export function drawEnemyShip(
       return;
     case 'bombardier':
       drawBombardier(context, enemy.act, frame);
+      return;
+    case 'bulwark':
+      drawBulwark(context, enemy.act, frame);
       return;
     default:
       drawFirstFleet(context, enemy, enemy.kind, frame, player);

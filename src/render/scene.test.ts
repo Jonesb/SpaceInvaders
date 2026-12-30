@@ -65,6 +65,7 @@ describe('drawScene', () => {
     ['needle', 1],
     ['mite', 1],
     ['brood', 3],
+    ['bulwark', 2],
   ] as const)('moves the parts of a %s as time passes', (kind, partCount) => {
     // The player is drawn after the enemies, so its poses come last.
     const enemyPosesAt = (seconds: number): Transform[] => {

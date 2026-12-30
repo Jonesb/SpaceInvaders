@@ -32,7 +32,7 @@ export interface Player extends Point {
 /** The enemies that can fly along a path. */
 export type FlightKind = 'drone' | 'gunner' | 'diver';
 /** The enemies that can have a place in a formation. */
-export type RowKind = FlightKind | 'bombardier' | 'brood';
+export type RowKind = FlightKind | 'bombardier' | 'brood' | 'bulwark';
 /** The enemies that enter on their own and go their own way. */
 export type SoloKind = 'needle';
 export type EnemyKind = RowKind | SoloKind | 'turret' | 'mite';
@@ -256,6 +256,8 @@ export type GameEvent =
   /** An enemy has started the warning before its attack. */
   | { readonly kind: 'enemyWarning'; readonly x: number; readonly y: number }
   | { readonly kind: 'enemyCharged'; readonly x: number; readonly y: number }
+  /** A shot or a beam reached an enemy that it can't hurt now. */
+  | { readonly kind: 'shotBlocked'; readonly x: number; readonly y: number }
   | { readonly kind: 'bossAngered'; readonly x: number; readonly y: number }
   | { readonly kind: 'explosion'; readonly x: number; readonly y: number; readonly sizePx: number }
   | {

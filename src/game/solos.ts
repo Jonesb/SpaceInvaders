@@ -1,3 +1,4 @@
+import { fireBulwark } from './defenders';
 import { fireBombardier } from './shooters';
 import { moveMite, moveNeedle } from './swarm';
 import { countUp } from './timers';
@@ -69,6 +70,8 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return moveNeedle(enemy, scene);
     case 'bombardier':
       return fireBombardier(enemy, scene);
+    case 'bulwark':
+      return fireBulwark(enemy, scene);
     case 'drone':
     case 'brood':
     case 'gunner':

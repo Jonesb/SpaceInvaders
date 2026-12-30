@@ -63,6 +63,7 @@ const BROOD_EGGS_SCALE = [1, 1.05, 1.1, 1.05];
 const NEEDLE_WINGS_SCALE_Y = [1, 0.8, 0.55, 0.8];
 const BOMBARDIER_LEGS_SKEW_X = [0, 0.1, 0, -0.1];
 const BOMBARDIER_BODY_SCALE = [1, 1.02, 1.05, 1.02];
+const BULWARK_PLATE_SHIFT_X_PX = [0, -1.5, -3, -1.5];
 const CARRIER_WINGS_SCALE_Y = [1, 0.98, 0.95, 0.93, 0.93, 0.95, 0.98, 1];
 /** The jaws only ever open, because the core between them is the only target. */
 const CARRIER_JAWS_SCALE_Y = [1, 1, 1.05, 1.1, 1.1, 1.05];
@@ -182,6 +183,24 @@ export function bombardierPose({ step, seconds }: Act, frame: number): Bombardie
     legs: { ...REST, skewX: valueAt(BOMBARDIER_LEGS_SKEW_X, frame) },
     body: { ...REST, scaleX: bodyScale, scaleY: bodyScale, shiftXPx: isRecoiling ? 4 : 0 },
     horn: { ...REST, scaleY: isRecoiling ? 1.25 : isSwollen ? 0.75 : 1 },
+  };
+}
+
+const PLATE_STEPS = 3;
+
+/**
+ * `openness` runs from 0 to 1. The plate swings in three steps, one for each pose while it opens. It
+ * looks more than half open exactly when it is.
+ */
+export function bulwarkPose(openness: number, frame: number): { readonly upperPlate: PartPose } {
+  const swing = Math.round(openness * PLATE_STEPS) / PLATE_STEPS;
+  return {
+    upperPlate: {
+      ...REST,
+      shiftXPx: swing * 5 + valueAt(BULWARK_PLATE_SHIFT_X_PX, frame),
+      shiftYPx: 0 - swing * 11,
+      turnRadians: swing * 0.3,
+    },
   };
 }
 

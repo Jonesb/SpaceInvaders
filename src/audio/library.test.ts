@@ -25,6 +25,7 @@ const EFFECT_LIMITS = {
   playerLost: [0.9, 0.36],
   enemyWarning: [0.1, 0.12],
   enemyCharged: [0.35, 0.18],
+  shotBlocked: [0.06, 0.06],
   waveStarted: [0.35, 0.2],
   bossArrived: [1.6, 0.28],
   bossAngered: [0.8, 0.32],
