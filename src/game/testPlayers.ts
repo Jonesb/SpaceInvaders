@@ -9,7 +9,7 @@ import type { Velocity } from './projectiles';
 import { nextRandom } from './rng';
 import { steerMite } from './swarm';
 import { inputWith } from './testHelpers';
-import type { Bullet, Enemy, Input, Mine, Player, Point, Run, WeaponKind } from './types';
+import type { Bullet, Enemy, Hazard, Input, Player, Point, Run, WeaponKind } from './types';
 
 export interface Skill {
   readonly aimIntervalSteps: number;
@@ -202,7 +202,7 @@ function dangersIn(run: Run, previous: Run | undefined): Danger[] {
   return dangers;
 }
 
-function velocityOf(hazard: Bullet | Mine): Velocity {
+function velocityOf(hazard: Bullet | Hazard): Velocity {
   return hazard.kind === 'mine'
     ? { velocityXPxPerSecond: -MINE.driftSpeedPxPerSecond, velocityYPxPerSecond: 0 }
     : hazard;

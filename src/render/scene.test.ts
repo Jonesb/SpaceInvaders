@@ -69,6 +69,7 @@ describe('drawScene', () => {
     ['phantom', 1],
     ['brood', 3],
     ['bulwark', 2],
+
   ] as const)('moves the parts of a %s as time passes', (kind, partCount) => {
     // The player is drawn after the enemies, so its poses come last.
     const enemyPosesAt = (seconds: number): Transform[] => {
@@ -96,6 +97,20 @@ describe('drawScene', () => {
     for (const step of ['warning', 'resting'] as const) {
       expect(posesAt({ step, seconds: 0 }, 0)[2]).not.toEqual(horn);
     }
+  });
+
+  it('moves the legs and the mortar of a lobber, and throws the mortar back when it fires', () => {
+    const posesAt = (act: Act, seconds: number): Transform[] =>
+      posesIn({ ...run, enemies: [enemyWith({ kind: 'lobber', act })] }, { ...createView(), seconds }).slice(0, 3);
+    const waiting: Act = { step: 'waiting', seconds: 0 };
+    const [legs, barrel, muzzle] = posesAt(waiting, 0);
+    expect(posesAt(waiting, 1 / 12)[0]).not.toEqual(legs);
+    expect(posesAt(waiting, 2 / 12)[1]).not.toEqual(barrel);
+    const [firingLegs, firingBarrel, firingMuzzle] = posesAt({ step: 'attacking', seconds: 0 }, 0);
+    expect(firingLegs).toEqual(legs);
+    expect(firingBarrel).not.toEqual(barrel);
+    expect(firingMuzzle).not.toEqual(muzzle);
+    expect(firingMuzzle).toEqual(firingBarrel);
   });
 
   it('turns the blades of a pinwheel only while it fires', () => {

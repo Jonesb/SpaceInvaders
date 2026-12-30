@@ -1,10 +1,23 @@
-import { MINE } from './config';
+import { MINE, SHELL } from './config';
 import { bulletAtAngle } from './projectiles';
-import { countUp } from './timers';
-import type { Bullet, GameEvent, Mine, Point, Projectile } from './types';
+import { countDown, countUp } from './timers';
+import type { Bullet, GameEvent, Mine, Point, Projectile, Shell } from './types';
 
 export function layMine({ x, y }: Point): Mine {
   return { kind: 'mine', x, y, ageSeconds: 0, armedSeconds: undefined };
+}
+
+/** Lobs a shell so that it is level with the target, and right beside it, when its fuse runs out. */
+export function lobShell({ x, y }: Point, target: Point): Shell {
+  const { fuseSeconds, fallPxPerSecondSquared, landingOffsetXPx } = SHELL;
+  return {
+    kind: 'shell',
+    x,
+    y,
+    velocityXPxPerSecond: (target.x + landingOffsetXPx - x) / fuseSeconds,
+    velocityYPxPerSecond: (target.y - y) / fuseSeconds - (fallPxPerSecondSquared * fuseSeconds) / 2,
+    fuseSeconds,
+  };
 }
 
 export interface HazardUpdate {
@@ -16,17 +29,28 @@ export interface HazardUpdate {
 export function updateHazards(projectiles: readonly Projectile[], player: Point): HazardUpdate {
   const events: GameEvent[] = [];
   const updated = projectiles.flatMap((projectile): readonly Projectile[] => {
-    if (projectile.kind !== 'mine') return [projectile];
     const { x, y } = projectile;
-    const mine = tickMine(projectile, player);
-    if (mine === undefined) {
-      events.push({ kind: 'ringBurst', x, y });
-      return burstOf(projectile);
+    switch (projectile.kind) {
+      case 'mine': {
+        const mine = tickMine(projectile, player);
+        if (mine === undefined) {
+          events.push({ kind: 'ringBurst', x, y });
+          return burstAt(projectile, MINE);
+        }
+        if (projectile.armedSeconds === undefined && mine.armedSeconds !== undefined) {
+          events.push({ kind: 'enemyWarning', x, y });
+        }
+        return [mine];
+      }
+      case 'shell': {
+        const fuseSeconds = countDown(projectile.fuseSeconds);
+        if (fuseSeconds > 0) return [{ ...projectile, fuseSeconds }];
+        events.push({ kind: 'ringBurst', x, y });
+        return burstAt(projectile, SHELL);
+      }
+      default:
+        return [projectile];
     }
-    if (projectile.armedSeconds === undefined && mine.armedSeconds !== undefined) {
-      events.push({ kind: 'enemyWarning', x, y });
-    }
-    return [mine];
   });
   return { projectiles: updated, events };
 }
@@ -43,11 +67,17 @@ function tickMine(mine: Mine, player: Point): Mine | undefined {
   return { ...mine, ageSeconds, armedSeconds: isArmed ? 0 : undefined };
 }
 
-function burstOf(mine: Mine): Bullet[] {
-  const { bulletCount, firstAngleRadians, bulletSpeedPxPerSecond } = MINE;
+interface Ring {
+  readonly bulletCount: number;
+  readonly firstAngleRadians: number;
+  readonly bulletSpeedPxPerSecond: number;
+}
+
+function burstAt(centre: Point, ring: Ring): Bullet[] {
+  const { bulletCount, firstAngleRadians, bulletSpeedPxPerSecond } = ring;
   return Array.from({ length: bulletCount }, (_, i) =>
     bulletAtAngle(
-      mine,
+      centre,
       firstAngleRadians + (i / bulletCount) * Math.PI * 2,
       bulletSpeedPxPerSecond,
     ),

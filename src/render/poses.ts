@@ -1,4 +1,4 @@
-import { BOMBARDIER, LAYER, STEP_SECONDS } from '../game/config';
+import { BOMBARDIER, LAYER, LOBBER, STEP_SECONDS } from '../game/config';
 import { turretMuzzle } from '../game/turrets';
 import type { Act, FlightKind, GameState, Point } from '../game/types';
 
@@ -66,6 +66,8 @@ const BOMBARDIER_LEGS_SKEW_X = [0, 0.1, 0, -0.1];
 const BOMBARDIER_BODY_SCALE = [1, 1.02, 1.05, 1.02];
 const LAYER_WINGS_SCALE_Y = [1, 0.94, 0.86, 0.94];
 const PHANTOM_WINGS_SCALE_Y = [1, 0.86, 0.7, 0.86];
+const LOBBER_LEGS_SKEW_X = [0, 0.08, 0, -0.08];
+const LOBBER_MORTAR_SHIFT_Y_PX = [0, 0, 1, 1];
 const BULWARK_PLATE_SHIFT_X_PX = [0, -1.5, -3, -1.5];
 const CARRIER_WINGS_SCALE_Y = [1, 0.98, 0.95, 0.93, 0.93, 0.95, 0.98, 1];
 /** The jaws only ever open, because the core between them is the only target. */
@@ -233,6 +235,20 @@ export function minePose(frame: number): { readonly shell: PartPose } {
 
 export function phantomPose(frame: number): { readonly wings: PartPose } {
   return { wings: { ...REST, scaleY: valueAt(PHANTOM_WINGS_SCALE_Y, frame) } };
+}
+
+/** The mortar settles as it waits, and is thrown back and down by each shell. */
+export function lobberPose(
+  { step, seconds }: Act,
+  frame: number,
+): { readonly legs: PartPose; readonly mortar: PartPose } {
+  const isRecoiling = step === 'attacking' && seconds < LOBBER.recoilSeconds;
+  return {
+    legs: { ...REST, skewX: valueAt(LOBBER_LEGS_SKEW_X, frame) },
+    mortar: isRecoiling
+      ? { ...REST, shiftXPx: 3, shiftYPx: 6 }
+      : { ...REST, shiftYPx: valueAt(LOBBER_MORTAR_SHIFT_Y_PX, frame) },
+  };
 }
 
 const PLATE_STEPS = 3;

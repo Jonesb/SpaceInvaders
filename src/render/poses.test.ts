@@ -14,6 +14,7 @@ import {
   enemyPose,
   layerPose,
   LEVEL_FLIGHT,
+  lobberPose,
   minePose,
   mitePose,
   needlePose,
@@ -91,6 +92,7 @@ describe('every ship animates in its own body', () => {
     ['skipper legs', 2.5, { x: 8, y: 22 }, (f: number) => skipperPose(WAITING, f).legs],
     ['layer wings', 2.5, { x: 8, y: -21 }, (f: number) => layerPose(WAITING, f).wings],
     ['phantom wings', 5, { x: -14, y: -31 }, (f: number) => phantomPose(f).wings],
+    ['lobber legs', 3, { x: -2, y: 21 }, (f: number) => lobberPose(WAITING, f).legs],
     ['bombardier legs', 3, { x: 0, y: 22 }, (f: number) => bombardierPose(WAITING, f).legs],
     ['bombardier body', 1, { x: 24, y: 0 }, (f: number) => bombardierPose(WAITING, f).body],
   ])('%s: at least %d px', (_, leastPx, tip, poseAt) => {
@@ -113,6 +115,7 @@ describe('every ship animates in its own body', () => {
     expect(skipperPose(WAITING, 0)).toEqual({ legs: REST });
     expect(layerPose(WAITING, 0)).toEqual({ wings: REST, tail: REST });
     expect(pinwheelPose(WAITING, 0).blades[0]).toEqual(REST);
+    expect(lobberPose(WAITING, 0)).toEqual({ legs: REST, mortar: REST });
     expect(minePose(0)).toEqual({ shell: REST });
     expect(phantomPose(0)).toEqual({ wings: REST });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
@@ -314,6 +317,15 @@ describe('a layer', () => {
     expect(tailAt('attacking', 0)).toBe(1.2);
     expect(tailAt('attacking', 0.19)).toBe(1.2);
     expect(tailAt('attacking', 0.2)).toBe(1);
+  });
+});
+
+describe('a lobber', () => {
+  it('is thrown back by each shell for 0.25 s', () => {
+    const mortarAt = (seconds: number): PartPose =>
+      lobberPose({ step: 'attacking', seconds }, 0).mortar;
+    expect(mortarAt(0.24)).toEqual({ ...REST, shiftXPx: 3, shiftYPx: 6 });
+    expect(mortarAt(0.25)).toEqual(REST);
   });
 });
 

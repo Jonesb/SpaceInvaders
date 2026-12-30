@@ -5,7 +5,7 @@ import { nextRandom } from './rng';
 import { movesAlone, updateByKind, waitToEnter } from './solos';
 import { countDown } from './timers';
 import { fireTurrets, moveTurrets } from './turrets';
-import type { Bullet, Enemy, EnemyKind, Formation, GameEvent, Mine, Point } from './types';
+import type { Bullet, Enemy, EnemyKind, Formation, GameEvent, Hazard, Point } from './types';
 
 export interface FormationUpdate {
   readonly formation: Formation;
@@ -13,7 +13,7 @@ export interface FormationUpdate {
   readonly waiting: readonly Enemy[];
   readonly bullets: readonly Bullet[];
   /** What the enemies left behind in this step. */
-  readonly hazards: readonly Mine[];
+  readonly hazards: readonly Hazard[];
   readonly events: readonly GameEvent[];
   readonly seed: number;
   /** True once a ship still in formation has reached the defence line. */

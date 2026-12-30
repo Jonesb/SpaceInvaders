@@ -77,7 +77,7 @@ describe('a blocked shot', () => {
   });
 });
 
-describe('the burst of a mine', () => {
+describe('the burst of a mine or a shell', () => {
   it('is a ring and shards, with no flash', () => {
     const burst: GameEvent = { kind: 'ringBurst', x: 600, y: 200 };
     expect(kindsIn(advanceEffects(NO_EFFECTS, [burst], STEP_SECONDS))).toEqual(new Set(['ring', 'shard']));

@@ -29,6 +29,7 @@ describe('the enemies', () => {
     ['layer', 2, 250, 50, 32],
     ['phantom', 2, 250, 40, 44],
     ['bulwark', 3, 350, 44, 44],
+    ['lobber', 3, 280, 44, 36],
   ] as const)('give a %s %i health, %i points and a hit area of %i x %i px', (kind, health, points, widthPx, heightPx) => {
     expect(ENEMIES[kind]).toEqual({ health, points, size: { widthPx, heightPx } });
   });

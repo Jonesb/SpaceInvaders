@@ -1,7 +1,7 @@
 import { LAYER } from '../game/config';
 import type { Act, Enemy, Mine } from '../game/types';
 import { PALETTE } from './palette';
-import { bombardierPose, layerPose, minePose, pinwheelPose, poseFrame, warningBeat } from './poses';
+import { bombardierPose, layerPose, lobberPose, minePose, pinwheelPose, poseFrame, warningBeat } from './poses';
 import { AMBER, DARK_VIOLET, drawEye, drawPart, panelLines, PLUM, VIOLET } from './shipParts';
 import { drawCel, fillCircle, offsetCelShape, symmetric } from './shapes';
 import type { CelShape } from './shapes';
@@ -82,6 +82,31 @@ const MINE_SHELL = offsetCelShape(
   2,
 );
 
+/** A tick with a short, fat mortar on its back. */
+const LOBBER = {
+  legs: offsetCelShape(
+    'M-14 9 L-19 20 L-13 20 L-7 10 Z M-1 11 L-2 21 L4 21 L5 11 Z M12 9 L17 20 L22 18 L18 8 Z',
+    AMBER,
+    [],
+    3,
+    2,
+  ),
+  barrel: offsetCelShape(
+    'M-11 0 L-21 -21 L-4 -27 L6 -5 Z',
+    PLUM,
+    [panelLines('M-17 -13 L1 -19')],
+    6,
+    3,
+  ),
+  muzzle: offsetCelShape('M-23 -20 L-4 -28 L-1 -23 L-21 -15 Z', AMBER, [], 3, 2),
+  body: offsetCelShape(
+    'M-21 4 L-12 -5 L14 -6 L25 2 L19 11 L-14 12 Z',
+    VIOLET,
+    [panelLines('M5 -6 L8 12 M14 -6 L17 11')],
+    6,
+  ),
+} satisfies Record<string, CelShape>;
+
 export function drawBombardier(context: CanvasRenderingContext2D, act: Act, frame: number): void {
   const pose = bombardierPose(act, frame);
   drawPart(context, BOMBARDIER.legs, pose.legs);
@@ -115,6 +140,15 @@ export function drawLayer(
   drawPart(context, LAYER_SHIP.tail, pose.tail);
   drawCel(context, LAYER_SHIP.body, 2);
   drawEye(context, -14, 0, 3.8);
+}
+
+export function drawLobber(context: CanvasRenderingContext2D, act: Act, frame: number): void {
+  const pose = lobberPose(act, frame);
+  drawPart(context, LOBBER.legs, pose.legs);
+  drawPart(context, LOBBER.barrel, pose.mortar);
+  drawPart(context, LOBBER.muzzle, pose.mortar);
+  drawCel(context, LOBBER.body, 2);
+  drawEye(context, -9, 3, 3.8);
 }
 
 /** Its light blinks once it is about to burst. */

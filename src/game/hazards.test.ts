@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { createBoss, hitBoss } from './boss';
 import { hitEnemies, isPlayerHit } from './collisions';
 import { BOSS } from './config';
-import { layMine, updateHazards } from './hazards';
+import { layMine, lobShell, updateHazards } from './hazards';
 import { createPlayer } from './player';
+import { moveProjectiles } from './projectiles';
 import { createRun } from './step';
 import { enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
-import type { Beam, Mine, Projectile, Run } from './types';
+import type { Beam, Mine, Point, Projectile, Run, Shell } from './types';
 
 const FAR = { x: 140, y: 288 };
 const BLINK_STEPS = 42;
@@ -88,6 +89,67 @@ describe('a mine', () => {
     const run = runWith([mineWith({ x: player.x, y: player.y }), mineWith()]);
     const after = runOf(playSteps(run, inputWith(), 1).state);
     expect(after).toMatchObject({ lives: 2, projectiles: [] });
+  });
+});
+
+describe('a shell', () => {
+  const FLIGHT_STEPS = 81;
+
+  /** Follows a shell that is lobbed from here at the ship, until just before it bursts. */
+  function lob(from: Point, target: Point): { path: Shell[]; burst: readonly Projectile[] } {
+    let projectiles: readonly Projectile[] = [lobShell(from, target)];
+    const path: Shell[] = [];
+    for (;;) {
+      ({ projectiles } = updateHazards(moveProjectiles(projectiles, []), target));
+      const [shell] = projectiles;
+      if (shell?.kind !== 'shell') return { path, burst: projectiles };
+      path.push(shell);
+    }
+  }
+
+  it.each([
+    [{ x: 800, y: 260 }, FAR],
+    [{ x: 700, y: 450 }, { x: 140, y: 64 }],
+    [{ x: 850, y: 50 }, { x: 400, y: 512 }],
+  ])('from %o bursts after 1.35 s beside the player at %o, at the same height', (from, target) => {
+    const { path, burst } = lob(from, target);
+    expect(path).toHaveLength(FLIGHT_STEPS - 1);
+    expect(burst).toHaveLength(8);
+    for (const { x, y } of burst) {
+      expect(x).toBeCloseTo(target.x + 8);
+      expect(y).toBeCloseTo(target.y);
+    }
+  });
+
+  it('rises first, and may leave the top of the play area on its way', () => {
+    const { path } = lob({ x: 850, y: 50 }, { x: 140, y: 64 });
+    const heights = path.map(({ y }) => y);
+    expect(Math.min(...heights)).toBeLessThan(0);
+    expect(heights.at(-1)).toBeGreaterThan(50);
+  });
+
+  it('bursts into eight bullets in every direction, at 140 px/s, and announces it', () => {
+    const shell: Shell = { ...lobShell({ x: 300, y: 200 }, FAR), fuseSeconds: 1 / 60 };
+    const { projectiles, events } = updateHazards([shell], FAR);
+    expect(events).toEqual([{ kind: 'ringBurst', x: 300, y: 200 }]);
+    projectiles.forEach((bullet, i) => {
+      if (bullet.kind !== 'bullet') throw new Error(`Expected a bullet, but got a ${bullet.kind}`);
+      const angle = 0.2 + (i * Math.PI) / 4;
+      expect(bullet.velocityXPxPerSecond).toBeCloseTo(140 * Math.cos(angle));
+      expect(bullet.velocityYPxPerSecond).toBeCloseTo(140 * Math.sin(angle));
+    });
+  });
+
+  it('costs a life to touch, is cleared with that life, and lets shots through', () => {
+    const player = createPlayer();
+    const touching = { ...lobShell({ x: 800, y: 100 }, player), x: player.x, y: player.y };
+    expect(isPlayerHit(player, [], [touching])).toBe(true);
+    const above = { ...touching, y: 200 };
+    const after = runOf(playSteps(runWith([touching, above]), inputWith(), 1).state);
+    expect(after).toMatchObject({ lives: 2, projectiles: [] });
+
+    const shot = shotWith({ x: 700, y: 200 });
+    expect(hitEnemies([], [shot, { ...above, x: 700 }]).projectiles).toHaveLength(2);
   });
 });
 

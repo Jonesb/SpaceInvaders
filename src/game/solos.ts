@@ -1,10 +1,10 @@
 import { leave } from './courses';
 import { fireBulwark } from './defenders';
-import { fireBombardier, moveLayer, movePinwheel } from './shooters';
+import { fireBombardier, fireLobber, moveLayer, movePinwheel } from './shooters';
 import { moveMite, moveNeedle, moveSkipper } from './swarm';
 import { countUp } from './timers';
 import { movePhantom } from './tricksters';
-import type { Bullet, Enemy, GameEvent, Mine, Point } from './types';
+import type { Bullet, Enemy, GameEvent, Hazard, Point } from './types';
 
 /** What the rules of a kind can look at. */
 export interface EnemyScene {
@@ -17,7 +17,7 @@ export interface EnemyUpdate {
   /** Nothing once the enemy has left for good. */
   readonly enemy: Enemy | undefined;
   readonly bullets?: readonly Bullet[];
-  readonly hazards?: readonly Mine[];
+  readonly hazards?: readonly Hazard[];
   readonly events?: readonly GameEvent[];
   readonly seed: number;
 }
@@ -25,7 +25,7 @@ export interface EnemyUpdate {
 export interface GroupUpdate {
   readonly enemies: readonly Enemy[];
   readonly bullets: readonly Bullet[];
-  readonly hazards: readonly Mine[];
+  readonly hazards: readonly Hazard[];
   readonly events: readonly GameEvent[];
   readonly seed: number;
 }
@@ -60,7 +60,7 @@ export function updateByKind(enemies: readonly Enemy[], scene: EnemyScene): Grou
   let { seed } = scene;
   const remaining: Enemy[] = [];
   const bullets: Bullet[] = [];
-  const hazards: Mine[] = [];
+  const hazards: Hazard[] = [];
   const events: GameEvent[] = [];
   for (const enemy of enemies) {
     const update = updateOne(enemy, { ...scene, seed });
@@ -91,6 +91,8 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return moveLayer(enemy, scene);
     case 'phantom':
       return movePhantom(enemy, scene);
+    case 'lobber':
+      return fireLobber(enemy, scene);
     case 'bulwark':
       return fireBulwark(enemy, scene);
     case 'drone':

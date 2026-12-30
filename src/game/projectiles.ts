@@ -1,6 +1,6 @@
-import { BEAM, BULLET, FIELD, MINE, STEP_SECONDS, WEAPONS } from './config';
+import { BEAM, BULLET, FIELD, MINE, SHELL, STEP_SECONDS, WEAPONS } from './config';
 import type { SizePx } from './config';
-import type { Beam, Bullet, Point, Projectile, Shot } from './types';
+import type { Beam, Bullet, Point, Projectile, Shell, Shot } from './types';
 
 export function projectileSize(projectile: Projectile): SizePx {
   switch (projectile.kind) {
@@ -12,6 +12,8 @@ export function projectileSize(projectile: Projectile): SizePx {
       return BULLET.size;
     case 'mine':
       return MINE.size;
+    case 'shell':
+      return SHELL.size;
   }
 }
 
@@ -48,7 +50,20 @@ function moveProjectile(projectile: Projectile, targets: readonly Point[]): Proj
       };
     case 'mine':
       return { ...projectile, x: projectile.x - MINE.driftSpeedPxPerSecond * STEP_SECONDS };
+    case 'shell':
+      return moveShell(projectile);
   }
+}
+
+/** Follows the arc exactly, so that the shell is at the height it was aimed at when it bursts. */
+function moveShell(shell: Shell): Shell {
+  const gainPxPerSecond = SHELL.fallPxPerSecondSquared * STEP_SECONDS;
+  return {
+    ...shell,
+    x: shell.x + shell.velocityXPxPerSecond * STEP_SECONDS,
+    y: shell.y + (shell.velocityYPxPerSecond + gainPxPerSecond / 2) * STEP_SECONDS,
+    velocityYPxPerSecond: shell.velocityYPxPerSecond + gainPxPerSecond,
+  };
 }
 
 /** Turns a shot towards the nearest target ahead of it, as far as its weapon allows in one step. */
@@ -85,12 +100,13 @@ function hasRangeLeft(projectile: Projectile): boolean {
   return projectile.kind !== 'shot' || projectile.rangeLeftPx > 0;
 }
 
+/** A shell may rise above the top, because it always comes down again. */
 function isInField(projectile: Projectile): boolean {
   const { widthPx, heightPx } = projectileSize(projectile);
   return (
     projectile.x + widthPx / 2 > 0 &&
     projectile.x - widthPx / 2 < FIELD.widthPx &&
-    projectile.y + heightPx / 2 > FIELD.playTopPx &&
+    (projectile.kind === 'shell' || projectile.y + heightPx / 2 > FIELD.playTopPx) &&
     projectile.y - heightPx / 2 < FIELD.heightPx
   );
 }

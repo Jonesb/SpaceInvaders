@@ -176,6 +176,7 @@ export const ENEMIES: Record<
   pinwheel: { health: 4, points: 350, size: { widthPx: 40, heightPx: 40 } },
   layer: { health: 2, points: 250, size: { widthPx: 50, heightPx: 32 } },
   phantom: { health: 2, points: 250, size: { widthPx: 40, heightPx: 44 } },
+  lobber: { health: 3, points: 280, size: { widthPx: 44, heightPx: 36 } },
   bulwark: { health: 3, points: 350, size: { widthPx: 44, heightPx: 44 } },
 };
 
@@ -317,6 +318,27 @@ export const MINE = {
   /** An angle of 0 points right. */
   firstAngleRadians: 0.3,
   bulletSpeedPxPerSecond: 150,
+} as const;
+
+export const LOBBER = {
+  lobIntervalSeconds: 2.7,
+  /** How much of that time shows the recoil. */
+  recoilSeconds: 0.25,
+  muzzleOffsetXPx: -12,
+  muzzleOffsetYPx: -26,
+} as const;
+
+export const SHELL = {
+  size: { widthPx: 18, heightPx: 18 },
+  /** From the shot to the burst, whatever the distance. */
+  fuseSeconds: 1.35,
+  fallPxPerSecondSquared: 420,
+  /** It lands this far to the right of where the player was. */
+  landingOffsetXPx: 8,
+  bulletCount: 8,
+  /** An angle of 0 points right. */
+  firstAngleRadians: 0.2,
+  bulletSpeedPxPerSecond: 140,
 } as const;
 
 export const BULWARK = {

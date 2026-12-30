@@ -4,7 +4,7 @@ import { drawBulwark } from './defenders';
 import { PALETTE } from './palette';
 import { barrelDegrees, enemyPose, playerPose, poseFrame } from './poses';
 import { AMBER, drawEye, drawPart, PLUM, VIOLET } from './shipParts';
-import { drawBombardier, drawLayer, drawPinwheel } from './shooters';
+import { drawBombardier, drawLayer, drawLobber, drawPinwheel } from './shooters';
 import { drawCel, drawPosed, fillCircle, fillPolygon, trimmedCelShape } from './shapes';
 import type { CelColours, CelShape } from './shapes';
 import { drawBrood, drawMite, drawNeedle, drawSkipper } from './swarm';
@@ -277,6 +277,9 @@ export function drawEnemyShip(
       return;
     case 'phantom':
       drawPhantom(context, enemy.act, frame);
+      return;
+    case 'lobber':
+      drawLobber(context, enemy.act, frame);
       return;
     case 'bulwark':
       drawBulwark(context, enemy.act, frame);

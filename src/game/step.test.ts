@@ -459,6 +459,14 @@ describe('determinism', () => {
     expect(Math.max(...bulletCounts)).toBeGreaterThan(10);
   });
 
+  it('holds for lobbers and the shells that they throw', () => {
+    const { states, events } = playWave({ rows: Array(4).fill(['drone', 'gap', 'lobber', 'lobber']) }, 900);
+    const isShellOut = (state: GameState): boolean =>
+      state.kind === 'playing' && state.run.projectiles.some(({ kind }) => kind === 'shell');
+    expect(states.some(isShellOut)).toBe(true);
+    expect(events.map(({ kind }) => kind)).toContain('ringBurst');
+  });
+
   it('holds for phantoms that come and go', () => {
     const { states } = playWave(
       {

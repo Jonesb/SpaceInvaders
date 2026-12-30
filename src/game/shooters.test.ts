@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { isPlayerHit } from './collisions';
 import { updateFormation } from './formation';
 import type { FormationScene, FormationUpdate } from './formation';
+import { lobShell } from './hazards';
 import { createPlayer } from './player';
 import { moveProjectiles } from './projectiles';
 import { updateByKind } from './solos';
 import { createRun } from './step';
 import { enemyWith, follow, inputWith, playSteps, runOf, shotWith } from './testHelpers';
-import type { Enemy, Point, Projectile, Run } from './types';
+import type { Enemy, Input, Point, Projectile, Run } from './types';
 import { createWave } from './waves';
 
 function sceneOf(rows: Parameters<typeof createWave>[0]['rows']): FormationScene {
@@ -115,6 +116,49 @@ describe('beating the fan of a bombardier', () => {
 
   it('is possible from close in, past the ends of the fan', () => {
     expect(isHitAt({ x: 620, y: 288 + 60 })).toBe(false);
+  });
+});
+
+describe('a lobber', () => {
+  it('lobs a shell at the player every 2.7 s, from the mortar on its back', () => {
+    const player = { x: 140, y: 400 };
+    const { hazards, shots, path } = follow(enemyWith({ kind: 'lobber', x: 800, y: 200 }), 162 * 3, player);
+    expect(hazards.map(({ stepIndex }) => stepIndex)).toEqual([161, 323, 485]);
+    for (const { hazard } of hazards) {
+      expect(hazard).toEqual(lobShell({ x: 788, y: 174 }, player));
+    }
+    expect(shots).toEqual([]);
+    // It stays where the formation puts it.
+    expect(path.every(({ x, y }) => x === 800 && y === 200)).toBe(true);
+  });
+
+  it('leaves the ordinary fire of its row to the ship behind', () => {
+    const updates = advance(sceneOf([['lobber', 'drone', 'gap', 'gap']]), 160);
+    const fired = updates.flatMap(({ bullets, enemies }) =>
+      bullets.map(({ x }) => ({ x, droneX: enemies[1]?.x ?? NaN })),
+    );
+    expect(fired.length).toBeGreaterThan(0);
+    for (const { x, droneX } of fired) expect(x).toBeCloseTo(droneX);
+  });
+});
+
+describe('beating a lobber', () => {
+  /** Plays one shell from the moment it is lobbed at the ship. Returns whether it cost a life. */
+  function isHitWith(input: Input, moveSteps: number): boolean {
+    const run = createRun(1);
+    const start: Run = {
+      ...run,
+      projectiles: [lobShell({ x: 788, y: 262 }, run.player)],
+      phase: { kind: 'intermission', secondsLeft: 9, next: { kind: 'boss' } },
+    };
+    const moved = playSteps(start, input, moveSteps);
+    const events = [...moved.events, ...playSteps(runOf(moved.state), inputWith(), 240).events];
+    return events.some(({ kind }) => kind === 'playerLost');
+  }
+
+  it('takes a move forward under the arc, because the shell hits a ship that keeps still', () => {
+    expect(isHitWith(inputWith(), 1)).toBe(true);
+    expect(isHitWith(inputWith({ moveX: 1 }), 60)).toBe(false);
   });
 });
 
@@ -257,9 +301,9 @@ describe('a layer', () => {
   });
 
   it('leaves a mine behind it after 1.2 s and then every second, until x = 120', () => {
-    const { mines, path } = crossing;
+    const { hazards: mines, path } = crossing;
     expect(mines.map(({ stepIndex }) => stepIndex)).toEqual(mines.map((_, i) => 71 + i * 60));
-    for (const { stepIndex, mine } of mines) {
+    for (const { stepIndex, hazard: mine } of mines) {
       const { x = NaN, y = NaN } = path[stepIndex] ?? {};
       expect(mine).toEqual({ kind: 'mine', x: x + 34, y, ageSeconds: 0, armedSeconds: undefined });
       expect(x).toBeGreaterThan(120);

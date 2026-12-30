@@ -1,7 +1,7 @@
-import { BOMBARDIER, ENEMIES, LAYER, PINWHEEL, SOLO, STEP_SECONDS } from './config';
+import { BOMBARDIER, ENEMIES, LAYER, LOBBER, PINWHEEL, SOLO, STEP_SECONDS } from './config';
 import { hold } from './courses';
 import type { CourseOf } from './courses';
-import { layMine } from './hazards';
+import { layMine, lobShell } from './hazards';
 import { bulletAtAngle } from './projectiles';
 import { nextRandom } from './rng';
 import type { EnemyScene, EnemyUpdate } from './solos';
@@ -38,6 +38,19 @@ function nextAct(act: Act): Act {
     default:
       return tickAct(act, BOMBARDIER.restSeconds, 'waiting');
   }
+}
+
+/** Marches with the formation, which moves it. It lobs a shell over the ships in front of it. */
+export function fireLobber(lobber: Enemy, { player, seed }: EnemyScene): EnemyUpdate {
+  // Each turn of `attacking` starts with a shell.
+  const act = tickAct(lobber.act, LOBBER.lobIntervalSeconds, 'attacking');
+  const isLobbing = act.step === 'attacking' && act.seconds === 0;
+  const muzzle = { x: lobber.x + LOBBER.muzzleOffsetXPx, y: lobber.y + LOBBER.muzzleOffsetYPx };
+  return {
+    enemy: { ...lobber, act },
+    hazards: isLobbing ? [lobShell(muzzle, player)] : [],
+    seed,
+  };
 }
 
 /** Drifts to its place, rests, and then spins and fires two arms of bullets. Then it moves on. */

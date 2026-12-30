@@ -32,7 +32,7 @@ export interface Player extends Point {
 /** The enemies that can fly along a path. */
 export type FlightKind = 'drone' | 'gunner' | 'diver';
 /** The enemies that can have a place in a formation. */
-export type RowKind = FlightKind | 'bombardier' | 'brood' | 'bulwark';
+export type RowKind = FlightKind | 'bombardier' | 'brood' | 'bulwark' | 'lobber';
 /** The enemies that enter on their own and go their own way. */
 export type SoloKind = 'needle' | 'mite' | 'skipper' | 'pinwheel' | 'layer' | 'phantom';
 export type EnemyKind = RowKind | SoloKind | 'turret';
@@ -185,7 +185,18 @@ export interface Mine extends Point {
   readonly armedSeconds: number | undefined;
 }
 
-export type Projectile = Shot | Beam | Bullet | Mine;
+/** Falls in an arc, and bursts into bullets where it lands. */
+export interface Shell extends Point {
+  readonly kind: 'shell';
+  readonly velocityXPxPerSecond: number;
+  readonly velocityYPxPerSecond: number;
+  readonly fuseSeconds: number;
+}
+
+/** Whatever enemies leave behind or throw, apart from plain bullets. */
+export type Hazard = Mine | Shell;
+
+export type Projectile = Shot | Beam | Bullet | Hazard;
 
 export type VerticalDirection = 1 | -1;
 
@@ -293,7 +304,7 @@ export type GameEvent =
   /** An enemy has started the warning before its attack, or a mine has started to blink. */
   | { readonly kind: 'enemyWarning'; readonly x: number; readonly y: number }
   | { readonly kind: 'enemyCharged'; readonly x: number; readonly y: number }
-  /** A mine has burst into its bullets. */
+  /** A mine or a shell has burst into its bullets. */
   | { readonly kind: 'ringBurst'; readonly x: number; readonly y: number }
   /** A shot or a beam reached an enemy that it can't hurt now. */
   | { readonly kind: 'shotBlocked'; readonly x: number; readonly y: number }
