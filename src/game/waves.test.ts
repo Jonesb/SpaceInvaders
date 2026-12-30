@@ -1,17 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { FIELD, FORMATION } from './config';
 import { levelAt, waveAt } from './levels';
 import { createRun } from './step';
 import { flyerWith, inputWith, playSteps, runOf } from './testHelpers';
-import type { EnemyKind, Run } from './types';
+import type { Run } from './types';
 import { createWave } from './waves';
 import type { Wave } from './waves';
 
 const INTERMISSION_STEPS = 120;
-
-function kindsIn(waveIndex: number): Set<EnemyKind> {
-  return new Set(createWave(waveAt(0, waveIndex)).enemies.map((enemy) => enemy.kind));
-}
 
 function clearedWave(waveIndex: number): Run {
   const { formation } = createWave(waveAt(0, waveIndex));
@@ -24,25 +19,7 @@ describe('wave data', () => {
     expect(enemies).toHaveLength(20);
     expect(new Set(enemies.map((enemy) => enemy.x)).size).toBe(4);
     expect(new Set(enemies.map((enemy) => enemy.y)).size).toBe(5);
-    expect(kindsIn(0)).toEqual(new Set(['drone']));
-  });
-
-  it('introduces gunners, then divers, then uses all three', () => {
-    expect(kindsIn(1)).toEqual(new Set(['drone', 'gunner']));
-    expect(kindsIn(2)).toEqual(new Set(['drone', 'diver']));
-    expect(kindsIn(3)).toEqual(new Set(['drone', 'gunner', 'diver']));
-  });
-
-  it('gives every wave unique ids and a place inside the play area', () => {
-    levelAt(0).waves.forEach((_, waveIndex) => {
-      const { enemies } = createWave(waveAt(0, waveIndex));
-      expect(new Set(enemies.map((enemy) => enemy.id)).size).toBe(enemies.length);
-      for (const { x, y } of enemies) {
-        expect(x - (FORMATION.spawnXPx - FORMATION.arrivalXPx)).toBeLessThan(FIELD.widthPx - 32);
-        expect(y).toBeGreaterThan(FIELD.playTopPx + FORMATION.edgeMarginPx);
-        expect(y).toBeLessThan(FIELD.playBottomPx - FORMATION.edgeMarginPx);
-      }
-    });
+    expect(new Set(enemies.map((enemy) => enemy.kind))).toEqual(new Set(['drone']));
   });
 });
 

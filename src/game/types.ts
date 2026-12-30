@@ -187,7 +187,13 @@ export type GameState =
   | { readonly kind: 'paused'; readonly run: Run }
   /** The summary after a carrier. The run's score doesn't include the bonuses yet. */
   | { readonly kind: 'levelComplete'; readonly run: Run }
-  | { readonly kind: 'gameOver'; readonly score: number; readonly seed: number }
+  | {
+      readonly kind: 'gameOver';
+      readonly score: number;
+      readonly seed: number;
+      /** The level that the player reached, which is where the next try starts. */
+      readonly levelIndex: number;
+    }
   | { readonly kind: 'victory'; readonly score: number; readonly seed: number };
 
 export type GameEvent =

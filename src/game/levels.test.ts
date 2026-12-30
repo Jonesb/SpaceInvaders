@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { FIELD, FORMATION } from './config';
+import { enemyCountAt, levelAt, LEVELS, waveAt } from './levels';
+import { createWave } from './waves';
+import type { Wave } from './waves';
+
+const waves = LEVELS.flatMap((level, levelIndex) =>
+  level.waves.map((wave, waveIndex) => ({
+    name: `level ${levelIndex + 1}, wave ${waveIndex + 1}`,
+    wave,
+  })),
+);
+const [openingWave, ...laterWaves] = waves;
+
+function shipCount({ rows, flights }: Wave): number {
+  const inFormation = rows.flat().filter((cell) => cell !== 'gap').length;
+  return flights.reduce((total, { kinds }) => total + kinds.length, inFormation);
+}
+
+describe('the levels', () => {
+  it('are five, with four waves each', () => {
+    expect(LEVELS.map((level) => level.waves.length)).toEqual([4, 4, 4, 4, 4]);
+  });
+
+  it('all differ in place, march speed, carrier attack and waves', () => {
+    const count = LEVELS.length;
+    expect(new Set(LEVELS.map(({ place }) => place)).size).toBe(count);
+    expect(new Set(LEVELS.map(({ marchSpeedScale }) => marchSpeedScale)).size).toBe(count);
+    expect(new Set(LEVELS.map(({ bossAttack }) => String(bossAttack.fanAnglesDegrees))).size).toBe(count);
+    expect(new Set(waves.map(({ wave }) => JSON.stringify(wave))).size).toBe(waves.length);
+  });
+
+  it('are looked up by index, and only the ones that exist', () => {
+    expect(levelAt(1)).toBe(LEVELS[1]);
+    expect(waveAt(1, 2)).toBe(LEVELS[1]?.waves[2]);
+    expect(() => levelAt(5)).toThrow('There is no level 5');
+    expect(() => waveAt(1, 4)).toThrow('There is no wave 4 in level 1');
+  });
+
+  it('count formation ships, flying ships and turrets as enemies', () => {
+    const [ships, turrets] = [20 + 17 + 15 + 18, 5];
+    expect(enemyCountAt(0)).toBe(ships + turrets);
+  });
+});
+
+describe.each(LEVELS.map((level, i) => ({ number: i + 1, level })))('level $number', ({ level }) => {
+  it('has a different number of ships in every wave', () => {
+    expect(new Set(level.waves.map(shipCount)).size).toBe(level.waves.length);
+  });
+
+  it('has flying groups and turrets', () => {
+    expect(level.waves.some(({ flights }) => flights.length > 0)).toBe(true);
+    expect(level.waves.some(({ turretDelaysSeconds }) => turretDelaysSeconds.length > 0)).toBe(true);
+  });
+});
+
+describe('flying groups', () => {
+  const groups = waves.flatMap(({ wave }) => wave.flights);
+
+  it('use all four paths between them', () => {
+    expect(new Set(groups.map(({ path }) => path))).toEqual(
+      new Set(['ribbon', 'loop', 'hook', 'crescent']),
+    );
+  });
+
+  it('never fly the hook upside down, because that would start in the ground', () => {
+    expect(groups.filter(({ path, isMirrored }) => path === 'hook' && isMirrored)).toEqual([]);
+  });
+});
+
+it('the game opens with a plain block of drones', () => {
+  expect(openingWave?.wave).toMatchObject({
+    rows: Array(5).fill(Array(4).fill('drone')),
+    flights: [],
+    turretDelaysSeconds: [],
+  });
+});
+
+it.each(laterWaves)('$name has gaps or flying groups', ({ wave }) => {
+  expect(wave.flights.length > 0 || wave.rows.flat().includes('gap')).toBe(true);
+});
+
+describe.each(waves)('$name', ({ wave }) => {
+  const { enemies, waiting } = createWave(wave);
+
+  it('has rows of one length, which is 4 or 5', () => {
+    const lengths = new Set(wave.rows.map((row) => row.length));
+    expect(lengths.size).toBeLessThanOrEqual(1);
+    for (const length of lengths) expect([4, 5]).toContain(length);
+  });
+
+  it('gives every enemy an id of its own', () => {
+    const ids = [...enemies, ...waiting].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('places its formation inside the play area', () => {
+    for (const { x, y } of enemies) {
+      expect(x - (FORMATION.spawnXPx - FORMATION.arrivalXPx)).toBeLessThan(FIELD.widthPx - 32);
+      expect(y).toBeGreaterThan(FIELD.playTopPx + FORMATION.edgeMarginPx);
+      expect(y).toBeLessThan(FIELD.playBottomPx - FORMATION.groundMarginPx);
+    }
+  });
+});

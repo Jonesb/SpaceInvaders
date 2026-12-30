@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { bossCore } from './boss';
+import { LEVELS } from './levels';
 import { createRun, step } from './step';
 import { inputWith } from './testHelpers';
+import { createTestPlayer, SKILLS } from './testPlayers';
 import type { GameState, Input, Point, Run } from './types';
 
+const TIMEOUT_MS = 120_000;
 const STEPS_PER_MINUTE = 60 * 60;
 
+/** Plays through every level, and presses Enter on each summary. */
 function play(
   start: Run,
   chooseInput: (run: Run) => Input,
@@ -25,7 +29,7 @@ function play(
   return { state, wavesStarted };
 }
 
-/** Lines up with the nearest target, or with the boss core, and holds fire. */
+/** Never dodges. It lines up with the nearest target, or with the boss core, and holds fire. */
 function aimAndFire(run: Run): Input {
   const target = targetOf(run);
   if (target === undefined) return inputWith({ fire: true });
@@ -41,11 +45,25 @@ function targetOf(run: Run): Point | undefined {
 }
 
 describe('a whole game', () => {
-  it.each([1, 2, 3])('can be won within 10 minutes (seed %i)', (seed) => {
-    const { state, wavesStarted } = play({ ...createRun(seed), lives: 99 }, aimAndFire, 10);
-    expect(wavesStarted).toEqual([0, 1, 2, 3]);
-    expect(state.kind).toBe('victory');
-  });
+  it.each([1, 2, 3])(
+    'can be won within 20 minutes without dodging, given enough lives (seed %i)',
+    (seed) => {
+      const { state, wavesStarted } = play({ ...createRun(seed), lives: 999 }, aimAndFire, 20);
+      expect(wavesStarted).toEqual(LEVELS.flatMap(() => [0, 1, 2, 3]));
+      expect(state.kind).toBe('victory');
+    },
+    TIMEOUT_MS,
+  );
+
+  it.each([1, 2, 3])(
+    'can be won with three lives by a strong player (seed %i)',
+    (seed) => {
+      const strongPlayer = createTestPlayer(SKILLS.strong, seed + 1000);
+      const { state } = play(createRun(seed), strongPlayer, 20);
+      expect(state.kind).toBe('victory');
+    },
+    TIMEOUT_MS,
+  );
 
   it.each([1, 2, 3])('is lost within 3 minutes by an idle player (seed %i)', (seed) => {
     const { state } = play(createRun(seed), () => inputWith(), 3);

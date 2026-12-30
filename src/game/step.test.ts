@@ -1,24 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS, WEAPONS } from './config';
-import { waveAt } from './levels';
+import { bossCore, createBoss } from './boss';
+import { BOSS, FIELD, WEAPONS } from './config';
+import { LEVELS, waveAt } from './levels';
 import { nextRandom } from './rng';
 import { createRun, createTitle, pause, step } from './step';
 import { summariseLevel } from './summary';
-import { bulletAt, deepFreeze, enemyWith, inputWith, playSteps, runOf } from './testHelpers';
+import {
+  bulletAt,
+  deepFreeze,
+  enemyWith,
+  inputWith,
+  playSteps,
+  runOf,
+  shotWith,
+} from './testHelpers';
 import type { Arsenal, GameEvent, GameState, Input, Run } from './types';
 import { createWave } from './waves';
 
 const confirm = inputWith({ confirm: true });
 const pressPause = inputWith({ pause: true });
 
-function lastLifeRun(): Run {
-  const run = createRun(1);
+const LAST_LEVEL_INDEX = LEVELS.length - 1;
+
+function summaryAfter(run: Run): Extract<GameState, { kind: 'levelComplete' }> {
+  const { state } = step({ kind: 'playing', run }, inputWith());
+  if (state.kind !== 'levelComplete') throw new Error(`Expected a summary, but got ${state.kind}`);
+  return state;
+}
+
+function lastLifeRun(levelIndex = 0): Run {
+  const run = createRun(1, levelIndex);
   return { ...run, lives: 1, score: 700, projectiles: [bulletAt(run.player.x, run.player.y)] };
 }
 
-function beatenBossRun(): Run {
+function beatenBossRun(levelIndex = 0): Run {
   return {
-    ...createRun(1),
+    ...createRun(1, levelIndex),
     score: 9000,
     phase: {
       kind: 'boss',
@@ -46,8 +63,7 @@ describe('screens', () => {
   });
 
   it('leaves the summary only on Enter, and adds its bonus once', () => {
-    const summary = step({ kind: 'playing', run: beatenBossRun() }, inputWith()).state;
-    if (summary.kind !== 'levelComplete') throw new Error('Expected a summary');
+    const summary = summaryAfter(beatenBossRun());
     const otherKeys: Input = {
       moveX: 1,
       moveY: 1,
@@ -62,15 +78,105 @@ describe('screens', () => {
 
     const { totalBonus } = summariseLevel(summary.run);
     expect(totalBonus).toBeGreaterThan(0);
-    const after = step(summary, confirm).state;
-    expect(after).toMatchObject({ kind: 'victory', score: 9000 + BOSS.points + totalBonus });
-    expect(step(after, inputWith()).state).toEqual(after);
+    const after = runOf(step(summary, confirm).state);
+    expect(after.score).toBe(9000 + BOSS.points + totalBonus);
+    expect(runOf(playSteps(after, confirm, 10).state).score).toBe(after.score);
   });
 
-  it.each(['gameOver', 'victory'] as const)('starts a fresh run from %s on Enter', (kind) => {
-    const ending: GameState = { kind, score: 1234, seed: 77 };
-    expect(step(ending, inputWith()).state).toEqual(ending);
-    expect(step(ending, confirm).state).toEqual({ kind: 'playing', run: createRun(77) });
+  it.each([0, 1, 2, 3])('goes from the summary of level index %i to wave 1 of the next', (levelIndex) => {
+    const next = runOf(step(summaryAfter(beatenBossRun(levelIndex)), confirm).state);
+    expect(next).toMatchObject({
+      levelIndex: levelIndex + 1,
+      phase: { kind: 'intermission', secondsLeft: 2, next: { kind: 'wave', waveIndex: 0 } },
+    });
+    const { state, events } = playSteps(next, inputWith(), 120);
+    expect(events).toEqual([{ kind: 'waveStarted', waveIndex: 0 }]);
+    const { enemies, waiting } = createWave(waveAt(levelIndex + 1, 0));
+    const started = runOf(state);
+    if (started.phase.kind !== 'wave') throw new Error('Expected a wave');
+    expect(started.enemies).toEqual(enemies);
+    expect(started.phase.waiting).toEqual(waiting);
+  });
+
+  it('goes from the last summary to victory, with its bonus in the score', () => {
+    const summary = summaryAfter(beatenBossRun(LAST_LEVEL_INDEX));
+    const { totalBonus } = summariseLevel(summary.run);
+    const { state } = step(summary, confirm);
+    expect(state).toMatchObject({ kind: 'victory', score: 9000 + BOSS.points + totalBonus });
+    expect(step(state, inputWith()).state).toEqual(state);
+  });
+
+  it('starts a new game at level 1 from victory on Enter', () => {
+    const victory: GameState = { kind: 'victory', score: 1234, seed: 77 };
+    expect(step(victory, inputWith()).state).toEqual(victory);
+    expect(step(victory, confirm).state).toEqual({ kind: 'playing', run: createRun(77) });
+  });
+
+  /** A ship of the formation that is about to reach the defence line. */
+  function breachedRun(levelIndex: number): Run {
+    const { formation } = createWave(waveAt(levelIndex, 0));
+    return {
+      ...createRun(1, levelIndex),
+      enemies: [enemyWith({ x: FIELD.defenceLineXPx, y: 100 })],
+      phase: { kind: 'wave', waveIndex: 0, formation, waiting: [] },
+    };
+  }
+
+  it.each([
+    ['the last life', lastLifeRun(2)],
+    ['a breach', breachedRun(2)],
+  ])('offers another try at the same level after losing to %s', (_, run) => {
+    const lost: Run = { ...run, score: 700, arsenal: { owned: ['pulse', 'arc'], selected: 'arc' } };
+    const { state } = step({ kind: 'playing', run: lost }, inputWith());
+    if (state.kind !== 'gameOver') throw new Error('Expected the game to be over');
+    expect(state).toMatchObject({ score: 700, levelIndex: 2 });
+    expect(step(state, inputWith()).state).toEqual(state);
+
+    const next = runOf(step(state, confirm).state);
+    expect(next).toEqual(createRun(state.seed, 2));
+    expect(next).toMatchObject({
+      levelIndex: 2,
+      lives: 3,
+      score: 0,
+      arsenal: { owned: ['pulse'], selected: 'pulse' },
+      tally: { stepCount: 0, destroyedCount: 0 },
+    });
+  });
+});
+
+describe('the next level', () => {
+  const pickups: Run['pickups'] = [{ kind: 'weapon', weapon: 'rail', x: 500, y: 100 }];
+  const finished: Run = {
+    ...beatenBossRun(),
+    lives: 1,
+    player: { ...createRun(1).player, x: 400, y: 100, chargedSeconds: 1, shieldSeconds: 4 },
+    arsenal: { owned: ['pulse', 'trident', 'arc'], selected: 'arc' },
+    projectiles: [bulletAt(700, 400), shotWith({ x: 100, y: 500 })],
+    pickups,
+    tally: { stepCount: 5000, hitVolleyCount: 30, missedVolleyCount: 20, destroyedCount: 70 },
+  };
+  const next = runOf(step(summaryAfter(finished), confirm).state);
+
+  it('keeps the weapons, the selected weapon and the pickups on the field', () => {
+    expect(next.arsenal).toEqual(finished.arsenal);
+    expect(next.pickups).toEqual(summaryAfter(finished).run.pickups);
+    expect(next.pickups).toHaveLength(1);
+  });
+
+  it('puts the ship back at its start, with nothing in flight, charged or shielded', () => {
+    expect(next.player).toEqual(createRun(1).player);
+    expect(next).toMatchObject({ enemies: [], projectiles: [] });
+    expect(playSteps(next, inputWith(), 1).events).toEqual([]);
+  });
+
+  it('starts counting from zero', () => {
+    expect(next.tally).toEqual(createRun(1).tally);
+  });
+
+  it('brings lives back up to three, and leaves a player with more alone', () => {
+    expect(next.lives).toBe(3);
+    const rich = summaryAfter({ ...finished, lives: 5 });
+    expect(runOf(step(rich, confirm).state).lives).toBe(5);
   });
 });
 
@@ -221,15 +327,8 @@ describe('determinism', () => {
     return inputs;
   }
 
-  function play(seed: number, inputs: Input[]): { states: GameState[]; events: GameEvent[] } {
-    let state: GameState = deepFreeze({
-      kind: 'playing',
-      run: {
-        ...createRun(seed),
-        lives: 99,
-        arsenal: { owned: ['pulse', 'trident', 'seeker', 'burst'], selected: 'trident' },
-      },
-    });
+  function play(start: Run, inputs: Input[]): { states: GameState[]; events: GameEvent[] } {
+    let state: GameState = deepFreeze({ kind: 'playing', run: start });
     const states: GameState[] = [];
     const events: GameEvent[] = [];
     for (const input of inputs) {
@@ -241,8 +340,35 @@ describe('determinism', () => {
     return { states, events };
   }
 
+  const start: Run = {
+    ...createRun(3),
+    lives: 99,
+    arsenal: { owned: ['pulse', 'trident', 'seeker', 'burst'], selected: 'trident' },
+  };
+
   it('gives the same states and events for the same seed and inputs, and never changes its argument', () => {
     const inputs = randomInputs(3000);
-    expect(play(3, inputs)).toEqual(play(3, inputs));
+    expect(play(start, inputs)).toEqual(play(start, inputs));
+  });
+
+  it('holds across a summary and into a level with flying ships and turrets', () => {
+    const core = bossCore({ ...createBoss(), x: BOSS.arrivalXPx });
+    const lastHit: Run = {
+      ...start,
+      projectiles: [shotWith({ x: core.x - 40, y: core.y })],
+      phase: { kind: 'boss', boss: { ...createBoss(), x: BOSS.arrivalXPx, health: 1 } },
+    };
+    const inputs = [inputWith(), inputWith(), inputWith({ fire: true }), confirm, ...randomInputs(1500)];
+    const { states, events } = play(lastHit, inputs);
+    expect(play(lastHit, inputs)).toEqual({ states, events });
+
+    expect(states.some(({ kind }) => kind === 'levelComplete')).toBe(true);
+    const courses = states.flatMap((state) =>
+      state.kind === 'playing' && state.run.levelIndex === 1
+        ? state.run.enemies.map(({ course }) => course.kind)
+        : [],
+    );
+    expect(courses).toContain('flying');
+    expect(courses).toContain('ground');
   });
 });

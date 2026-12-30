@@ -189,7 +189,7 @@ const screens: readonly Screen[] = [
     4.6,
   ),
   { ...paused, state: pause(paused.state) },
-  playFrom('Game over', { kind: 'gameOver', score: 4200, seed: 1 }, IDLE, 1),
+  playFrom('Game over', { kind: 'gameOver', score: 4200, seed: 1, levelIndex: 0 }, IDLE, 1),
   playFrom('Victory', { kind: 'victory', score: 15250, seed: 1 }, IDLE, 1),
 ];
 

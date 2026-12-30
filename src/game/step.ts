@@ -3,7 +3,7 @@ import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from 
 import { hitEnemies, isPlayerHit } from './collisions';
 import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
 import { updateFormation } from './formation';
-import { levelAt, waveAt } from './levels';
+import { levelAt, LEVELS, waveAt } from './levels';
 import { createPerformance, updatePerformance } from './performance';
 import { collectPickups, movePickups, rollForPickup, rollForShield } from './pickups';
 import { createPlayer, updatePlayer } from './player';
@@ -48,10 +48,16 @@ export function pause(state: GameState): GameState {
 export function step(state: GameState, input: Input): StepResult {
   switch (state.kind) {
     case 'title':
-    case 'gameOver':
     case 'victory':
       return {
         state: input.confirm ? { kind: 'playing', run: createRun(state.seed) } : state,
+        events: [],
+      };
+    case 'gameOver':
+      return {
+        state: input.confirm
+          ? { kind: 'playing', run: createRun(state.seed, state.levelIndex) }
+          : state,
         events: [],
       };
     case 'levelComplete':
@@ -63,9 +69,27 @@ export function step(state: GameState, input: Input): StepResult {
   }
 }
 
+/** Adds the bonuses, then starts the next level or ends the game after the last one. */
 function leaveSummary(run: Run): GameState {
   const score = run.score + summariseLevel(run).totalBonus;
-  return { kind: 'victory', score, seed: run.seed };
+  const levelIndex = run.levelIndex + 1;
+  if (levelIndex >= LEVELS.length) return { kind: 'victory', score, seed: run.seed };
+  return {
+    kind: 'playing',
+    run: {
+      ...createRun(run.seed, levelIndex),
+      score,
+      lives: Math.max(run.lives, PLAYER.lives),
+      arsenal: run.arsenal,
+      nextVolleyId: run.nextVolleyId,
+      performance: run.performance,
+      pickups: run.pickups,
+    },
+  };
+}
+
+function gameOver({ score, seed, levelIndex }: Run): GameState {
+  return { kind: 'gameOver', score, seed, levelIndex };
 }
 
 function stepRun(run: Run, input: Input): StepResult {
@@ -137,7 +161,7 @@ function stepRun(run: Run, input: Input): StepResult {
     };
   }
   if (advanced.hasBreached) {
-    return { state: { kind: 'gameOver', score: next.score, seed: next.seed }, events };
+    return { state: gameOver(next), events };
   }
   if (
     isPlayerHit(next.player, next.enemies, next.projectiles) ||
@@ -272,7 +296,7 @@ function loseLife(run: Run, earlierEvents: readonly GameEvent[]): StepResult {
   const events: GameEvent[] = [...earlierEvents, { kind: 'playerLost', x, y }];
   const lives = run.lives - 1;
   if (lives <= 0) {
-    return { state: { kind: 'gameOver', score: run.score, seed: run.seed }, events };
+    return { state: gameOver(run), events };
   }
   return {
     state: {

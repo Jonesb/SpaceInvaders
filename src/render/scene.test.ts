@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBoss } from '../game/boss';
 import { BOSS } from '../game/config';
-import { enemyCountAt } from '../game/levels';
+import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
 import type { GameState, Input, Run } from '../game/types';
@@ -175,8 +175,16 @@ describe('the summary of a level', () => {
       '+6,520',
       'Score',
       '20,520',
-      'Press Enter to finish',
+      'Press Enter for level 2',
     ]);
+  });
+
+  it('says that the game is over after the last level', () => {
+    const levelIndex = LEVELS.length - 1;
+    const last: GameState = { kind: 'levelComplete', run: { ...run, levelIndex } };
+    const texts = textsIn(last, createView());
+    expect(texts[0]).toBe('LEVEL 5 COMPLETE');
+    expect(texts.at(-1)).toBe('Press Enter to finish');
   });
 
   it('clears the finale when Enter is pressed early', () => {

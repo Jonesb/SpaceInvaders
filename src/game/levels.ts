@@ -1,5 +1,6 @@
+import type { FlightPathName, ShipKind } from './types';
 import { createWave } from './waves';
-import type { Wave } from './waves';
+import type { FlightGroup, Wave } from './waves';
 
 export type Place = 'ringedPlanet' | 'nebula' | 'iceBelt' | 'brokenMoon' | 'darkStar';
 
@@ -21,12 +22,34 @@ export interface Level {
 const D = 'drone';
 const G = 'gunner';
 const V = 'diver';
+/** An empty place in a formation. */
+const _ = 'gap';
 
+function lineOf(count: number, kind: ShipKind): ShipKind[] {
+  return Array<ShipKind>(count).fill(kind);
+}
+
+function flight(
+  path: FlightPathName,
+  kinds: readonly ShipKind[],
+  delaySeconds: number,
+): FlightGroup {
+  return { path, isMirrored: false, kinds, delaySeconds };
+}
+
+function mirrored(group: FlightGroup): FlightGroup {
+  return { ...group, isMirrored: true };
+}
+
+/** Within a level, no two waves have the same number of ships. */
 export const LEVELS: readonly Level[] = [
   {
     place: 'ringedPlanet',
     marchSpeedScale: 1,
-    bossAttack: { fanAnglesDegrees: [-30, -15, 0, 15, 30], driftSpeedPxPerSecond: 70 },
+    bossAttack: {
+      fanAnglesDegrees: [-30, -15, 0, 15, 30],
+      driftSpeedPxPerSecond: 70,
+    },
     waves: [
       {
         rows: [
@@ -41,40 +64,277 @@ export const LEVELS: readonly Level[] = [
         fireIntervalSeconds: 1.2,
       },
       {
-        rows: [
-          [G, D, D, D],
-          [G, D, D, D],
-          [G, D, D, D],
-          [G, D, D, D],
-          [G, D, D, D],
+        rows: [],
+        flights: [
+          flight('ribbon', lineOf(6, D), 0),
+          flight('loop', [D, D, G, D, D], 4),
+          mirrored(flight('ribbon', lineOf(6, D), 9)),
         ],
-        flights: [],
-        turretDelaysSeconds: [],
+        turretDelaysSeconds: [2],
         fireIntervalSeconds: 1.1,
       },
       {
         rows: [
-          [D, D, V, V],
-          [D, D, D, V],
-          [D, D, V, V],
-          [D, D, D, V],
-          [D, D, V, V],
+          [_, D, D, V],
+          [G, D, D, _],
+          [D, D, _, V],
+          [G, D, D, _],
+          [_, D, D, V],
         ],
         flights: [],
-        turretDelaysSeconds: [],
+        turretDelaysSeconds: [1, 6],
         fireIntervalSeconds: 1.1,
       },
       {
         rows: [
-          [D, G, D, D, V],
-          [G, D, D, V, V],
-          [D, G, D, D, V],
-          [G, D, D, V, V],
-          [D, G, D, D, V],
+          [G, D, _, V],
+          [_, G, D, D],
+          [G, D, _, V],
+        ],
+        flights: [
+          flight('loop', lineOf(5, D), 4),
+          flight('crescent', lineOf(4, V), 9),
+        ],
+        turretDelaysSeconds: [2, 7],
+        fireIntervalSeconds: 1,
+      },
+    ],
+  },
+  {
+    place: 'nebula',
+    marchSpeedScale: 1.05,
+    bossAttack: {
+      fanAnglesDegrees: [-20, 0, 20],
+      driftSpeedPxPerSecond: 90,
+    },
+    waves: [
+      {
+        rows: [],
+        flights: [
+          flight('crescent', [D, D, V, D, D], 0),
+          mirrored(flight('crescent', [D, D, V, D, D], 3)),
+          flight('loop', lineOf(6, V), 8),
+        ],
+        turretDelaysSeconds: [1],
+        fireIntervalSeconds: 1.2,
+      },
+      {
+        rows: [
+          [D, D, _, V],
+          [_, D, D, V],
+          [D, _, D, V],
+          [_, D, D, V],
+          [D, D, _, V],
         ],
         flights: [],
-        turretDelaysSeconds: [],
-        fireIntervalSeconds: 0.9,
+        turretDelaysSeconds: [2, 5],
+        fireIntervalSeconds: 1.2,
+      },
+      {
+        rows: [
+          [_, D, V, _],
+          [G, D, D, V],
+          [_, D, V, _],
+        ],
+        flights: [
+          flight('ribbon', lineOf(8, D), 3),
+          flight('hook', lineOf(4, V), 8),
+        ],
+        turretDelaysSeconds: [3],
+        fireIntervalSeconds: 1.1,
+      },
+      {
+        rows: [
+          [D, V, _, D, V],
+          [_, D, G, D, _],
+          [D, V, _, D, V],
+          [_, D, G, D, _],
+        ],
+        flights: [
+          mirrored(flight('loop', lineOf(5, D), 6)),
+        ],
+        turretDelaysSeconds: [2, 4, 9],
+        fireIntervalSeconds: 1.1,
+      },
+    ],
+  },
+  {
+    place: 'iceBelt',
+    marchSpeedScale: 1.1,
+    bossAttack: {
+      fanAnglesDegrees: [-45, -30, -15, 0, 15, 30, 45],
+      driftSpeedPxPerSecond: 60,
+    },
+    waves: [
+      {
+        rows: [
+          [G, D, _, D],
+          [_, D, D, _],
+          [G, D, _, D],
+          [_, D, D, _],
+        ],
+        flights: [],
+        turretDelaysSeconds: [1, 4, 8],
+        fireIntervalSeconds: 1.2,
+      },
+      {
+        rows: [],
+        flights: [
+          flight('hook', [G, D, D, G], 0),
+          flight('ribbon', lineOf(6, D), 3),
+          flight('loop', [D, D, G, D, D], 8),
+          flight('hook', [G, D, D, G], 12),
+        ],
+        turretDelaysSeconds: [2, 6],
+        fireIntervalSeconds: 1.1,
+      },
+      {
+        rows: [
+          [G, _, _, _, V],
+          [_, D, D, V, _],
+          [_, _, G, _, _],
+          [_, D, D, V, _],
+          [G, _, _, _, V],
+        ],
+        flights: [
+          flight('crescent', lineOf(6, D), 5),
+        ],
+        turretDelaysSeconds: [3, 8],
+        fireIntervalSeconds: 1.2,
+      },
+      {
+        rows: [
+          [G, D, D, _],
+          [_, G, D, V],
+          [G, D, D, _],
+          [_, G, D, V],
+        ],
+        flights: [
+          mirrored(flight('ribbon', lineOf(6, V), 5)),
+        ],
+        turretDelaysSeconds: [1, 2, 8],
+        fireIntervalSeconds: 1.1,
+      },
+    ],
+  },
+  {
+    place: 'brokenMoon',
+    marchSpeedScale: 1.15,
+    bossAttack: {
+      fanAnglesDegrees: [-30, -10, 10, 30],
+      driftSpeedPxPerSecond: 100,
+    },
+    waves: [
+      {
+        rows: [],
+        flights: [
+          flight('ribbon', lineOf(6, D), 0),
+          mirrored(flight('ribbon', lineOf(6, D), 1.5)),
+          flight('crescent', [G, D, G, D, G], 7),
+          mirrored(flight('loop', lineOf(5, V), 11)),
+        ],
+        turretDelaysSeconds: [3, 6],
+        fireIntervalSeconds: 1.1,
+      },
+      {
+        rows: [
+          [V, D, _, D, V],
+          [_, G, D, G, _],
+          [V, D, _, D, V],
+        ],
+        flights: [
+          flight('hook', [D, G, G, D], 4),
+          flight('hook', [D, G, G, D], 10),
+        ],
+        turretDelaysSeconds: [2, 3],
+        fireIntervalSeconds: 1,
+      },
+      {
+        rows: [
+          [G, D, V, _],
+          [_, G, D, V],
+          [G, D, V, _],
+          [_, G, D, V],
+          [G, D, V, _],
+        ],
+        flights: [],
+        turretDelaysSeconds: [1, 3, 5, 7],
+        fireIntervalSeconds: 1,
+      },
+      {
+        rows: [
+          [G, _, D, V],
+          [_, G, D, _],
+          [G, _, D, V],
+        ],
+        flights: [
+          flight('loop', lineOf(6, D), 3),
+          mirrored(flight('loop', lineOf(6, D), 6)),
+          flight('crescent', lineOf(4, V), 12),
+        ],
+        turretDelaysSeconds: [2, 8],
+        fireIntervalSeconds: 1,
+      },
+    ],
+  },
+  {
+    place: 'darkStar',
+    marchSpeedScale: 1.2,
+    bossAttack: {
+      fanAnglesDegrees: [-50, -30, -10, 10, 30, 50],
+      driftSpeedPxPerSecond: 90,
+    },
+    waves: [
+      {
+        rows: [
+          [G, _, D, G, V],
+          [_, G, D, V, _],
+          [G, _, D, G, V],
+          [_, G, D, V, _],
+        ],
+        flights: [],
+        turretDelaysSeconds: [1, 2, 6, 7],
+        fireIntervalSeconds: 1,
+      },
+      {
+        rows: [],
+        flights: [
+          flight('loop', [G, D, D, D, G], 0),
+          mirrored(flight('loop', [G, D, D, D, G], 2)),
+          flight('hook', lineOf(4, V), 7),
+          flight('ribbon', [D, G, D, G, D, G, D], 9),
+          flight('crescent', lineOf(5, V), 14),
+        ],
+        turretDelaysSeconds: [2, 5, 8],
+        fireIntervalSeconds: 1,
+      },
+      {
+        rows: [
+          [_, G, D, V, _],
+          [G, D, _, D, V],
+          [_, G, D, V, _],
+        ],
+        flights: [
+          flight('ribbon', lineOf(6, D), 4),
+          mirrored(flight('ribbon', lineOf(6, D), 8)),
+        ],
+        turretDelaysSeconds: [1, 4, 7],
+        fireIntervalSeconds: 1,
+      },
+      {
+        rows: [
+          [G, _, D, G, V],
+          [_, D, G, V, _],
+          [G, D, _, D, V],
+          [_, D, G, V, _],
+          [G, _, D, G, V],
+        ],
+        flights: [
+          flight('hook', [V, G, G, V], 6),
+          flight('crescent', lineOf(5, D), 11),
+        ],
+        turretDelaysSeconds: [2, 3, 8, 9],
+        fireIntervalSeconds: 1,
       },
     ],
   },
