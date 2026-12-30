@@ -420,6 +420,22 @@ describe('determinism', () => {
     expect(states.some(isMiteOut)).toBe(true);
   });
 
+  it('holds for a cloud of mites and for skippers', () => {
+    const { states } = playWave(
+      {
+        solos: [
+          { kind: 'mite', delaySeconds: 0, yPx: 240 },
+          { kind: 'skipper', delaySeconds: 1, yPx: 400 },
+        ],
+      },
+      600,
+    );
+    const courses = states.flatMap((state) =>
+      state.kind === 'playing' ? state.run.enemies.map(({ course }) => course.kind) : [],
+    );
+    expect(courses).toEqual(expect.arrayContaining(['circling', 'straight', 'jumping']));
+  });
+
   it('holds across a summary and into a level with flying ships and turrets', () => {
     const core = bossCore({ ...createBoss(), x: BOSS.arrivalXPx });
     const lastHit: Run = {

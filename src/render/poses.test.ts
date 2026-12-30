@@ -18,6 +18,7 @@ import {
   playerPose,
   poseFrame,
   REST,
+  skipperPose,
   warningBeat,
 } from './poses';
 import type { EnemyPose, Flight, PartPose } from './poses';
@@ -83,6 +84,7 @@ describe('every ship animates in its own body', () => {
     ['bulwark plate', 3, { x: 0, y: -31 }, (f: number) => bulwarkPose(0, f).upperPlate],
     ['mite legs', 5, { x: -6, y: 11 }, (f: number) => mitePose(f).legs],
     ['needle wings', 5, { x: -6, y: -25 }, (f: number) => needlePose(WAITING, f).wings],
+    ['skipper legs', 2.5, { x: 8, y: 22 }, (f: number) => skipperPose(WAITING, f).legs],
     ['bombardier legs', 3, { x: 0, y: 22 }, (f: number) => bombardierPose(WAITING, f).legs],
     ['bombardier body', 1, { x: 24, y: 0 }, (f: number) => bombardierPose(WAITING, f).body],
   ])('%s: at least %d px', (_, leastPx, tip, poseAt) => {
@@ -102,6 +104,7 @@ describe('every ship animates in its own body', () => {
     expect(bulwarkPose(0, 0)).toEqual({ upperPlate: REST });
     expect(mitePose(0)).toEqual({ legs: REST });
     expect(needlePose(WAITING, 0)).toEqual({ wings: REST });
+    expect(skipperPose(WAITING, 0)).toEqual({ legs: REST });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
     expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
   });
@@ -265,6 +268,15 @@ describe('warnings', () => {
     for (const frame of FRAMES) {
       const { wings } = needlePose({ step: 'attacking', seconds: 0 }, frame);
       expect(wings).toEqual({ ...REST, scaleY: 0.55, shiftXPx: 8 });
+    }
+  });
+});
+
+describe('a skipper', () => {
+  it('stretches its legs for as long as it jumps', () => {
+    for (const frame of FRAMES) {
+      const { legs } = skipperPose({ step: 'attacking', seconds: 0 }, frame);
+      expect(legs).toEqual({ ...REST, scaleY: 1.35, shiftXPx: 3 });
     }
   });
 });

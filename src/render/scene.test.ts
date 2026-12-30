@@ -64,6 +64,7 @@ describe('drawScene', () => {
     ['turret', 1],
     ['needle', 1],
     ['mite', 1],
+    ['skipper', 1],
     ['brood', 3],
     ['bulwark', 2],
   ] as const)('moves the parts of a %s as time passes', (kind, partCount) => {

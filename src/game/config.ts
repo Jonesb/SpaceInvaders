@@ -171,6 +171,7 @@ export const ENEMIES: Record<
   needle: { health: 1, points: 180, size: { widthPx: 60, heightPx: 14 } },
   brood: { health: 3, points: 200, size: { widthPx: 44, heightPx: 36 } },
   mite: { health: 1, points: 50, size: { widthPx: 20, heightPx: 16 } },
+  skipper: { health: 1, points: 120, size: { widthPx: 36, heightPx: 32 } },
   bombardier: { health: 3, points: 250, size: { widthPx: 46, heightPx: 36 } },
   bulwark: { health: 3, points: 350, size: { widthPx: 44, heightPx: 44 } },
 };
@@ -226,6 +227,35 @@ export const HOMING_MITE = {
   turnSharePerSecond: 1.6,
   /** Any closer than this in front of the player, it stops turning back and flies on to the left. */
   passDistancePx: 60,
+} as const;
+
+export const MITE_CLOUD = {
+  count: 8,
+  /** How far apart they enter. */
+  spacingXPx: 16,
+  followSpeedPxPerSecond: 320,
+  /** The middle of the cloud drifts in to here and stays. */
+  holdXPx: 760,
+  driftSpeedPxPerSecond: 150,
+  radiusXPx: 34,
+  radiusYPx: 52,
+  turnRadiansPerSecond: 2.2,
+  /** The cloud breathes in and out by this much. */
+  wobbleXPx: 8,
+  wobbleRadiansPerSecond: 3,
+  /** From the start until the first one leaves. */
+  peelSeconds: 3,
+  peelGapSeconds: 0.55,
+  peelSpeedPxPerSecond: 230,
+} as const;
+
+export const SKIPPER = {
+  sitSeconds: 0.75,
+  jumpSeconds: 0.28,
+  jumpSpeedXPxPerSecond: 270,
+  minJumpYPx: 60,
+  maxJumpYPx: 120,
+  muzzleOffsetXPx: -18,
 } as const;
 
 export const BOMBARDIER = {

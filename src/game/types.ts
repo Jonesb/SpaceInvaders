@@ -34,8 +34,8 @@ export type FlightKind = 'drone' | 'gunner' | 'diver';
 /** The enemies that can have a place in a formation. */
 export type RowKind = FlightKind | 'bombardier' | 'brood' | 'bulwark';
 /** The enemies that enter on their own and go their own way. */
-export type SoloKind = 'needle';
-export type EnemyKind = RowKind | SoloKind | 'turret' | 'mite';
+export type SoloKind = 'needle' | 'mite' | 'skipper';
+export type EnemyKind = RowKind | SoloKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
 
@@ -56,7 +56,7 @@ export type Course =
   | { readonly kind: 'ground'; readonly fireCooldownSeconds: number }
   /** Moves to the player's height, and holds still while it warns of its charge. */
   | { readonly kind: 'lining'; readonly chargesLeft: number }
-  /** Charges, and turns for nothing. */
+  /** Flies ahead, and turns for nothing. */
   | {
       readonly kind: 'straight';
       readonly velocityXPxPerSecond: number;
@@ -64,6 +64,15 @@ export type Course =
       /** How many more charges follow this one. */
       readonly chargesLeft: number;
     }
+  /** Holds its place in a cloud until its turn to leave comes. */
+  | {
+      readonly kind: 'circling';
+      /** Its place around the cloud, and in the order of leaving. The first is 0. */
+      readonly slot: number;
+      readonly cloudYPx: number;
+    }
+  /** Sits where it is, or jumps to this height. */
+  | { readonly kind: 'jumping'; readonly targetYPx: number }
   /** Turns towards the player, until it has passed. */
   | {
       readonly kind: 'homing';

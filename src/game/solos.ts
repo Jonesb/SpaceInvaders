@@ -1,6 +1,6 @@
 import { fireBulwark } from './defenders';
 import { fireBombardier } from './shooters';
-import { moveMite, moveNeedle } from './swarm';
+import { moveMite, moveNeedle, moveSkipper } from './swarm';
 import { countUp } from './timers';
 import type { Bullet, Enemy, GameEvent, Point } from './types';
 
@@ -37,6 +37,8 @@ export function movesAlone({ course }: Enemy): boolean {
     case 'lining':
     case 'straight':
     case 'homing':
+    case 'circling':
+    case 'jumping':
       return true;
   }
 }
@@ -68,6 +70,8 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return moveMite(enemy, scene);
     case 'needle':
       return moveNeedle(enemy, scene);
+    case 'skipper':
+      return moveSkipper(enemy, scene);
     case 'bombardier':
       return fireBombardier(enemy, scene);
     case 'bulwark':

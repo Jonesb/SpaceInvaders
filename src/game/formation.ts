@@ -1,6 +1,6 @@
 import { BULLET, DIVE, ENEMIES, FIELD, FLIGHT, FORMATION, STEP_SECONDS, TURRET } from './config';
 import { flightAt, flightLengthPx } from './flight';
-import { aimedBullet } from './projectiles';
+import { aimedBullet, droneBullet } from './projectiles';
 import { nextRandom } from './rng';
 import { movesAlone, updateByKind, waitToEnter } from './solos';
 import { countDown } from './timers';
@@ -244,13 +244,7 @@ function leftmostArmedShips(ships: readonly Enemy[]): Enemy[] {
 
 function bulletFrom(ship: Enemy, player: Point): Bullet {
   if (ship.kind === 'gunner') return aimedBullet(ship, player, BULLET.gunnerSpeedPxPerSecond);
-  return {
-    kind: 'bullet',
-    x: ship.x,
-    y: ship.y,
-    velocityXPxPerSecond: -BULLET.droneSpeedPxPerSecond,
-    velocityYPxPerSecond: 0,
-  };
+  return droneBullet(ship);
 }
 
 function launchDiver(

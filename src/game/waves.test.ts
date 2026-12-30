@@ -71,6 +71,35 @@ describe('a new wave', () => {
   });
 });
 
+describe('a mite in the solos of a wave', () => {
+  it('stands for a cloud of eight, one behind the other, each with an id and a place of its own', () => {
+    const { waiting, nextEnemyId } = createWave({
+      rows: [],
+      flights: [],
+      turretDelaysSeconds: [],
+      solos: [
+        { kind: 'mite', delaySeconds: 2, yPx: 240 },
+        { kind: 'skipper', delaySeconds: 1, yPx: 300 },
+      ],
+      fireIntervalSeconds: 1,
+    });
+    expect(waiting.slice(0, 8)).toEqual(
+      Array.from({ length: 8 }, (_, slot) => ({
+        id: slot,
+        kind: 'mite',
+        x: 1020 + slot * 16,
+        y: 240,
+        row: 0,
+        health: 1,
+        course: { kind: 'circling', slot, cloudYPx: 240 },
+        act: { step: 'waiting', seconds: -2 },
+      })),
+    );
+    expect(waiting.slice(8)).toMatchObject([{ id: 8, kind: 'skipper', x: 1020, y: 300 }]);
+    expect(nextEnemyId).toBe(9);
+  });
+});
+
 describe('order of play', () => {
   it('starts wave 1 after a 2 s intermission', () => {
     const waiting = playSteps(createRun(1), inputWith(), INTERMISSION_STEPS - 1);

@@ -61,6 +61,7 @@ const TURRET_BARREL_SHIFT_X_PX = [0, 0, 0, 0, 4, 3, 2, 1];
 const MITE_LEGS_SKEW_X = [0, 0.35, 0, -0.35];
 const BROOD_EGGS_SCALE = [1, 1.05, 1.1, 1.05];
 const NEEDLE_WINGS_SCALE_Y = [1, 0.8, 0.55, 0.8];
+const SKIPPER_LEGS_SCALE_Y = [1, 0.94, 0.88, 0.94];
 const BOMBARDIER_LEGS_SKEW_X = [0, 0.1, 0, -0.1];
 const BOMBARDIER_BODY_SCALE = [1, 1.02, 1.05, 1.02];
 const BULWARK_PLATE_SHIFT_X_PX = [0, -1.5, -3, -1.5];
@@ -165,6 +166,16 @@ export function needlePose({ step }: Act, frame: number): { readonly wings: Part
       step === 'attacking'
         ? { ...REST, scaleY: 0.55, shiftXPx: 8 }
         : { ...REST, scaleY: valueAt(NEEDLE_WINGS_SCALE_Y, frame) },
+  };
+}
+
+/** The legs breathe while it sits, and stretch out in a jump. */
+export function skipperPose({ step }: Act, frame: number): { readonly legs: PartPose } {
+  return {
+    legs:
+      step === 'attacking'
+        ? { ...REST, scaleY: 1.35, shiftXPx: 3 }
+        : { ...REST, scaleY: valueAt(SKIPPER_LEGS_SCALE_Y, frame) },
   };
 }
 

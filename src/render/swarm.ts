@@ -1,6 +1,6 @@
 import type { Act, Enemy } from '../game/types';
 import { PALETTE } from './palette';
-import { broodPose, mitePose, needlePose, warningBeat } from './poses';
+import { broodPose, mitePose, needlePose, skipperPose, warningBeat } from './poses';
 import { AMBER, drawEye, drawFlame, drawPart, panelLines, PLUM, VIOLET } from './shipParts';
 import { drawCel, drawPosed, fillCircle, offsetCelShape, symmetric } from './shapes';
 import type { CelShape } from './shapes';
@@ -60,6 +60,24 @@ const NEEDLE = {
   snout: offsetCelShape('M-36 0 L-20 -3 L-17 0 L-20 3 Z', AMBER, [], 2, 1),
 } satisfies Record<string, CelShape>;
 
+/** A grasshopper with one pair of long, bent legs. */
+const SKIPPER = {
+  legs: offsetCelShape(
+    symmetric('M1 4 L13 9 L4 19 L8 22 L21 9 L8 2 Z'),
+    AMBER,
+    [panelLines('M13 9 L17 6', 1)],
+    3,
+    2,
+  ),
+  body: offsetCelShape(
+    'M-15 0 L-9 -6 L4 -6 L15 0 L4 6 L-9 6 Z',
+    VIOLET,
+    [panelLines('M2 -6 L2 6 M7 -5 L7 5', 1)],
+    4,
+    2,
+  ),
+} satisfies Record<string, CelShape>;
+
 export function drawMite(context: CanvasRenderingContext2D, frame: number): void {
   drawPart(context, MITE.legs, mitePose(frame).legs);
   drawCel(context, MITE.body, 2);
@@ -91,4 +109,11 @@ export function drawNeedle(context: CanvasRenderingContext2D, act: Act, frame: n
   if (act.step === 'warning') {
     fillCircle(context, -36, 0, 4 + warningBeat(frame) * 2, PALETTE.bulletCore);
   }
+}
+
+export function drawSkipper(context: CanvasRenderingContext2D, act: Act, frame: number): void {
+  drawPart(context, SKIPPER.legs, skipperPose(act, frame).legs);
+  if (act.step === 'attacking') drawFlame(context, 14, 8, frame);
+  drawCel(context, SKIPPER.body, 2);
+  drawEye(context, -6, 0, 3);
 }

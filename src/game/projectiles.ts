@@ -95,6 +95,17 @@ export function aimedBullet(from: Point, target: Point, speedPxPerSecond: number
   return bulletAtAngle(from, Math.atan2(target.y - from.y, target.x - from.x), speedPxPerSecond);
 }
 
+/** Flies straight left. */
+export function droneBullet({ x, y }: Point): Bullet {
+  return {
+    kind: 'bullet',
+    x,
+    y,
+    velocityXPxPerSecond: -BULLET.droneSpeedPxPerSecond,
+    velocityYPxPerSecond: 0,
+  };
+}
+
 export interface Velocity {
   readonly velocityXPxPerSecond: number;
   readonly velocityYPxPerSecond: number;

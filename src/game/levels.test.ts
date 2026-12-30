@@ -22,6 +22,7 @@ describe('the enemies', () => {
   it.each([
     ['mite', 1, 50, 20, 16],
     ['brood', 3, 200, 44, 36],
+    ['skipper', 1, 120, 36, 32],
     ['needle', 1, 180, 60, 14],
     ['bombardier', 3, 250, 46, 36],
     ['bulwark', 3, 350, 44, 44],

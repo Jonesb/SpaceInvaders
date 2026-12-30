@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIELD, NEEDLE, SOLO, STEP_SECONDS } from './config';
 import { updateFormation } from './formation';
 import { createRun } from './step';
+import { updateByKind } from './solos';
 import { summariseLevel } from './summary';
 import { enemyWith, follow, inputWith, playSteps, runOf, shotWith } from './testHelpers';
 import type { Followed } from './testHelpers';
@@ -260,6 +261,201 @@ describe('a homing mite', () => {
     expect(secondsUntilHit(300)).toBeLessThan(2);
     expect(secondsUntilHit(850)).toBeGreaterThan(4);
     expect(secondsUntilHit(850)).toBeLessThan(6);
+  });
+});
+
+describe('a cloud of mites', () => {
+  const CLOUD_Y = 240;
+  const FIRST_PEEL = 180;
+  const PEEL_GAP = 33;
+
+  function newCloud(): readonly Enemy[] {
+    return createWave({
+      rows: [],
+      flights: [],
+      turretDelaysSeconds: [],
+      solos: [{ kind: 'mite', delaySeconds: 0, yPx: CLOUD_Y }],
+      fireIntervalSeconds: 1,
+    }).waiting;
+  }
+
+  /** The cloud after each step. */
+  function watch(steps: number, player = PLAYER_POSITION): (readonly Enemy[])[] {
+    let enemies = newCloud();
+    return Array.from({ length: steps }, () => {
+      enemies = updateByKind(enemies, { player, seed: 1 }).enemies;
+      return enemies;
+    });
+  }
+
+  it('drifts in and circles in place around x = 760', () => {
+    // By then it has stopped drifting, and nobody has left yet.
+    const circling = watch(FIRST_PEEL - 1).slice(120);
+    for (const mites of circling) {
+      expect(mites).toHaveLength(8);
+      for (const { x, y } of mites) {
+        expect(Math.abs(x - 760)).toBeLessThanOrEqual(42);
+        expect(Math.abs(y - CLOUD_Y)).toBeLessThanOrEqual(52);
+      }
+    }
+    // In the last second, each mite turns by more than a third of a circle.
+    for (let slot = 0; slot < 8; slot++) {
+      const [from, to] = [circling[0]?.[slot], circling.at(-1)?.[slot]];
+      if (from === undefined || to === undefined) throw new Error('Expected the mite to be there');
+      expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThan(50);
+    }
+  });
+
+  it('loses one mite every 0.55 s from 3 s on, in order', () => {
+    const steps = watch(FIRST_PEEL + 7 * PEEL_GAP);
+    const leftAt = newCloud().map(({ id }) =>
+      steps.findIndex((mites) => mites.find((mite) => mite.id === id)?.course.kind === 'straight'),
+    );
+    expect(leftAt).toEqual(leftAt.map((_, slot) => FIRST_PEEL - 1 + slot * PEEL_GAP));
+  });
+
+  it('sends each mite in a straight line at 230 px/s to where the player was', () => {
+    let mites = watch(FIRST_PEEL).at(-1) ?? [];
+    const [start] = mites;
+    if (start?.course.kind !== 'straight') throw new Error('Expected the first mite to have left');
+    const { velocityXPxPerSecond: xSpeed, velocityYPxPerSecond: ySpeed } = start.course;
+    expect(Math.hypot(xSpeed, ySpeed)).toBeCloseTo(230);
+    expect(ySpeed / xSpeed).toBeCloseTo((288 - start.y) / (140 - start.x));
+    // The player has moved away since.
+    for (let i = 0; i < 60; i++) {
+      ({ enemies: mites } = updateByKind(mites, { player: { x: 140, y: 480 }, seed: 1 }));
+    }
+    expect(mites[0]?.x).toBeCloseTo(start.x + xSpeed);
+    expect(mites[0]?.y).toBeCloseTo(start.y + ySpeed);
+  });
+
+  it.each([
+    ['left', { x: 140, y: 288 }],
+    ['right', { x: 900, y: 240 }],
+    ['top', { x: 760, y: 64 }],
+    ['bottom', { x: 760, y: 512 }],
+  ])('has gone when the player is to the %s of it', (_, player) => {
+    expect(watch(800, player).at(-1)).toEqual([]);
+  });
+
+  /** From the step in which the first mite leaves. */
+  function leaving(): Run {
+    return waveWith(watch(FIRST_PEEL).at(-1) ?? []);
+  }
+  const lossesIn = (events: readonly { kind: string }[]): number =>
+    events.filter(({ kind }) => kind === 'playerLost').length;
+
+  it('is beaten by keeping on the move, and hits a player who keeps still', () => {
+    const still = playSteps(leaving(), inputWith(), 240);
+    expect(lossesIn(still.events)).toBe(1);
+
+    // A wide arc: up along the left, across the top, and back down.
+    let run = leaving();
+    const arc = [
+      [inputWith({ moveY: 1 }), 60],
+      [inputWith({ moveY: -1 }), 130],
+      [inputWith({ moveY: 1 }), 130],
+      [inputWith({ moveY: -1 }), 130],
+    ] as const;
+    const events = arc.flatMap(([input, steps]) => {
+      const played = playSteps(run, input, steps);
+      run = runOf(played.state);
+      return played.events;
+    });
+    expect(lossesIn(events)).toBe(0);
+    expect(run.enemies.length).toBeLessThan(3);
+  });
+
+  it('is thinned out by one volley of Trident', () => {
+    const start = waveWith(watch(150).at(-1) ?? []);
+    const darts = [CLOUD_Y - 50, CLOUD_Y, CLOUD_Y + 50].map((y) => shotWith({ weapon: 'trident', x: 690, y }));
+    const { state } = playSteps({ ...start, projectiles: darts }, inputWith(), 12);
+    expect(runOf(state).enemies.length).toBeLessThanOrEqual(6);
+    expect(runOf(state).score).toBeGreaterThanOrEqual(100);
+  });
+});
+
+describe('a skipper', () => {
+  const SIT_STEPS = 45;
+  const JUMP_STEPS = 17;
+
+  function skipperWith(changes: Partial<Enemy> = {}): Enemy {
+    return enemyWith({ kind: 'skipper', x: 800, y: 288, course: { kind: 'jumping', targetYPx: 288 }, ...changes });
+  }
+
+  it('sits still for 0.75 s, jumps for 0.28 s and sits again', () => {
+    const { path } = follow(skipperWith(), SIT_STEPS + JUMP_STEPS + 10);
+    for (const { x, y } of path.slice(0, SIT_STEPS)) expect({ x, y }).toEqual({ x: 800, y: 288 });
+    const steps = path.map(({ act }) => act.step);
+    expect(steps.indexOf('attacking')).toBe(SIT_STEPS - 1);
+    expect(steps.indexOf('waiting', SIT_STEPS)).toBe(SIT_STEPS + JUMP_STEPS - 1);
+    const landed = path[SIT_STEPS + JUMP_STEPS - 1];
+    expect(path.at(-1)).toMatchObject({ x: landed?.x, y: landed?.y });
+  });
+
+  it('jumps forward and 60 to 120 px either up or down', () => {
+    const jumps = Array.from({ length: 30 }, (_, seed) => {
+      const landed = follow(skipperWith(), SIT_STEPS + JUMP_STEPS, undefined, seed).path.at(-1);
+      return { x: 800 - (landed?.x ?? NaN), y: (landed?.y ?? NaN) - 288 };
+    });
+    for (const { x, y } of jumps) {
+      expect(x).toBeCloseTo((270 * JUMP_STEPS) / 60);
+      expect(Math.abs(y)).toBeGreaterThanOrEqual(60);
+      expect(Math.abs(y)).toBeLessThanOrEqual(120);
+    }
+    expect(new Set(jumps.map(({ y }) => Math.sign(y)))).toEqual(new Set([1, -1]));
+  });
+
+  it('stays inside the heights of a formation, and leaves on the left', () => {
+    for (const y of [70, 470]) {
+      const { path } = follow(skipperWith({ y }), 1200);
+      expect(path.length).toBeLessThan(1200);
+      expect(path.at(-1)?.x).toBeLessThan(60);
+      for (const at of path) {
+        expect(at.y).toBeGreaterThanOrEqual(68);
+        expect(at.y).toBeLessThanOrEqual(476);
+      }
+    }
+  });
+
+  it('fires one of the drone\'s bullets straight ahead as it lands', () => {
+    const { path, shots } = follow(skipperWith(), SIT_STEPS + JUMP_STEPS + 20);
+    const landed = path[SIT_STEPS + JUMP_STEPS - 1];
+    expect(shots).toEqual([
+      {
+        stepIndex: SIT_STEPS + JUMP_STEPS - 1,
+        bullet: {
+          kind: 'bullet',
+          x: (landed?.x ?? NaN) - 18,
+          y: landed?.y,
+          velocityXPxPerSecond: -220,
+          velocityYPxPerSecond: 0,
+        },
+      },
+    ]);
+  });
+
+  it('holds its fire while it is still off the field', () => {
+    const { path, shots } = follow(skipperWith({ x: 1040 }), SIT_STEPS + JUMP_STEPS);
+    expect(path.at(-1)?.x).toBeGreaterThan(FIELD.widthPx);
+    expect(shots).toEqual([]);
+  });
+
+  it('is beaten by one shot while it sits', () => {
+    const start = waveWith([skipperWith()], { projectiles: [shotWith({ x: 400 })] });
+    expect(runOf(playSteps(start, inputWith(), SIT_STEPS).state)).toMatchObject({ enemies: [], score: 120 });
+  });
+
+  it('is dodged by leaving the height at which it lands', () => {
+    const landed = playSteps(waveWith([skipperWith({ x: 400 })]), inputWith(), SIT_STEPS + JUMP_STEPS);
+    const run = runOf(landed.state);
+    const [bullet] = run.projectiles;
+    // Close enough for the bullet to arrive before the next jump.
+    const level = { ...run, player: { ...run.player, x: 180, y: bullet?.y ?? NaN } };
+    const lossesAfter = (moveY: number): number =>
+      playSteps(level, inputWith({ moveY }), 40).events.filter(({ kind }) => kind === 'playerLost').length;
+    expect(lossesAfter(0)).toBe(1);
+    expect(lossesAfter(1)).toBe(0);
   });
 });
 

@@ -1,7 +1,19 @@
-import { CYCLE_TURNS, DIVE, ENEMIES, FIELD, FLIGHT, FORMATION, NEEDLE, SOLO, TURRET } from './config';
+import {
+  CYCLE_TURNS,
+  DIVE,
+  ENEMIES,
+  FIELD,
+  FLIGHT,
+  FORMATION,
+  MITE_CLOUD,
+  NEEDLE,
+  SOLO,
+  TURRET,
+} from './config';
 import { flightAt } from './flight';
 import type {
   Act,
+  Course,
   Enemy,
   FlightKind,
   FlightPathName,
@@ -20,7 +32,7 @@ export interface FlightGroup {
   readonly delaySeconds: number;
 }
 
-/** An enemy that enters on its own and then follows the rules of its kind. */
+/** An enemy that enters on its own and then follows the rules of its kind. Mites come as a cloud. */
 export interface SoloGroup {
   readonly kind: SoloKind;
   /** From the start of the wave until it enters. */
@@ -90,7 +102,7 @@ export function createWave({
   const waiting = [
     ...flights.flatMap(createFlight),
     ...turretDelaysSeconds.map(createTurret),
-    ...solos.map(createSolo),
+    ...solos.flatMap(createSolo),
   ].map((enemy, i): Enemy => ({ ...enemy, id: firstWaitingId + i }));
 
   return {
@@ -136,14 +148,25 @@ function createTurret(delaySeconds: number): Omit<Enemy, 'id'> {
   };
 }
 
-function createSolo({ kind, delaySeconds, yPx }: SoloGroup): Omit<Enemy, 'id'> {
-  return {
+function createSolo({ kind, delaySeconds, yPx }: SoloGroup): Omit<Enemy, 'id'>[] {
+  return Array.from({ length: kind === 'mite' ? MITE_CLOUD.count : 1 }, (_, slot) => ({
     kind,
-    x: SOLO.enterXPx,
+    x: SOLO.enterXPx + slot * MITE_CLOUD.spacingXPx,
     y: yPx,
     row: 0,
     health: ENEMIES[kind].health,
-    course: { kind: 'lining', chargesLeft: NEEDLE.chargeCount },
+    course: firstCourse(kind, slot, yPx),
     act: { step: 'waiting', seconds: 0 - delaySeconds },
-  };
+  }));
+}
+
+function firstCourse(kind: SoloKind, slot: number, yPx: number): Course {
+  switch (kind) {
+    case 'needle':
+      return { kind: 'lining', chargesLeft: NEEDLE.chargeCount };
+    case 'mite':
+      return { kind: 'circling', slot, cloudYPx: yPx };
+    case 'skipper':
+      return { kind: 'jumping', targetYPx: yPx };
+  }
 }
