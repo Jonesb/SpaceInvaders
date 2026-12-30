@@ -1,6 +1,6 @@
 # Hoshikaze
 
-A side-scrolling space shooter for desktop browsers. Enemy formations enter from the right, march up and down, and step towards the defence line behind you. Clear four waves, then destroy the carrier that sent them.
+A side-scrolling space shooter for desktop browsers. Ragged formations enter from the right, march up and down, and step towards the defence line behind you, while other ships fly past in curves and turrets fire from the ground. There are five levels, each with four waves and the carrier that sent them.
 
 "Hoshikaze" is a working title. All the artwork is original and drawn in code.
 
@@ -25,18 +25,60 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 | Fire the selected weapon | Space |
 | Next or previous weapon | E or Q |
 | Charge the beam, release to fire | X or K |
-| Start or restart | Enter |
+| Start, go on to the next level, or try again | Enter |
 | Pause | P or Escape |
 
 - You have three lives. A bullet, an enemy or the carrier's hull costs one.
-- The run ends at once if a ship still in formation reaches the defence line, however many lives you have left. Divers that have left the formation don't count.
+- The game is over at once if a ship still in formation reaches the defence line, however many lives you have left. Divers that have left the formation, flying groups and turrets don't count.
 - The beam needs a full second of charge and goes through every enemy in its path. It works with every weapon selected, but you can't fire a weapon while charging.
 - Only the glowing core on the carrier's left side takes damage.
 - The game pauses when its window loses focus.
 
+## Levels
+
+| Level | Place | Formations march | The carrier fires |
+| :- | :- | :- | :- |
+| 1 | Ringed planet | At normal speed | A fan of 5 bullets |
+| 2 | Magenta nebula | 5% faster | A narrow fan of 3 |
+| 3 | Ice belt | 10% faster | A wide fan of 7 |
+| 4 | Broken moon | 15% faster | A fan of 4, while it drifts fastest |
+| 5 | Dark star | 20% faster | The widest fan, of 6 |
+
+- Every level has its own waves. The top of the screen always shows the level and the wave.
+- Destroying a carrier gives 5,000 points and ends the level. A summary shows your bonuses, and Enter starts the next level.
+- You keep your score, your weapons and any pickups still on the field. Lives go back up to three. An active shield ends with the level.
+- After a game over, Enter starts another try at the same level with three lives, no score and only Pulse. After a victory, it starts a new game at level 1.
+
+## Level bonuses
+
+The summary after each level adds up to 3,000 points for each of these:
+
+| Bonus | Rule | Examples |
+| :- | :- | :- |
+| Speed | 3,000 up to 70 s, then 50 less for each further second | 70 s: 3,000. 90 s: 2,000. 130 s or more: 0 |
+| Accuracy | 30 for each percent of shots that hit | 50%: 1,500. 100%: 3,000 |
+| Enemies destroyed | 3,000 for all of them, then 500 less for each one missed | 2 missed: 2,000. 6 or more missed: 0 |
+
+- Shots at the carrier and between waves don't count towards accuracy. One press counts as one shot, even with Trident.
+- Time includes the carrier, but stops while the game is paused.
+- Enemies that leave without being destroyed count as missed.
+
+## Enemies
+
+| Enemy | Hits with Pulse | Points | What it does |
+| :- | :- | :- | :- |
+| Drone | 1 | 100 | Fires straight ahead |
+| Gunner | 2 | 200 | Aims at you |
+| Diver | 1 | 150 | Leaves the formation and heads for you |
+| Turret | 3 | 250 | Stands on the ground and aims at you as it passes |
+
+- **Flying groups** follow a curved path in single file, and leave if you don't shoot them. Only gunners fire in flight.
+- **Turrets** move left with the ground. They never fire once they are behind you, or when you are very close.
+- A wave ends when everything in it has been destroyed or has left.
+
 ## Weapons
 
-You start with Pulse. Destroyed enemies sometimes leave one of the other five, and a run is short, so you will rarely find them all.
+You start with Pulse. Destroyed enemies sometimes leave one of the other five. You keep what you find from level to level, so a very good player can own them all before the end.
 
 | Weapon | Damage | Strength | Drawback |
 | :- | :- | :- | :- |
@@ -59,7 +101,7 @@ Each destroyed enemy has a 4% chance of leaving a shield, however well you shoot
 - For 6 seconds, bullets, enemies and the carrier's hull can't cost you a life. You can still fire and charge the beam.
 - The bubble around your ship blinks for the last 2 seconds.
 - Enemies pass through you unharmed.
-- The run still ends if a ship in formation reaches the defence line.
+- The game is still over if a ship in formation reaches the defence line.
 - No shield drops while one is active. If you catch one that was already out, the time goes back to 6 seconds.
 
 ## Develop

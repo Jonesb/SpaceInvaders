@@ -13,13 +13,16 @@ To add or change a dependency, use npm 10.9.4: `npx --yes npm@10.9.4 install <pa
 ## Structure
 
 - `src/game`: the rules. They are pure functions with no browser APIs, no clock and no `Math.random`. `step(state, input)` returns the next state and a list of events, and never changes its argument.
-- `src/game/config.ts`: every tuning number, with its unit in the name.
+- `src/game/levels.ts`: the five levels as data. Each has a place, four waves, a march speed and a carrier attack.
+- `src/game/flight.ts`: the paths of flying groups, made of lines and arcs. A ship stores only how far along its path it is.
+- `src/game/summary.ts`: the bonuses at the end of a level. The rules add them and the renderer shows them, both from this one function.
+- `src/game/config.ts`: every other tuning number, with its unit in the name.
 - `src/input`, `src/loop.ts`, `src/main.ts`: the keyboard, the fixed 1/60 s step, and the code that joins everything up.
 - `src/render`: the drawing. It reads game state and never changes it. Particles, the boss cut-in, the glow of a hit core and the boss's finale start from events, not from comparing states. The one thing taken from comparing states is the player's bank, because the rules keep no vertical speed.
 
 Randomness comes from `nextRandom` in `rng.ts`, with the seed kept in the state, so the same seed and inputs always give the same game.
 
-Tests sit beside the code they cover, as `name.test.ts`. `playthrough.test.ts` plays whole games. `pickupRates.test.ts` checks how many weapons and shields players of three skill levels collect, using the simulated players in `testPlayers.ts`. Run both after changing a tuning number.
+Tests sit beside the code they cover, as `name.test.ts`. `playthrough.test.ts` plays whole games. `pickupRates.test.ts` checks how many weapons and shields players of three skill levels collect, in whole games or in level 1 alone, using the simulated players in `testPlayers.ts`. Run both after changing a tuning number or a level.
 
 ## Artwork
 
