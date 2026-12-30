@@ -16,10 +16,26 @@ export interface ShootingStep {
   readonly killCount: number;
 }
 
+export interface PerformanceUpdate {
+  readonly performance: Performance;
+  /** Volleys that were settled in this step. */
+  readonly hitVolleyCount: number;
+  readonly missedVolleyCount: number;
+}
+
 /** Judges the player's shooting during waves. Between waves there is nothing to hit. */
-export function updatePerformance(performance: Performance, shooting: ShootingStep): Performance {
+export function updatePerformance(
+  performance: Performance,
+  shooting: ShootingStep,
+): PerformanceUpdate {
   const { phase } = shooting;
-  if (phase.kind !== 'wave') return { ...performance, secondsSinceKill: 0, openVolleyIds: [] };
+  if (phase.kind !== 'wave') {
+    return {
+      performance: { ...performance, secondsSinceKill: 0, openVolleyIds: [] },
+      hitVolleyCount: 0,
+      missedVolleyCount: 0,
+    };
+  }
 
   // Few enemies are in reach while a formation slides in, so that time doesn't count.
   const secondsSinceKill =
@@ -27,9 +43,18 @@ export function updatePerformance(performance: Performance, shooting: ShootingSt
       ? performance.secondsSinceKill
       : countUp(performance.secondsSinceKill, PICKUP.slowKillSeconds);
 
+  const { hitRate, openVolleyIds, hitVolleyCount, missedVolleyCount } = judgeVolleys(
+    performance,
+    shooting,
+  );
   return {
-    ...judgeVolleys(performance, shooting),
-    ...judgeKills(performance.killSpeed, secondsSinceKill, shooting.killCount),
+    performance: {
+      hitRate,
+      openVolleyIds,
+      ...judgeKills(performance.killSpeed, secondsSinceKill, shooting.killCount),
+    },
+    hitVolleyCount,
+    missedVolleyCount,
   };
 }
 
@@ -37,7 +62,7 @@ export function updatePerformance(performance: Performance, shooting: ShootingSt
 function judgeVolleys(
   performance: Performance,
   { projectiles, firedVolleyId, hitVolleyIds }: ShootingStep,
-): Pick<Performance, 'hitRate' | 'openVolleyIds'> {
+): Pick<Performance, 'hitRate' | 'openVolleyIds'> & Omit<PerformanceUpdate, 'performance'> {
   const inFlight = new Set(
     projectiles.flatMap((projectile) =>
       projectile.kind === 'bullet' ? [] : [projectile.volleyId],
@@ -49,13 +74,21 @@ function judgeVolleys(
       : [...performance.openVolleyIds, firedVolleyId];
 
   let { hitRate } = performance;
+  let hitVolleyCount = 0;
+  let missedVolleyCount = 0;
   const openVolleyIds: number[] = [];
   for (const volleyId of candidates) {
-    if (hitVolleyIds.includes(volleyId)) hitRate = moveAverage(hitRate, 1);
-    else if (inFlight.has(volleyId)) openVolleyIds.push(volleyId);
-    else hitRate = moveAverage(hitRate, 0);
+    if (hitVolleyIds.includes(volleyId)) {
+      hitRate = moveAverage(hitRate, 1);
+      hitVolleyCount += 1;
+    } else if (inFlight.has(volleyId)) {
+      openVolleyIds.push(volleyId);
+    } else {
+      hitRate = moveAverage(hitRate, 0);
+      missedVolleyCount += 1;
+    }
   }
-  return { hitRate, openVolleyIds };
+  return { hitRate, openVolleyIds, hitVolleyCount, missedVolleyCount };
 }
 
 function judgeKills(

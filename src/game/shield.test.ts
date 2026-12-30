@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoss } from './boss';
 import { BOSS, FIELD, PLAYER, SHIELD } from './config';
+import { waveAt } from './levels';
 import { createRun, step } from './step';
 import { bulletAt, enemyWith, inputWith, playSteps, runOf } from './testHelpers';
 import type { Run, ShieldPickup } from './types';
@@ -87,11 +88,11 @@ describe('while shielded', () => {
   });
 
   it('a formation that reaches the defence line still ends the run', () => {
-    const { formation } = createWave(0);
+    const { formation } = createWave(waveAt(0, 0));
     const run = quietRun({
       player: shielded,
       enemies: [enemyWith({ x: FIELD.defenceLineXPx, y: 100 })],
-      phase: { kind: 'wave', waveIndex: 0, formation },
+      phase: { kind: 'wave', waveIndex: 0, formation, waiting: [] },
     });
     expect(step({ kind: 'playing', run }, inputWith()).state.kind).toBe('gameOver');
   });

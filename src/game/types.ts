@@ -29,15 +29,34 @@ export interface Player extends Point {
   readonly shieldSeconds: number;
 }
 
-export type EnemyKind = 'drone' | 'gunner' | 'diver';
+/** The enemies that fly. */
+export type ShipKind = 'drone' | 'gunner' | 'diver';
+export type EnemyKind = ShipKind | 'turret';
+
+export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
+
+/** What an enemy is doing. It can only do one of these at a time. */
+export type Course =
+  | { readonly kind: 'formation' }
+  /** Has left the formation for good, and heads for the player. */
+  | { readonly kind: 'diving' }
+  | {
+      readonly kind: 'flying';
+      readonly path: FlightPathName;
+      /** Flips the path top to bottom. */
+      readonly isMirrored: boolean;
+      /** How far along its path the ship is. Below 0 while it waits to enter. */
+      readonly distancePx: number;
+    }
+  /** Stands on the ground and moves with it. */
+  | { readonly kind: 'ground'; readonly fireCooldownSeconds: number };
 
 export interface Enemy extends Point {
   readonly id: number;
   readonly kind: EnemyKind;
   readonly row: number;
   readonly health: number;
-  /** A diving enemy has left the formation for good. */
-  readonly isDiving: boolean;
+  readonly course: Course;
 }
 
 export type WeaponKind = 'pulse' | 'trident' | 'rail' | 'seeker' | 'burst' | 'arc';
@@ -64,6 +83,16 @@ export interface Performance {
   readonly secondsSinceKill: number;
   /** Volleys in flight that have not hit anything yet. */
   readonly openVolleyIds: readonly number[];
+}
+
+/** What the player has done in this level so far. It decides the bonuses at the end. */
+export interface LevelTally {
+  /** Whole steps, because adding up fractions of a second drifts. */
+  readonly stepCount: number;
+  /** Trigger pulls during waves that hit an enemy. */
+  readonly hitVolleyCount: number;
+  readonly missedVolleyCount: number;
+  readonly destroyedCount: number;
 }
 
 export interface Shot extends Point {
@@ -115,7 +144,7 @@ export interface Boss extends Point {
   readonly fireCooldownSeconds: number;
 }
 
-/** What follows an intermission: a wave, or the boss once every wave is cleared. */
+/** What follows an intermission: a wave of the level, or the boss once every wave is cleared. */
 export type NextPhase =
   | { readonly kind: 'wave'; readonly waveIndex: number }
   | { readonly kind: 'boss' };
@@ -126,11 +155,18 @@ export type Phase =
       readonly secondsLeft: number;
       readonly next: NextPhase;
     }
-  | { readonly kind: 'wave'; readonly waveIndex: number; readonly formation: Formation }
+  | {
+      readonly kind: 'wave';
+      readonly waveIndex: number;
+      readonly formation: Formation;
+      /** Enemies of this wave that have not entered yet, so nothing can hit or aim at them. */
+      readonly waiting: readonly Enemy[];
+    }
   | { readonly kind: 'boss'; readonly boss: Boss };
 
 export interface Run {
   readonly seed: number;
+  readonly levelIndex: number;
   readonly score: number;
   readonly lives: number;
   readonly player: Player;
@@ -139,6 +175,7 @@ export interface Run {
   readonly projectiles: readonly Projectile[];
   readonly nextVolleyId: number;
   readonly performance: Performance;
+  readonly tally: LevelTally;
   readonly pickups: readonly Pickup[];
   readonly phase: Phase;
 }
@@ -148,7 +185,15 @@ export type GameState =
   | { readonly kind: 'title'; readonly seed: number }
   | { readonly kind: 'playing'; readonly run: Run }
   | { readonly kind: 'paused'; readonly run: Run }
-  | { readonly kind: 'gameOver'; readonly score: number; readonly seed: number }
+  /** The summary after a carrier. The run's score doesn't include the bonuses yet. */
+  | { readonly kind: 'levelComplete'; readonly run: Run }
+  | {
+      readonly kind: 'gameOver';
+      readonly score: number;
+      readonly seed: number;
+      /** The level that the player reached, which is where the next try starts. */
+      readonly levelIndex: number;
+    }
   | { readonly kind: 'victory'; readonly score: number; readonly seed: number };
 
 export type GameEvent =

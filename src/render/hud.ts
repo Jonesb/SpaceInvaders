@@ -1,6 +1,6 @@
 import { BEAM, BOSS, FIELD } from '../game/config';
+import { levelAt, LEVELS } from '../game/levels';
 import type { Run } from '../game/types';
-import { WAVES } from '../game/waves';
 import { drawWeaponSlots } from './arsenal';
 import { PALETTE } from './palette';
 import { drawAt, drawText, fillPolygon } from './shapes';
@@ -26,7 +26,11 @@ export function drawHud(context: CanvasRenderingContext2D, run: Run): void {
   drawLabel(context, 'LIVES', 172);
   drawLives(context, run.lives);
 
-  drawText(context, waveLabel(run), 336, MIDDLE_Y, { sizePx: 15, colour: PALETTE.cyan });
+  drawText(context, `LEVEL ${run.levelIndex + 1}/${LEVELS.length}`, 336, MIDDLE_Y - 8, {
+    sizePx: 11,
+    colour: PALETTE.mutedText,
+  });
+  drawText(context, waveLabel(run), 336, MIDDLE_Y + 7, { sizePx: 13, colour: PALETTE.cyan });
 
   const charge = run.player.chargedSeconds / BEAM.chargeSeconds;
   drawLabel(context, charge >= 1 ? 'RELEASE' : 'CHARGE', 436);
@@ -77,7 +81,7 @@ function drawTrim(context: CanvasRenderingContext2D): void {
 
 function waveLabel(run: Run): string {
   const next = run.phase.kind === 'intermission' ? run.phase.next : run.phase;
-  return next.kind === 'boss' ? 'BOSS' : `WAVE ${next.waveIndex + 1}/${WAVES.length}`;
+  return next.kind === 'boss' ? 'BOSS' : `WAVE ${next.waveIndex + 1}/${levelAt(run.levelIndex).waves.length}`;
 }
 
 function drawLives(context: CanvasRenderingContext2D, lives: number): void {

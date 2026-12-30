@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { STEP_SECONDS } from '../game/config';
+import { LEVELS } from '../game/levels';
 import { createRun } from '../game/step';
 import { inputWith, playSteps } from '../game/testHelpers';
 import type { GameState, Input, Point, Run } from '../game/types';
-import { createWave, WAVES } from '../game/waves';
+import { createWave } from '../game/waves';
 import {
   advanceFlight,
   carrierPose,
@@ -45,6 +46,12 @@ function gunner(frame: number): PoseOf<'gunner'> {
   return pose;
 }
 
+function turret(frame: number): PoseOf<'turret'> {
+  const pose = enemyPose('turret', false, frame);
+  if (pose.kind !== 'turret') throw new Error(`Expected a turret, but got a ${pose.kind}`);
+  return pose;
+}
+
 function diver(frame: number, isDiving: boolean): PoseOf<'diver'> {
   const pose = enemyPose('diver', isDiving, frame);
   if (pose.kind !== 'diver') throw new Error(`Expected a diver, but got a ${pose.kind}`);
@@ -59,6 +66,7 @@ describe('every ship animates in its own body', () => {
     ['drone jaws', 3, { x: -13, y: -17 }, (f: number) => drone(f).jaws],
     ['gunner barrel', 3, { x: -22, y: -5.5 }, (f: number) => gunner(f).barrel],
     ['gunner armour', 3, { x: 6, y: -18 }, (f: number) => gunner(f).armour],
+    ['turret barrel', 3, { x: -27, y: -5 }, (f: number) => turret(f).barrel],
     ['diver wings in formation', 4, { x: 10, y: -14 }, (f: number) => diver(f, false).wings],
     ['diver wings in a dive', 1.5, { x: 10, y: -14 }, (f: number) => diver(f, true).wings],
     ['calm carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, false).wings],
@@ -76,6 +84,7 @@ describe('every ship animates in its own body', () => {
     expect(enemyPose('drone', false, 0)).toEqual({ kind: 'drone', legs: REST, jaws: REST });
     expect(enemyPose('gunner', false, 0)).toEqual({ kind: 'gunner', barrel: REST, armour: REST });
     expect(enemyPose('diver', false, 0)).toEqual({ kind: 'diver', wings: REST, antennae: REST });
+    expect(enemyPose('turret', false, 0)).toEqual({ kind: 'turret', barrel: REST });
     expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
   });
 });
@@ -92,15 +101,18 @@ describe('poseFrame', () => {
   it('keeps neighbours in every wave out of step', () => {
     // The shortest cycle of a ship in formation. Every longer one is a multiple of it.
     const cycleFrames = 4;
-    WAVES.forEach(({ rows }, waveIndex) => {
-      const { enemies } = createWave(waveIndex);
-      const phases = rows.map((_, row) =>
-        enemies
-          .filter((enemy) => enemy.row === row)
-          .map((enemy) => poseFrame(0, enemy.id + enemy.row) % cycleFrames),
+    LEVELS.flatMap(({ waves }) => waves).forEach((wave) => {
+      const { enemies } = createWave(wave);
+      const phases = wave.rows.map((cells, row) =>
+        cells.map((_, column) => {
+          const ship = enemies.find((enemy) => enemy.id === row * cells.length + column);
+          return ship && poseFrame(0, ship.id + ship.row) % cycleFrames;
+        }),
       );
       phases.forEach((phasesInRow, row) => {
         phasesInRow.forEach((phase, column) => {
+          // A gap has no phase, and there is nothing to be in step with.
+          if (phase === undefined) return;
           expect(phase).not.toBe(phasesInRow[column + 1]);
           expect(phase).not.toBe(phases[row + 1]?.[column]);
         });

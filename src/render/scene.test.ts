@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBoss } from '../game/boss';
 import { BOSS } from '../game/config';
+import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
-import { enemyWith, inputWith } from '../game/testHelpers';
-import type { GameState, Input, Run } from '../game/types';
+import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
+import type { GameState, Input, NextPhase, Run } from '../game/types';
 import type { View } from './scene';
 import { createRecorder } from './testHelpers';
 import type { Transform } from './testHelpers';
@@ -21,6 +22,12 @@ function play(input: Input, steps: number): { state: GameState; view: View } {
     view = advanceView(view, state, result.events);
   }
   return { state, view };
+}
+
+function textsIn(state: GameState, view: View = createView()): string[] {
+  const { context, takeTexts } = createRecorder();
+  drawScene(context, state, view);
+  return takeTexts();
 }
 
 describe('advanceView', () => {
@@ -55,6 +62,7 @@ describe('drawScene', () => {
     ['drone', 2],
     ['gunner', 3],
     ['diver', 2],
+    ['turret', 1],
   ] as const)('moves the parts of a %s as time passes', (kind, partCount) => {
     // The player is drawn after the enemies, so its poses come last.
     const enemyPosesAt = (seconds: number): Transform[] => {
@@ -68,6 +76,38 @@ describe('drawScene', () => {
     later.forEach((pose, part) => {
       expect(pose).not.toEqual(resting[part]);
     });
+  });
+
+  /** The angles that the enemies of a run add to its drawing. */
+  function enemyRotationsIn(shown: Run): number[] {
+    const { context, takeRotations } = createRecorder();
+    drawScene(context, { kind: 'playing', run: { ...shown, enemies: [] } }, createView());
+    const others = takeRotations();
+    drawScene(context, { kind: 'playing', run: shown }, createView());
+    const rotations = takeRotations();
+    for (const other of others) rotations.splice(rotations.indexOf(other), 1);
+    return rotations;
+  }
+
+  it('points the barrel of a turret at the player, in steps and above the ground', () => {
+    const barrelAt = (x: number, y: number): number[] =>
+      enemyRotationsIn({ ...run, player: { ...run.player, x, y }, enemies: [turretWith(1)] }).map(
+        (radians) => Math.round((radians * 180) / Math.PI),
+      );
+    expect(barrelAt(140, 34)).toEqual([45]);
+    expect(barrelAt(140, 54)).toEqual([45]);
+    expect(barrelAt(600, 100)).toEqual([90]);
+    expect(barrelAt(900, 194)).toEqual([135]);
+    expect(barrelAt(140, 510)).toEqual([15]);
+    expect(barrelAt(900, 510)).toEqual([165]);
+  });
+
+  it('turns a flying ship to face where it is going', () => {
+    const heading = (distancePx: number): number[] =>
+      enemyRotationsIn({ ...run, enemies: [flyerWith({ path: 'hook', distancePx })] });
+    // The drawings face left, so straight down is a quarter turn back.
+    expect(heading(100)[0]).toBeCloseTo(-Math.PI / 2);
+    expect(heading(640)[0]).toBeCloseTo(Math.PI / 2);
   });
 
   it('draws two ships of a kind out of step', () => {
@@ -95,5 +135,136 @@ describe('drawScene', () => {
     expect(angryWings).toEqual(wings);
     expect(angryJaws).toEqual(jaws);
     expect(damage).toEqual([wings]);
+  });
+});
+
+describe('the summary of a level', () => {
+  const run: Run = {
+    ...createRun(1),
+    score: 9000,
+    tally: {
+      stepCount: 78 * 60,
+      hitVolleyCount: 64,
+      missedVolleyCount: 36,
+      destroyedCount: enemyCountAt(0) - 2,
+    },
+    phase: { kind: 'boss', boss: { ...createBoss(), health: 0 } },
+  };
+  const { state: summary, events } = step({ kind: 'playing', run }, inputWith());
+
+  function wait(start: View, seconds: number): View {
+    let view = start;
+    for (let i = 0; i < seconds * 60; i++) view = advanceView(view, summary, []);
+    return view;
+  }
+
+  const defeated = advanceView(createView(), summary, events);
+
+  it('waits for the end of the finale, and then shows how the score was worked out', () => {
+    expect(textsIn(summary, defeated)).toEqual([]);
+    expect(textsIn(summary, wait(defeated, 1.2))).toEqual([]);
+    expect(textsIn(summary, wait(defeated, 1.4))).toEqual([
+      'LEVEL 1 COMPLETE',
+      'Time 1:18',
+      '+2,600',
+      'Accuracy 64%',
+      '+1,920',
+      `Enemies destroyed ${enemyCountAt(0) - 2}/${enemyCountAt(0)}`,
+      '+2,000',
+      'Bonus',
+      '+6,520',
+      'Score',
+      '20,520',
+      'Press Enter for level 2',
+    ]);
+  });
+
+  it('says that the game is over after the last level', () => {
+    const levelIndex = LEVELS.length - 1;
+    const last: GameState = { kind: 'levelComplete', run: { ...run, levelIndex } };
+    const texts = textsIn(last);
+    expect(texts[0]).toBe('LEVEL 5 COMPLETE');
+    expect(texts.at(-1)).toBe('Press Enter to finish');
+  });
+
+  it('clears the finale when Enter is pressed early', () => {
+    expect(defeated.effects.finale).toBeDefined();
+    const next = step(summary, inputWith({ confirm: true }));
+    const view = advanceView(defeated, next.state, next.events);
+    expect(view.effects.finale).toBeUndefined();
+    expect(view.effects.particles).toEqual([]);
+  });
+});
+
+describe('the background', () => {
+  /** The sky is the first thing drawn. */
+  function skyOf(state: GameState): unknown {
+    const { context, takeFillColours } = createRecorder();
+    drawScene(context, state, createView());
+    return takeFillColours()[0];
+  }
+  const skies = LEVELS.map((_, levelIndex) =>
+    skyOf({ kind: 'playing', run: createRun(1, levelIndex) }),
+  );
+
+  it('is different in every level', () => {
+    expect(new Set(skies).size).toBe(LEVELS.length);
+  });
+
+  it('stays the same when a level is paused, finished or lost', () => {
+    skies.forEach((sky, levelIndex) => {
+      const run = createRun(1, levelIndex);
+      expect(skyOf({ kind: 'paused', run })).toBe(sky);
+      expect(skyOf({ kind: 'levelComplete', run })).toBe(sky);
+      expect(skyOf({ kind: 'gameOver', score: 0, seed: 1, levelIndex })).toBe(sky);
+    });
+  });
+
+  it('is the first level on the title and the last one at victory', () => {
+    expect(skyOf({ kind: 'title', seed: 1 })).toBe(skies[0]);
+    expect(skyOf({ kind: 'victory', score: 0, seed: 1 })).toBe(skies.at(-1));
+  });
+});
+
+describe('the level on screen', () => {
+  function textsBefore(next: NextPhase, levelIndex = 1): string[] {
+    const run = createRun(1, levelIndex);
+    const phase = { kind: 'intermission', secondsLeft: 1, next } as const;
+    return textsIn({ kind: 'playing', run: { ...run, phase } });
+  }
+
+  it('opens every level with its number and the name of its place', () => {
+    const names = ['RINGED PLANET', 'MAGENTA NEBULA', 'ICE BELT', 'BROKEN MOON', 'DARK STAR'];
+    names.forEach((name, levelIndex) => {
+      const texts = textsBefore({ kind: 'wave', waveIndex: 0 }, levelIndex);
+      expect(texts).toEqual(expect.arrayContaining([`LEVEL ${levelIndex + 1}`, name]));
+      expect(texts).not.toContain('WAVE 1');
+    });
+  });
+
+  it('names only the wave or the carrier later in a level', () => {
+    const beforeWave = textsBefore({ kind: 'wave', waveIndex: 2 });
+    expect(beforeWave).toContain('WAVE 3');
+    expect(beforeWave).not.toContain('MAGENTA NEBULA');
+    expect(textsBefore({ kind: 'boss' })).toContain('CARRIER AHEAD');
+  });
+
+  it('is always in the bar at the top, with the wave or the carrier', () => {
+    expect(textsBefore({ kind: 'wave', waveIndex: 2 })).toEqual(
+      expect.arrayContaining(['LEVEL 2/5', 'WAVE 3/4']),
+    );
+    const run: Run = { ...createRun(1, 4), phase: { kind: 'boss', boss: createBoss() } };
+    for (const kind of ['playing', 'paused'] as const) {
+      expect(textsIn({ kind, run })).toEqual(expect.arrayContaining(['LEVEL 5/5', 'BOSS']));
+    }
+  });
+
+  it('is on the game-over screen, with the offer of another try', () => {
+    expect(textsIn({ kind: 'gameOver', score: 4200, seed: 1, levelIndex: 2 })).toEqual([
+      'GAME OVER',
+      'Reached level 3',
+      'Score 4200',
+      'Press Enter to try level 3 again',
+    ]);
   });
 });

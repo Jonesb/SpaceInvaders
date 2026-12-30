@@ -180,7 +180,7 @@ function dangersIn(run: Run, previous: Run | undefined): Danger[] {
       size: ENEMIES[enemy.kind].size,
       xPerStepPx: x,
       yPerStepPx: y,
-      isHoming: enemy.isDiving,
+      isHoming: enemy.course.kind === 'diving',
     };
   });
   for (const projectile of run.projectiles) {

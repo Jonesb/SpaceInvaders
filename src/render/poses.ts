@@ -1,5 +1,6 @@
 import { STEP_SECONDS } from '../game/config';
-import type { EnemyKind, GameState } from '../game/types';
+import { turretMuzzle } from '../game/turrets';
+import type { EnemyKind, GameState, Point } from '../game/types';
 
 /** How far one part of a ship is from its resting drawing. */
 export interface PartPose {
@@ -23,7 +24,8 @@ export interface PlayerPose {
 export type EnemyPose =
   | { readonly kind: 'drone'; readonly legs: PartPose; readonly jaws: PartPose }
   | { readonly kind: 'gunner'; readonly barrel: PartPose; readonly armour: PartPose }
-  | { readonly kind: 'diver'; readonly wings: PartPose; readonly antennae: PartPose };
+  | { readonly kind: 'diver'; readonly wings: PartPose; readonly antennae: PartPose }
+  | { readonly kind: 'turret'; readonly barrel: PartPose };
 
 export interface CarrierPose {
   readonly wings: PartPose;
@@ -43,6 +45,7 @@ const GUNNER_BARREL_SHIFT_X_PX = [0, 0, 0, 0, 4, 3, 2, 1];
 const GUNNER_ARMOUR_SCALE_Y = [1, 1, 0.94, 0.88, 0.82, 0.82, 0.88, 0.94];
 const DIVER_WINGS_SCALE_Y = [1, 0.85, 0.65, 0.85];
 const DIVER_ANTENNAE_SCALE_Y = [1, 1.08, 1.15, 1.08];
+const TURRET_BARREL_SHIFT_X_PX = [0, 0, 0, 0, 4, 3, 2, 1];
 const CARRIER_WINGS_SCALE_Y = [1, 0.98, 0.95, 0.93, 0.93, 0.95, 0.98, 1];
 /** The jaws only ever open, because the core between them is the only target. */
 const CARRIER_JAWS_SCALE_Y = [1, 1, 1.05, 1.1, 1.1, 1.05];
@@ -100,7 +103,26 @@ export function enemyPose(kind: EnemyKind, isDiving: boolean, frame: number): En
         wings: { ...REST, scaleY: valueAt(DIVER_WINGS_SCALE_Y, frame) },
         antennae: { ...REST, scaleY: valueAt(DIVER_ANTENNAE_SCALE_Y, frame) },
       };
+    case 'turret':
+      return {
+        kind,
+        barrel: { ...REST, shiftXPx: valueAt(TURRET_BARREL_SHIFT_X_PX, frame) },
+      };
   }
+}
+
+const BARREL_STEP_DEGREES = 15;
+
+/**
+ * How far a turret's barrel is raised to point at a player: 90 is straight up, and more than that
+ * points right. It turns in steps, and never sinks to the ground on either side.
+ */
+export function barrelDegrees(turret: Point, player: Point): number {
+  const muzzle = turretMuzzle(turret);
+  const upPx = Math.max(0, muzzle.y - player.y);
+  const degrees = (Math.atan2(upPx, muzzle.x - player.x) * 180) / Math.PI;
+  const stepped = Math.round(degrees / BARREL_STEP_DEGREES) * BARREL_STEP_DEGREES;
+  return Math.max(BARREL_STEP_DEGREES, Math.min(180 - BARREL_STEP_DEGREES, stepped));
 }
 
 /** The carrier moves at half speed until it is angry. */

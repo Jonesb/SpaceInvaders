@@ -3,21 +3,24 @@ import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from 
 import { hitEnemies, isPlayerHit } from './collisions';
 import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
 import { updateFormation } from './formation';
+import { levelAt, LEVELS, waveAt } from './levels';
 import { createPerformance, updatePerformance } from './performance';
 import { collectPickups, movePickups, rollForPickup, rollForShield } from './pickups';
 import { createPlayer, updatePlayer } from './player';
 import { moveProjectiles } from './projectiles';
+import { summariseLevel } from './summary';
 import { countDown } from './timers';
 import type { Arsenal, Enemy, GameEvent, GameState, Input, NextPhase, Point, Run, StepResult } from './types';
-import { createWave, WAVES, waveAt } from './waves';
+import { createWave } from './waves';
 
 export function createTitle(seed: number): GameState {
   return { kind: 'title', seed };
 }
 
-export function createRun(seed: number): Run {
+export function createRun(seed: number, levelIndex = 0): Run {
   return {
     seed,
+    levelIndex,
     score: 0,
     lives: PLAYER.lives,
     player: createPlayer(),
@@ -26,6 +29,7 @@ export function createRun(seed: number): Run {
     projectiles: [],
     nextVolleyId: 0,
     performance: createPerformance(),
+    tally: { stepCount: 0, hitVolleyCount: 0, missedVolleyCount: 0, destroyedCount: 0 },
     pickups: [],
     phase: {
       kind: 'intermission',
@@ -44,17 +48,48 @@ export function pause(state: GameState): GameState {
 export function step(state: GameState, input: Input): StepResult {
   switch (state.kind) {
     case 'title':
-    case 'gameOver':
     case 'victory':
       return {
         state: input.confirm ? { kind: 'playing', run: createRun(state.seed) } : state,
         events: [],
       };
+    case 'gameOver':
+      return {
+        state: input.confirm
+          ? { kind: 'playing', run: createRun(state.seed, state.levelIndex) }
+          : state,
+        events: [],
+      };
+    case 'levelComplete':
+      return { state: input.confirm ? leaveSummary(state.run) : state, events: [] };
     case 'paused':
       return { state: input.pause ? { kind: 'playing', run: state.run } : state, events: [] };
     case 'playing':
       return input.pause ? { state: pause(state), events: [] } : stepRun(state.run, input);
   }
+}
+
+/** Adds the bonuses, then starts the next level or ends the game after the last one. */
+function leaveSummary(run: Run): GameState {
+  const score = run.score + summariseLevel(run).totalBonus;
+  const levelIndex = run.levelIndex + 1;
+  if (levelIndex >= LEVELS.length) return { kind: 'victory', score, seed: run.seed };
+  return {
+    kind: 'playing',
+    run: {
+      ...createRun(run.seed, levelIndex),
+      score,
+      lives: Math.max(run.lives, PLAYER.lives),
+      arsenal: run.arsenal,
+      nextVolleyId: run.nextVolleyId,
+      performance: run.performance,
+      pickups: run.pickups,
+    },
+  };
+}
+
+function gameOver({ score, seed, levelIndex }: Run): GameState {
+  return { kind: 'gameOver', score, seed, levelIndex };
 }
 
 function stepRun(run: Run, input: Input): StepResult {
@@ -76,13 +111,16 @@ function stepRun(run: Run, input: Input): StepResult {
     player,
     arsenal,
   });
-  const performance = updatePerformance(resolved.run.performance, {
-    phase: resolved.run.phase,
-    projectiles: resolved.run.projectiles,
-    firedVolleyId: fired[0]?.volleyId,
-    hitVolleyIds: resolved.hitVolleyIds,
-    killCount: resolved.destroyed.length,
-  });
+  const { performance, hitVolleyCount, missedVolleyCount } = updatePerformance(
+    resolved.run.performance,
+    {
+      phase: resolved.run.phase,
+      projectiles: resolved.run.projectiles,
+      firedVolleyId: fired[0]?.volleyId,
+      hitVolleyIds: resolved.hitVolleyIds,
+      killCount: resolved.destroyed.length,
+    },
+  );
   const weaponRoll = rollForPickup({
     pickups: collected.pickups,
     seed: resolved.run.seed,
@@ -93,6 +131,12 @@ function stepRun(run: Run, input: Input): StepResult {
   const next: Run = {
     ...resolved.run,
     performance,
+    tally: {
+      stepCount: run.tally.stepCount + 1,
+      hitVolleyCount: run.tally.hitVolleyCount + hitVolleyCount,
+      missedVolleyCount: run.tally.missedVolleyCount + missedVolleyCount,
+      destroyedCount: run.tally.destroyedCount + resolved.destroyed.length,
+    },
     player: collected.player,
     arsenal: collected.arsenal,
     ...rollForShield({
@@ -114,12 +158,12 @@ function stepRun(run: Run, input: Input): StepResult {
     const { x, y } = next.phase.boss;
     events.push({ kind: 'bossDefeated', x, y });
     return {
-      state: { kind: 'victory', score: next.score + BOSS.points, seed: next.seed },
+      state: { kind: 'levelComplete', run: { ...next, score: next.score + BOSS.points } },
       events,
     };
   }
   if (advanced.hasBreached) {
-    return { state: { kind: 'gameOver', score: next.score, seed: next.seed }, events };
+    return { state: gameOver(next), events };
   }
   if (
     isPlayerHit(next.player, next.enemies, next.projectiles) ||
@@ -149,6 +193,7 @@ interface PhaseUpdate {
 /** Moves the enemies, and moves on to the next phase when this one is over. */
 function advancePhase(run: Run): PhaseUpdate {
   const { phase } = run;
+  const level = levelAt(run.levelIndex);
   switch (phase.kind) {
     case 'intermission': {
       const secondsLeft = countDown(phase.secondsLeft);
@@ -159,10 +204,10 @@ function advancePhase(run: Run): PhaseUpdate {
     }
 
     case 'wave': {
-      if (run.enemies.length === 0) {
+      if (run.enemies.length === 0 && phase.waiting.length === 0) {
         const nextWaveIndex = phase.waveIndex + 1;
         const next: NextPhase =
-          nextWaveIndex < WAVES.length
+          nextWaveIndex < level.waves.length
             ? { kind: 'wave', waveIndex: nextWaveIndex }
             : { kind: 'boss' };
         return {
@@ -174,12 +219,14 @@ function advancePhase(run: Run): PhaseUpdate {
           hasBreached: false,
         };
       }
-      const { formation, enemies, bullets, seed, hasBreached } = updateFormation({
+      const { formation, enemies, waiting, bullets, seed, hasBreached } = updateFormation({
         formation: phase.formation,
         enemies: run.enemies,
+        waiting: phase.waiting,
         player: run.player,
         seed: run.seed,
-        fireIntervalSeconds: waveAt(phase.waveIndex).fireIntervalSeconds,
+        fireIntervalSeconds: waveAt(run.levelIndex, phase.waveIndex).fireIntervalSeconds,
+        marchSpeedScale: level.marchSpeedScale,
       });
       return {
         run: {
@@ -187,7 +234,7 @@ function advancePhase(run: Run): PhaseUpdate {
           seed,
           enemies,
           projectiles: [...run.projectiles, ...bullets],
-          phase: { ...phase, formation },
+          phase: { ...phase, formation, waiting },
         },
         events: [],
         hasBreached,
@@ -195,7 +242,7 @@ function advancePhase(run: Run): PhaseUpdate {
     }
 
     case 'boss': {
-      const { boss, bullets } = updateBoss(phase.boss, run.player);
+      const { boss, bullets } = updateBoss(phase.boss, run.player, level.bossAttack);
       return {
         run: {
           ...run,
@@ -217,9 +264,9 @@ function startPhase(run: Run, next: NextPhase): { run: Run; events: GameEvent[] 
     };
   }
   const { waveIndex } = next;
-  const { enemies, formation } = createWave(waveIndex);
+  const { enemies, waiting, formation } = createWave(waveAt(run.levelIndex, waveIndex));
   return {
-    run: { ...run, enemies, phase: { kind: 'wave', waveIndex, formation } },
+    run: { ...run, enemies, phase: { kind: 'wave', waveIndex, formation, waiting } },
     events: [{ kind: 'waveStarted', waveIndex }],
   };
 }
@@ -251,7 +298,7 @@ function loseLife(run: Run, earlierEvents: readonly GameEvent[]): StepResult {
   const events: GameEvent[] = [...earlierEvents, { kind: 'playerLost', x, y }];
   const lives = run.lives - 1;
   if (lives <= 0) {
-    return { state: { kind: 'gameOver', score: run.score, seed: run.seed }, events };
+    return { state: gameOver(run), events };
   }
   return {
     state: {

@@ -1,6 +1,7 @@
-import type { Enemy } from '../game/types';
+import { flightAt } from '../game/flight';
+import type { Enemy, Point } from '../game/types';
 import { PALETTE } from './palette';
-import { enemyPose, playerPose, poseFrame } from './poses';
+import { barrelDegrees, enemyPose, playerPose, poseFrame } from './poses';
 import type { PartPose } from './poses';
 import { drawCel, drawPosed, fillCircle, fillPolygon, trimmedCelShape } from './shapes';
 import type { CelColours, CelShape } from './shapes';
@@ -169,6 +170,39 @@ const DIVER = {
   snout: trimmedCelShape('M-22 0 L-12 -4 L-9 0 L-12 4 Z', 'M-19.5 1 L-12 4 L-9.8 1 Z', 'M-18 -1 L-12 -3 L-12 -2 Z', AMBER),
 } satisfies Record<string, CelShape>;
 
+/** A low, wide dome on tracks. Nothing else in the game is dome-shaped. */
+const TURRET = {
+  barrel: trimmedCelShape(
+    'M-27 -5 L-20 -5 L-20 -3.5 L2 -3.5 L2 3.5 L-20 3.5 L-20 5 L-27 5 Z',
+    'M-27 1 L2 1 L2 3.5 L-20 3.5 L-20 5 L-27 5 Z',
+    'M-27 -5 L-20 -5 L-20 -3.5 L2 -3.5 L2 -2 L-27 -2 Z',
+    AMBER,
+    [{ path: 'M-20 -3.5 L-20 3.5', colour: PALETTE.outline, lineWidthPx: 1.4 }],
+  ),
+  tracks: trimmedCelShape(
+    'M-19 4 L19 4 L22 9 L18 16 L-18 16 L-22 9 Z',
+    'M-20 12 L20 12 L18 16 L-18 16 Z',
+    'M-19 4 L19 4 L20 6 L-20 6 Z',
+    { base: PALETTE.violetShade, shade: PALETTE.violetLine, light: PALETTE.violet },
+    [
+      {
+        path: 'M-14 7 h5 v5 h-5 Z M-6 7 h5 v5 h-5 Z M2 7 h5 v5 h-5 Z M10 7 h5 v5 h-5 Z',
+        colour: PALETTE.outline,
+      },
+    ],
+  ),
+  dome: trimmedCelShape(
+    'M-18 5 C-17 -18 17 -18 18 5 Z',
+    'M-17.5 1 C-6 3 8 1 14 -7 C16.5 -4 17.8 0 18 5 L-18 5 Z',
+    'M-12 -7 C-7 -13 2 -13.5 7 -11 C2 -11.5 -5 -10 -9 -5 Z',
+    VIOLET,
+    [{ path: 'M8 -10.6 L9 5', colour: PALETTE.outline, lineWidthPx: 1.2 }],
+  ),
+} satisfies Record<string, CelShape>;
+
+/** The barrel turns around this point inside the dome. */
+const TURRET_PIVOT_Y_PX = -6;
+
 const DIVER_ANTENNAE = new Path2D('M-11 -4 Q-9 -11 1 -13 M-11 4 Q-9 11 1 13');
 
 /** What the player's ship is doing, as far as its drawing shows it. */
@@ -198,19 +232,27 @@ export function drawPlayerShip(
   drawPart(context, PLAYER.lowerWing, pose.lowerWing);
 }
 
+/** Turns the drawing of a flying ship, so call it inside `drawAt`. Turrets point at the player. */
 export function drawEnemyShip(
   context: CanvasRenderingContext2D,
   enemy: Enemy,
   seconds: number,
+  player: Point,
 ): void {
-  if (enemy.isDiving) {
+  const isDiving = enemy.course.kind === 'diving';
+  if (enemy.course.kind === 'flying') {
+    const { path, isMirrored, distancePx } = enemy.course;
+    // The drawings face left, which is a heading of 180 degrees.
+    context.rotate(flightAt(path, isMirrored, distancePx).headingRadians - Math.PI);
+  }
+  if (isDiving) {
     const flamePx = 10 + Math.sin(seconds * 40) * 3;
     fillPolygon(context, [[17, -4.5], [23 + flamePx, 0], [17, 4.5]], PALETTE.plum);
     fillPolygon(context, [[17, -3], [20 + flamePx * 0.6, 0], [17, 3]], PALETTE.plumLight);
   }
 
   // Neighbours get different offsets, so a ripple runs diagonally across the formation.
-  const pose = enemyPose(enemy.kind, enemy.isDiving, poseFrame(seconds, enemy.id + enemy.row));
+  const pose = enemyPose(enemy.kind, isDiving, poseFrame(seconds, enemy.id + enemy.row));
   switch (pose.kind) {
     case 'drone':
       drawPart(context, DRONE.legs, pose.legs);
@@ -234,6 +276,17 @@ export function drawEnemyShip(
         drawAntennae(context);
       });
       drawEye(context, -4, -1, 2.5);
+      return;
+    case 'turret':
+      context.save();
+      context.translate(0, TURRET_PIVOT_Y_PX);
+      // The barrel is drawn pointing left, so turning it clockwise raises it.
+      context.rotate((barrelDegrees(enemy, player) * Math.PI) / 180);
+      drawPart(context, TURRET.barrel, pose.barrel);
+      context.restore();
+      drawCel(context, TURRET.tracks, 2);
+      drawCel(context, TURRET.dome, 2);
+      drawEye(context, -4, -3, 3.5);
       return;
   }
 }

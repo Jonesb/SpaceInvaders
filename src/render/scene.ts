@@ -1,8 +1,9 @@
 import { isBossAngry } from '../game/boss';
 import { BEAM, FIELD, INTERMISSION_SECONDS, PLAYER, STEP_SECONDS } from '../game/config';
-import type { GameEvent, GameState, Player, Run } from '../game/types';
+import { levelAt, LEVELS } from '../game/levels';
+import type { GameEvent, GameState, NextPhase, Player, Run } from '../game/types';
 import { drawPickup, drawWeaponName } from './arsenal';
-import { drawBackground, drawSpeedLines } from './background';
+import { drawBackground, drawSpeedLines, placeName } from './background';
 import { drawBoss } from './boss';
 import {
   advanceEffects,
@@ -23,6 +24,7 @@ import type { Flight } from './poses';
 import { drawAt, drawText, fillPolygon } from './shapes';
 import { drawShieldBubble, drawShieldPickup } from './shield';
 import { drawEnemyShip, drawPlayerShip } from './ships';
+import { drawSummary } from './summary';
 import { drawCharge, drawProjectile } from './weapons';
 
 /** What the renderer remembers between frames. The game rules never see it. */
@@ -39,7 +41,7 @@ export function createView(): View {
 /** Follows the game by one step. Everything on screen holds still while a run is paused. */
 export function advanceView(view: View, state: GameState, events: readonly GameEvent[]): View {
   if (state.kind === 'paused') return view;
-  const effects = state.kind === 'victory' ? view.effects : endFinale(view.effects);
+  const effects = state.kind === 'levelComplete' ? view.effects : endFinale(view.effects);
   return {
     seconds: view.seconds + STEP_SECONDS,
     effects: advanceEffects(effects, events, STEP_SECONDS),
@@ -55,11 +57,27 @@ export function fitCanvas(canvas: HTMLCanvasElement, pixelRatio: number): void {
   if (canvas.height !== heightPx) canvas.height = heightPx;
 }
 
+/** The level whose place is behind a screen. */
+function levelIndexOf(state: GameState): number {
+  switch (state.kind) {
+    case 'title':
+      return 0;
+    case 'playing':
+    case 'paused':
+    case 'levelComplete':
+      return state.run.levelIndex;
+    case 'gameOver':
+      return state.levelIndex;
+    case 'victory':
+      return LEVELS.length - 1;
+  }
+}
+
 /** Draws a whole frame, scaled to fill the canvas. */
 export function drawScene(context: CanvasRenderingContext2D, state: GameState, view: View): void {
   const { canvas } = context;
   context.setTransform(canvas.width / FIELD.widthPx, 0, 0, canvas.height / FIELD.heightPx, 0, 0);
-  drawBackground(context, view.seconds);
+  drawBackground(context, view.seconds, levelAt(levelIndexOf(state)).place);
 
   switch (state.kind) {
     case 'title':
@@ -75,15 +93,20 @@ export function drawScene(context: CanvasRenderingContext2D, state: GameState, v
     case 'gameOver':
       drawParticles(context, view.effects.particles);
       drawBanner(context, 'GAME OVER', PALETTE.coral, [
+        `Reached level ${state.levelIndex + 1}`,
         `Score ${state.score}`,
-        'Press Enter to fly again',
+        `Press Enter to try level ${state.levelIndex + 1} again`,
       ]);
       return;
-    case 'victory':
+    case 'levelComplete':
       if (view.effects.finale !== undefined) {
         drawFinale(context, view.effects.finale, view);
         return;
       }
+      drawParticles(context, view.effects.particles);
+      drawSummary(context, state.run);
+      return;
+    case 'victory':
       drawParticles(context, view.effects.particles);
       drawBanner(context, 'VICTORY', PALETTE.cyan, [
         `Score ${state.score}`,
@@ -118,7 +141,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   }
   for (const enemy of run.enemies) {
     drawAt(context, enemy.x, enemy.y, () => {
-      drawEnemyShip(context, enemy, seconds);
+      drawEnemyShip(context, enemy, seconds, run.player);
     });
   }
   for (const pickup of run.pickups) {
@@ -138,13 +161,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   }
 
   if (phase.kind === 'intermission') {
-    const text = phase.next.kind === 'boss' ? 'CARRIER AHEAD' : `WAVE ${phase.next.waveIndex + 1}`;
-    drawText(context, text, FIELD.widthPx / 2, 200, {
-      sizePx: 48,
-      align: 'center',
-      isItalic: true,
-      outlineWidthPx: 10,
-    });
+    drawCard(context, run.levelIndex, phase.next);
   }
   if (phase.kind === 'boss' && effects.cutInSecondsLeft > 0) {
     drawCutIn(context, 1 - effects.cutInSecondsLeft / CUT_IN_SECONDS);
@@ -152,7 +169,28 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   drawHud(context, run);
 }
 
-/** The destroyed carrier breaking up, before the victory banner. */
+/** Says what comes next. The first wave of a level opens with the level and its place. */
+function drawCard(context: CanvasRenderingContext2D, levelIndex: number, next: NextPhase): void {
+  const isOpening = next.kind === 'wave' && next.waveIndex === 0;
+  const waveText = next.kind === 'boss' ? 'CARRIER AHEAD' : `WAVE ${next.waveIndex + 1}`;
+  const centreX = FIELD.widthPx / 2;
+  drawText(context, isOpening ? `LEVEL ${levelIndex + 1}` : waveText, centreX, 200, {
+    sizePx: 48,
+    align: 'center',
+    isItalic: true,
+    outlineWidthPx: 10,
+  });
+  if (!isOpening) return;
+  drawText(context, placeName(levelAt(levelIndex).place), centreX, 246, {
+    sizePx: 22,
+    align: 'center',
+    isItalic: true,
+    colour: PALETTE.cyan,
+    outlineWidthPx: 8,
+  });
+}
+
+/** The destroyed carrier breaking up, before the summary of the level. */
 function drawFinale(
   context: CanvasRenderingContext2D,
   finale: NonNullable<Effects['finale']>,
@@ -302,7 +340,9 @@ function drawBanner(
     }
   }
   drawText(context, heading, centreX, 244, { sizePx: 60, align: 'center', isItalic: true, colour });
+  // Three lines have to sit closer together to stay clear of the trim.
+  const [firstY, spacingPx] = lines.length > 2 ? [288, 25] : [302, 30];
   lines.forEach((line, i) => {
-    drawText(context, line, centreX, 302 + i * 30, { sizePx: 20, align: 'center' });
+    drawText(context, line, centreX, firstY + i * spacingPx, { sizePx: 20, align: 'center' });
   });
 }

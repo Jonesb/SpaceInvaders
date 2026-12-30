@@ -1,7 +1,8 @@
-import { ENEMIES, WEAPONS } from './config';
+import { ENEMIES, TURRET, WEAPONS } from './config';
+import { flightAt } from './flight';
 import { velocityAtAngle } from './projectiles';
 import { step } from './step';
-import type { Bullet, Enemy, GameEvent, GameState, Input, Run, Shot } from './types';
+import type { Bullet, Course, Enemy, FlightPathName, GameEvent, GameState, Input, Run, Shot } from './types';
 
 export function inputWith(changes: Partial<Input> = {}): Input {
   return {
@@ -19,7 +20,31 @@ export function inputWith(changes: Partial<Input> = {}): Input {
 
 export function enemyWith(changes: Partial<Enemy> = {}): Enemy {
   const kind = changes.kind ?? 'drone';
-  return { id: 0, kind, x: 600, y: 288, row: 0, health: ENEMIES[kind].health, isDiving: false, ...changes };
+  return {
+    id: 0,
+    kind,
+    x: 600,
+    y: 288,
+    row: 0,
+    health: ENEMIES[kind].health,
+    course: { kind: 'formation' },
+    ...changes,
+  };
+}
+
+/** An enemy that has flown this far along a path. */
+export function flyerWith(
+  course: { readonly path: FlightPathName; readonly distancePx: number; readonly isMirrored?: boolean },
+  changes: Partial<Enemy> = {},
+): Enemy {
+  const { path, distancePx, isMirrored = false } = course;
+  const { x, y } = flightAt(path, isMirrored, distancePx);
+  return enemyWith({ x, y, course: { kind: 'flying', path, isMirrored, distancePx }, ...changes });
+}
+
+export function turretWith(fireCooldownSeconds: number, changes: Partial<Enemy> = {}): Enemy {
+  const course: Course = { kind: 'ground', fireCooldownSeconds };
+  return enemyWith({ kind: 'turret', y: TURRET.yPx, course, ...changes });
 }
 
 /** A shot flying straight right, as its weapon fires it. */

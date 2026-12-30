@@ -1,9 +1,12 @@
 import { createBoss } from './game/boss';
 import { BOSS, SHIELD, STEP_SECONDS, WEAPON_ORDER } from './game/config';
+import { enemyCountAt, LEVELS } from './game/levels';
+import type { Level } from './game/levels';
 import { createPlayer } from './game/player';
 import { createRun, createTitle, pause, step } from './game/step';
 import type { GameState, Input, NextPhase, Player, Run, WeaponKind } from './game/types';
-import { WAVES } from './game/waves';
+import { createWave } from './game/waves';
+import type { Wave } from './game/waves';
 import { startLoop } from './loop';
 import { advanceView, createView, drawScene, fitCanvas } from './render/scene';
 import type { View } from './render/scene';
@@ -23,6 +26,8 @@ interface Moment {
   readonly inputAt: InputAt;
   /** The step that the still image shows. */
   readonly stillStep: number;
+  /** For a replay that takes longer than most. */
+  readonly replaySteps?: number;
 }
 
 interface Replay {
@@ -32,6 +37,7 @@ interface Replay {
   readonly state: GameState;
   readonly view: View;
   readonly stepIndex: number;
+  readonly lastStep: number;
 }
 
 const IDLE: Input = {
@@ -48,11 +54,15 @@ const FIRE: Input = { ...IDLE, fire: true };
 const CHARGE: Input = { ...IDLE, charge: true };
 const CLIMB: Input = { ...IDLE, moveY: -1 };
 const DIVE: Input = { ...IDLE, moveY: 1 };
-const REPLAY_STEPS = Math.round(2 / STEP_SECONDS);
+const REPLAY_STEPS = toSteps(2);
+
+function toSteps(seconds: number): number {
+  return Math.round(seconds / STEP_SECONDS);
+}
 
 /** Plays the real rules from a fixed start, so that a screen looks the same on every visit. */
 function playFrom(name: string, start: GameState, input: Input, seconds: number): Screen {
-  return playSteps(name, start, () => input, Math.round(seconds / STEP_SECONDS));
+  return playSteps(name, start, () => input, toSteps(seconds));
 }
 
 function playSteps(name: string, start: GameState, inputAt: InputAt, stepCount: number): Screen {
@@ -86,10 +96,10 @@ const FIRING_SECONDS: Readonly<Record<WeaponKind, number>> = {
   arc: 2.4,
 };
 
-/** The arc reaches only 200 px, so its ship starts close to the formation. */
+/** Fires at the plain block that opens the game. The arc needs its ship close, as it reaches only 200 px. */
 function firing(selected: WeaponKind): Screen {
   const start = runBefore(
-    { kind: 'wave', waveIndex: 3 },
+    { kind: 'wave', waveIndex: 0 },
     {
       arsenal: { owned: WEAPON_ORDER, selected },
       player: { ...createPlayer(), x: selected === 'arc' ? 420 : 140 },
@@ -127,7 +137,11 @@ const shielded = runBefore(
 );
 
 /** A boss fight with the player in line with the core, so that the first shot or beam hits it. */
-function bossFight(health: number, player: Partial<Player> = {}): GameState {
+function bossFight(
+  health: number,
+  player: Partial<Player> = {},
+  changes: Partial<Run> = {},
+): GameState {
   const run = createRun(7);
   return {
     kind: 'playing',
@@ -135,13 +149,14 @@ function bossFight(health: number, player: Partial<Player> = {}): GameState {
       ...run,
       player: { ...run.player, x: 400, y: 288, ...player },
       phase: { kind: 'boss', boss: { ...createBoss(), x: BOSS.arrivalXPx, y: 258, health } },
+      ...changes,
     },
   };
 }
 
-/** The last wave as it starts to march, with a diver about to launch and nothing in the air. */
+/** A wave with every kind of ship as it starts to march, with a diver about to launch. */
 function marchingFormation(): GameState {
-  let state = runBefore({ kind: 'wave', waveIndex: WAVES.length - 1 });
+  let state = runBefore({ kind: 'wave', waveIndex: 3 }, { levelIndex: 1 });
   while (state.kind === 'playing') {
     const { run } = state;
     if (run.phase.kind === 'wave' && run.phase.formation.motion.kind === 'marching') {
@@ -164,15 +179,98 @@ function showManoeuvres(stepIndex: number): Input {
   return CHARGE;
 }
 
+/** Long enough for the first flying group, or else the first turret, to be well on screen. */
+function secondsToShow({ flights, turretDelaysSeconds }: Wave): number {
+  const [flight] = flights;
+  if (flight !== undefined) return flight.delaySeconds + 3;
+  const [turretDelaySeconds] = turretDelaysSeconds;
+  return turretDelaySeconds === undefined ? 2.4 : turretDelaySeconds + 4;
+}
+
+function screensOfLevel(level: Level, levelIndex: number): Screen[] {
+  const name = `Level ${levelIndex + 1}`;
+  return [
+    playFrom(`${name}, opening card`, { kind: 'playing', run: createRun(7, levelIndex) }, IDLE, 1),
+    ...level.waves.map((wave, waveIndex) =>
+      playFrom(
+        `${name}, wave ${waveIndex + 1}`,
+        runBefore({ kind: 'wave', waveIndex }, { levelIndex, lives: 99 }),
+        // Shots would clear most of the formation before the still.
+        IDLE,
+        secondsToShow(wave),
+      ),
+    ),
+    playFrom(`${name}, carrier`, runBefore({ kind: 'boss' }, { levelIndex }), FIRE, 4.6),
+  ];
+}
+
+/** What an average player might have done by the end of a level. */
+function typicalResults(levelIndex: number): Pick<Run, 'levelIndex' | 'score' | 'tally'> {
+  return {
+    levelIndex,
+    score: 17_300 * (levelIndex + 1),
+    tally: {
+      stepCount: toSteps(84),
+      hitVolleyCount: 96,
+      missedVolleyCount: 41,
+      destroyedCount: enemyCountAt(levelIndex) - 2,
+    },
+  };
+}
+
+function levelComplete(levelIndex: number): GameState {
+  return { kind: 'levelComplete', run: { ...createRun(7), ...typicalResults(levelIndex) } };
+}
+
+/** A wave made for the preview. The ship starts low on the left, out of the way of most paths. */
+function customWave(changes: Partial<Wave>): GameState {
+  const run = createRun(7);
+  const { enemies, waiting, formation } = createWave({
+    rows: [],
+    flights: [],
+    turretDelaysSeconds: [],
+    fireIntervalSeconds: 1.2,
+    ...changes,
+  });
+  return {
+    kind: 'playing',
+    run: {
+      ...run,
+      player: { ...run.player, y: 480 },
+      enemies,
+      phase: { kind: 'wave', waveIndex: 0, formation, waiting },
+    },
+  };
+}
+
+const everyPath = customWave({
+  flights: [
+    { path: 'ribbon', isMirrored: false, kinds: ['drone', 'drone', 'drone'], delaySeconds: 0 },
+    { path: 'loop', isMirrored: false, kinds: ['drone', 'gunner', 'drone'], delaySeconds: 0.5 },
+    { path: 'hook', isMirrored: false, kinds: ['gunner', 'drone', 'gunner'], delaySeconds: 1 },
+    { path: 'crescent', isMirrored: false, kinds: ['diver', 'diver', 'diver'], delaySeconds: 2 },
+  ],
+});
+
+/** Goes up and down for a second each, so that the barrel of a turret has something to follow. */
+function climbAndDive(stepIndex: number): Input {
+  return Math.floor(stepIndex / 60) % 2 === 0 ? CLIMB : DIVE;
+}
+
+const betweenWaves: GameState = {
+  kind: 'playing',
+  run: {
+    ...createRun(7),
+    phase: { kind: 'intermission', secondsLeft: 2, next: { kind: 'wave', waveIndex: 1 } },
+  },
+};
 const toBoss = runBefore({ kind: 'boss' });
 const paused = playFrom('Paused', runBefore({ kind: 'wave', waveIndex: 1 }), FIRE, 3);
 
 const screens: readonly Screen[] = [
   playFrom('Title', createTitle(1), IDLE, 1),
-  playFrom('Intermission', { kind: 'playing', run: createRun(7) }, IDLE, 1),
-  ...WAVES.map((_, waveIndex) =>
-    playFrom(`Wave ${waveIndex + 1}`, runBefore({ kind: 'wave', waveIndex }), FIRE, 2.4),
-  ),
+  ...LEVELS.flatMap(screensOfLevel),
+  playFrom('Between waves', betweenWaves, IDLE, 1),
   playFrom('Full charge', runBefore({ kind: 'wave', waveIndex: 0 }), CHARGE, 1.8),
   ...WEAPON_ORDER.map(firing),
   playFrom('All pickups', allPickups, IDLE, 2),
@@ -181,7 +279,6 @@ const screens: readonly Screen[] = [
   // 0.6 s before the end, which is between two gaps in the blinking.
   playFrom('Shield running out', shielded, FIRE, 5.4),
   playFrom('Boss cut-in', toBoss, IDLE, 0.9),
-  playFrom('Boss', toBoss, FIRE, 4.6),
   playFrom(
     'Boss with every weapon',
     runBefore({ kind: 'boss' }, { arsenal: { owned: WEAPON_ORDER, selected: 'seeker' } }),
@@ -189,8 +286,10 @@ const screens: readonly Screen[] = [
     4.6,
   ),
   { ...paused, state: pause(paused.state) },
-  playFrom('Game over', { kind: 'gameOver', score: 4200, seed: 1 }, IDLE, 1),
-  playFrom('Victory', { kind: 'victory', score: 15250, seed: 1 }, IDLE, 1),
+  playFrom('Level complete', levelComplete(1), IDLE, 1),
+  playFrom('Last level complete', levelComplete(LEVELS.length - 1), IDLE, 1),
+  playFrom('Game over', { kind: 'gameOver', score: 4200, seed: 1, levelIndex: 2 }, IDLE, 1),
+  playFrom('Victory', { kind: 'victory', score: 98_450, seed: 1 }, IDLE, 1),
 ];
 
 const moments: readonly Moment[] = [
@@ -208,7 +307,26 @@ const moments: readonly Moment[] = [
     inputAt: () => FIRE,
     stillStep: 29,
   },
-  { name: 'Core: final hit', start: bossFight(1), inputAt: () => FIRE, stillStep: 48 },
+  {
+    name: 'Core: final hit',
+    start: bossFight(1, {}, typicalResults(0)),
+    inputAt: () => FIRE,
+    stillStep: 48,
+  },
+  {
+    name: 'Flying groups',
+    start: everyPath,
+    inputAt: () => IDLE,
+    stillStep: toSteps(4),
+    replaySteps: toSteps(10),
+  },
+  {
+    name: 'Turret',
+    start: customWave({ turretDelaysSeconds: [0, 2] }),
+    inputAt: climbAndDive,
+    stillStep: toSteps(4.3),
+    replaySteps: toSteps(8),
+  },
 ];
 
 function addFigure(screen: Screen): { figure: HTMLElement; context: CanvasRenderingContext2D } {
@@ -236,7 +354,7 @@ function stopReplay(): void {
   replay = undefined;
 }
 
-for (const { name, start, inputAt, stillStep } of moments) {
+for (const { name, start, inputAt, stillStep, replaySteps = REPLAY_STEPS } of moments) {
   const still = playSteps(name, start, inputAt, stillStep);
   const { figure, context } = addFigure(still);
   const button = document.createElement('button');
@@ -245,7 +363,15 @@ for (const { name, start, inputAt, stillStep } of moments) {
   button.setAttribute('aria-label', `Replay ${name}`);
   button.addEventListener('click', () => {
     stopReplay();
-    replay = { context, still, inputAt, state: start, view: createView(), stepIndex: 0 };
+    replay = {
+      context,
+      still,
+      inputAt,
+      state: start,
+      view: createView(),
+      stepIndex: 0,
+      lastStep: replaySteps,
+    };
   });
   figure.append(button);
 }
@@ -253,7 +379,7 @@ for (const { name, start, inputAt, stillStep } of moments) {
 startLoop(
   () => {
     if (replay === undefined) return;
-    if (replay.stepIndex === REPLAY_STEPS) {
+    if (replay.stepIndex === replay.lastStep) {
       stopReplay();
       return;
     }
