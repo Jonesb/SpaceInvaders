@@ -484,7 +484,7 @@ export const WEB = {
 
 /** Until it opens, a mimic drifts as fast as a pickup. */
 export const MIMIC = {
-  /** It opens once the player is this close. */
+  /** It opens once the player is this close, but only when it is in view. */
   noticeDistancePx: 210,
   /** From the moment that it starts to open until it lunges. */
   warningSeconds: 0.45,

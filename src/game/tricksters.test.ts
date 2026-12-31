@@ -393,6 +393,31 @@ describe('a mimic', () => {
     expect(mimicOpenness({ step: 'attacking', seconds: 0 })).toBe(1);
   });
 
+  it.each([
+    [928, 230],
+    [840, 200],
+    [928, 330],
+  ])('waits until it is in view to open for a player at x = %i, y = %i, and lunges past them', (x, y) => {
+    let run: Run = {
+      ...waveWith(mimicWith()),
+      player: { ...createPlayer(60), x, y },
+    };
+    const opening: number[] = [];
+    let nearestPx = Infinity;
+    for (let i = 0; i < 600 && run.enemies.length > 0; i++) {
+      run = runOf(playSteps(run, inputWith(), 1).state);
+      const [mimic] = run.enemies;
+      if (mimic?.act.step === 'warning') opening.push(mimic.x);
+      if (mimic?.course.kind === 'straight') {
+        nearestPx = Math.min(nearestPx, Math.hypot(mimic.x - x, mimic.y - y));
+      }
+    }
+    expect(opening).toHaveLength(WARNING_STEPS);
+    expect(Math.max(...opening)).toBeLessThanOrEqual(960);
+    expect(nearestPx).toBeLessThan(6);
+    expect(run.enemies).toEqual([]);
+  });
+
   it('lunges at 330 px/s to where the player is then, and flies on', () => {
     const opening = mimicWith({ x: 300, act: { step: 'warning', seconds: 0 } });
     const { path } = follow(opening, 200, { x: 180, y: 290 });

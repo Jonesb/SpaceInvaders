@@ -1,4 +1,4 @@
-import { DODGER, ENEMIES, MIMIC, PHANTOM, PICKUP, SNARE, SOLO, STEP_SECONDS } from './config';
+import { DODGER, ENEMIES, FIELD, MIMIC, PHANTOM, PICKUP, SNARE, SOLO, STEP_SECONDS } from './config';
 import { chargeAt, flyStraight, hold } from './courses';
 import { spitWeb } from './hazards';
 import { aimedBullet, projectileSize } from './projectiles';
@@ -201,7 +201,9 @@ export function moveMimic(mimic: Enemy, { player, seed }: EnemyScene): EnemyUpda
 
   const moved = { ...mimic, x: x - PICKUP.driftSpeedPxPerSecond * STEP_SECONDS };
   if (moved.x < -ENEMIES.mimic.size.widthPx / 2) return { enemy: undefined, seed };
-  if (Math.hypot(player.x - moved.x, player.y - y) >= MIMIC.noticeDistancePx) {
+  // Before its middle is in view, the player couldn't see it open.
+  const isInView = moved.x <= FIELD.widthPx;
+  if (!isInView || Math.hypot(player.x - moved.x, player.y - y) >= MIMIC.noticeDistancePx) {
     return { enemy: moved, seed };
   }
   return {
