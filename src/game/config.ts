@@ -660,8 +660,8 @@ export const BOSSES: Record<
     spawnXPx: 1110,
     holdXPx: 795,
     arrivalSpeedPxPerSecond: 190,
-    minYPx: 176,
-    maxYPx: 400,
+    minYPx: 197,
+    maxYPx: 379,
     core: { offsetXPx: 0, offsetYPx: 0, widthPx: 34, heightPx: 46 },
   },
 };
@@ -827,7 +827,7 @@ export const COIL = {
   /** The part of the way to its wanted size that the ring covers in a second. */
   radiusEasePerSecond: 3,
   firstFireSeconds: 1,
-  calmFireIntervalSeconds: 1.7,
+  calmFireIntervalSeconds: 2,
   angryFireIntervalSeconds: 1.4,
   calmBulletCount: 7,
   angryBulletCount: 9,

@@ -182,6 +182,74 @@ export function createRecorder(): {
   };
 }
 
+type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
+
+/**
+ * The highest and the lowest place that the outlines of shapes reach. It follows every transform, and
+ * takes the corners of paths with only straight lines and absolute commands.
+ */
+export function outlinedHeights(draw: (context: CanvasRenderingContext2D) => void): {
+  readonly topPx: number;
+  readonly bottomPx: number;
+} {
+  let matrix: Matrix = [1, 0, 0, 1, 0, 0];
+  let lineWidth = 1;
+  const saved: Matrix[] = [];
+  const heights: number[] = [];
+  const transform = (a: number, b: number, c: number, d: number, e: number, f: number): void => {
+    const [ma, mb, mc, md, me, mf] = matrix;
+    matrix = [
+      ma * a + mc * b,
+      mb * a + md * b,
+      ma * c + mc * d,
+      mb * c + md * d,
+      ma * e + mc * f + me,
+      mb * e + md * f + mf,
+    ];
+  };
+  const stroke = (path?: unknown): void => {
+    if (!(path instanceof FakePath2D)) return;
+    const [, b, , d, , f] = matrix;
+    const halfLinePx = (lineWidth / 2) * Math.hypot(b, d);
+    for (const [, x, y] of path.data.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)) {
+      const height = b * Number(x) + d * Number(y) + f;
+      heights.push(height - halfLinePx, height + halfLinePx);
+    }
+  };
+  const context: object = new Proxy(
+    {
+      canvas: { width: 960, height: 540 },
+      transform,
+      stroke,
+      save: () => saved.push(matrix),
+      restore: () => {
+        matrix = saved.pop() ?? matrix;
+      },
+      translate: (x: number, y: number) => {
+        transform(1, 0, 0, 1, x, y);
+      },
+      scale: (x: number, y: number) => {
+        transform(x, 0, 0, y, 0, 0);
+      },
+      rotate: (radians: number) => {
+        const [cos, sin] = [Math.cos(radians), Math.sin(radians)];
+        transform(cos, sin, -sin, cos, 0, 0);
+      },
+    },
+    {
+      has: () => true,
+      get: (target, name): unknown => (name in target ? Reflect.get(target, name) : () => undefined),
+      set: (_, name, value: unknown) => {
+        if (name === 'lineWidth') lineWidth = Number(value);
+        return true;
+      },
+    },
+  );
+  if (!isContext(context)) throw new Error('This cannot stand in for a canvas context');
+  draw(context);
+  return { topPx: Math.min(...heights), bottomPx: Math.max(...heights) };
+}
+
 function isContext(value: object): value is CanvasRenderingContext2D {
   return 'transform' in value && 'canvas' in value;
 }

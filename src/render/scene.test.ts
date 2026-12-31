@@ -1,18 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBoss } from '../game/boss';
 import { coilLinks } from '../game/coil';
-import { BOSSES } from '../game/config';
+import { BOSSES, FIELD } from '../game/config';
 import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
-import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
+import { arrived, enemyWith, flyerWith, followBoss, inputWith, turretWith } from '../game/testHelpers';
 import type { Act, ArmSide, Boss, Coil, Course, Enemy, GameState, Input, NextPhase, Queen, Ram, Reaper, Run } from '../game/types';
 import { PALETTE } from './palette';
 import type { View } from './scene';
-import { createRecorder, FakePath2D } from './testHelpers';
+import { createRecorder, FakePath2D, outlinedHeights } from './testHelpers';
 import type { Transform } from './testHelpers';
 
 vi.stubGlobal('Path2D', FakePath2D);
 const { advanceView, createView, drawScene } = await import('./scene');
+const { drawCoil } = await import('./coil');
 
 function play(input: Input, steps: number): { state: GameState; view: View } {
   let state: GameState = { kind: 'playing', run: createRun(1) };
@@ -688,6 +689,22 @@ describe('a coil', () => {
     expect(linksIn).toEqual(places.map(({ x, y }) => [x, y]).reverse());
     // A drawing faces left, and the head turns a quarter from the line to the centre.
     expect(turnsIn(0)[11]).toBeCloseTo(1 + 0.55 + Math.PI / 2);
+  });
+
+  it('stays in the play area at both ends of its sway, however wide its ring is', () => {
+    const angry: Coil = { ...arrived(coil), health: BOSSES.coil.health / 2 };
+    const radii = followBoss(angry, 900).path.map((boss) => (boss.kind === 'coil' ? boss.radiusPx : NaN));
+    const widest: Coil = { ...angry, x: 0, y: 0, radiusPx: Math.max(...radii) };
+    const heights = Array.from({ length: 360 }, (_, i) => ({ gapRadians: (i * Math.PI) / 180, frame: i % 4 })).map(
+      ({ gapRadians, frame }) =>
+        outlinedHeights((context) => {
+          drawCoil(context, { ...widest, gapRadians }, frame, { coreGlow: 0, seconds: 0 });
+        }),
+    );
+    const top = Math.min(...heights.map(({ topPx }) => topPx));
+    const bottom = Math.max(...heights.map(({ bottomPx }) => bottomPx));
+    expect(BOSSES.coil.minYPx + top).toBeGreaterThanOrEqual(FIELD.playTopPx);
+    expect(BOSSES.coil.maxYPx + bottom).toBeLessThanOrEqual(FIELD.playBottomPx);
   });
 
   it('turns its spikes', () => {

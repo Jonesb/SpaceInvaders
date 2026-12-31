@@ -169,7 +169,7 @@ describe('a shot fired from close to a coil', () => {
 describe('the movement of a coil', () => {
   it('sways at 24 px/s between heights that keep it in the play area', () => {
     const ys = followBoss(coil, 2000).path.map(({ y }) => y);
-    expect([Math.min(...ys), Math.max(...ys)]).toEqual([176, 400]);
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([197, 379]);
     expect((ys[59] ?? NaN) - coil.y).toBeCloseTo(24);
   });
 
@@ -218,10 +218,10 @@ describe('the movement of a coil', () => {
 
 describe('the fire of a coil', () => {
   it.each([
-    ['calm', coil, 7, [60, 162, 264]],
+    ['calm', coil, 7, [60, 180, 300]],
     ['angry', angry, 9, [60, 144, 228]],
   ] as const)('is a ring of bullets from its links, when it is %s', (_, start, count, expected) => {
-    const { volleys, path } = followBoss(start, 270);
+    const { volleys, path } = followBoss(start, 305);
     expect(volleys.map(({ stepIndex }) => stepIndex + 1)).toEqual(expected);
     for (const { stepIndex, bullets } of volleys) {
       const at = coilsIn(path)[stepIndex];
