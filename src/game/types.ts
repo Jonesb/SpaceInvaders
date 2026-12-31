@@ -294,11 +294,6 @@ interface BossBase<Kind extends string> extends Point {
   readonly health: number;
 }
 
-export interface Carrier extends BossBase<'carrier'> {
-  readonly direction: VerticalDirection;
-  readonly fireCooldownSeconds: number;
-}
-
 export interface Queen extends BossBase<'queen'> {
   readonly direction: VerticalDirection;
   readonly act: Cycle<'spitting' | 'laying'>;
@@ -336,7 +331,7 @@ export interface Coil extends BossBase<'coil'> {
 }
 
 /** The end of a level. Each kind also holds what only its own attacks have to remember. */
-export type Boss = Carrier | Queen | Stinger | Ram | Reaper | Coil;
+export type Boss = Queen | Stinger | Ram | Reaper | Coil;
 export type BossKind = Boss['kind'];
 
 /** What follows an intermission: a wave of the level, or the boss once every wave is cleared. */

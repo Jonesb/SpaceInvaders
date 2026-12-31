@@ -150,13 +150,13 @@ function bossFight(boss: Boss, player: Partial<Player>, changes: Partial<Run> = 
   };
 }
 
-/** A carrier with the player in line with its core, so that the first shot or beam hits it. */
-function carrierFight(
+/** A queen with the player in line with her core, so that the first shot or beam hits it. */
+function coreFight(
   health: number,
   player: Partial<Player> = {},
   changes: Partial<Run> = {},
 ): GameState {
-  return bossFight({ ...createBoss('carrier'), y: 258, health }, { x: 400, y: 288, ...player }, changes);
+  return bossFight({ ...createBoss('queen'), y: 258, health }, { x: 400, y: 288, ...player }, changes);
 }
 
 /** Spare lives keep a fight going, because nobody is dodging. */
@@ -351,22 +351,22 @@ const screens: readonly Screen[] = [
 
 const moments: readonly Moment[] = [
   { name: 'Ships in motion', start: marchingFormation(), inputAt: showManoeuvres, stillStep: 40 },
-  { name: 'Core: rapid fire', start: carrierFight(BOSSES.carrier.health), inputAt: () => FIRE, stillStep: 53 },
+  { name: 'Core: rapid fire', start: coreFight(BOSSES.queen.health), inputAt: () => FIRE, stillStep: 53 },
   {
     name: 'Core: beam',
-    start: carrierFight(BOSSES.carrier.health, { chargedSeconds: 1 }),
+    start: coreFight(BOSSES.queen.health, { chargedSeconds: 1 }),
     inputAt: () => IDLE,
     stillStep: 12,
   },
   {
     name: 'Core: half health',
-    start: carrierFight(BOSSES.carrier.health / 2 + 1),
+    start: coreFight(BOSSES.queen.health / 2 + 1),
     inputAt: () => FIRE,
     stillStep: 29,
   },
   {
     name: 'Core: final hit',
-    start: carrierFight(1, {}, typicalResults(3)),
+    start: coreFight(1, {}, typicalResults(3)),
     inputAt: () => FIRE,
     stillStep: 48,
   },

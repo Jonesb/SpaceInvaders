@@ -1,10 +1,8 @@
-import { updateCarrier } from './carrier';
 import { isInRing, updateCoil } from './coil';
 import { overlaps } from './collisions';
 import {
   BEAM,
   BOSSES,
-  CARRIER,
   COIL,
   FIELD,
   PLAYER,
@@ -15,7 +13,6 @@ import {
   WEAPONS,
 } from './config';
 import type { PartBox, SizePx } from './config';
-import type { BossAttack } from './levels';
 import { canBeHurt } from './player';
 import { isPlayerShot, projectileSize, velocityAtAngle } from './projectiles';
 import { updateQueen } from './queen';
@@ -28,7 +25,6 @@ import type {
   Boss,
   BossKind,
   Bullet,
-  Carrier,
   Coil,
   Enemy,
   GameEvent,
@@ -43,7 +39,6 @@ import type {
   Stinger,
 } from './types';
 
-export function createBoss(kind: 'carrier'): Carrier;
 export function createBoss(kind: 'queen'): Queen;
 export function createBoss(kind: 'stinger'): Stinger;
 export function createBoss(kind: 'ram'): Ram;
@@ -54,13 +49,6 @@ export function createBoss(kind: BossKind): Boss {
   const { spawnXPx: x, health } = BOSSES[kind];
   const start = { x, y: (FIELD.playTopPx + FIELD.playBottomPx) / 2, health };
   switch (kind) {
-    case 'carrier':
-      return {
-        ...start,
-        kind,
-        direction: 1,
-        fireCooldownSeconds: CARRIER.calmFireIntervalSeconds,
-      };
     case 'queen':
       return { ...start, kind, direction: 1, act: { step: 'spitting', seconds: 0 } };
     case 'stinger':
@@ -111,7 +99,6 @@ export function bossCore(boss: Boss): BossPart | undefined {
 
 function isCoreOpen(boss: Boss): boolean {
   switch (boss.kind) {
-    case 'carrier':
     case 'queen':
       return true;
     // Its ring stops shots before they get to the core.
@@ -153,8 +140,6 @@ export function bossHull(boss: Boss): readonly BossPart[] {
 
 function hullBoxes(boss: Boss): readonly PartBox[] {
   switch (boss.kind) {
-    case 'carrier':
-      return CARRIER.hull;
     case 'queen':
       return QUEEN.hull;
     case 'stinger':
@@ -190,7 +175,7 @@ export interface BossUpdate {
 }
 
 /** Brings a boss in from the right. Once it is in place, the rules of its own kind take over. */
-export function updateBoss(boss: Boss, player: Point, attack: BossAttack): BossUpdate {
+export function updateBoss(boss: Boss, player: Point): BossUpdate {
   const { holdXPx, arrivalSpeedPxPerSecond } = BOSSES[boss.kind];
   if (boss.x > holdXPx) {
     const x = Math.max(holdXPx, boss.x - arrivalSpeedPxPerSecond * STEP_SECONDS);
@@ -198,8 +183,6 @@ export function updateBoss(boss: Boss, player: Point, attack: BossAttack): BossU
   }
   const scene: BossScene = { player, isAngry: isBossAngry(boss) };
   switch (boss.kind) {
-    case 'carrier':
-      return updateCarrier(boss, scene, attack);
     case 'queen':
       return updateQueen(boss, scene);
     case 'stinger':

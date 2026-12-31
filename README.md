@@ -129,7 +129,6 @@ The summary after each level adds up to 3,000 points for each of these:
 | Ram | 120 | Matches your height, shows a wide band for a second, and charges through it. Then it rests for 3.4 s with its core showing, and fires three fans of 3 at you | The band shows for only 0.7 s, and it fires a fourth fan |
 | Reaper | 150, and 25 for each arm | Raises one arm for a second, and then slashes 8 bullets across that half of the field. Its core can't be hurt while both arms are whole | It also fires 3 quick bullets at you after each slash |
 | Coil | 200 | Turns a ring of links around its core and fires rings of 8 bullets outwards. The only way in is the gap between its head and its tail, which slows down as it passes your side | It turns the other way and faster, its ring loosens and tightens, and it fires rings of 10 more often |
-| Carrier | 120 | Drifts up and down and fires fans of bullets | It fires faster, and also aims at you |
 
 - **The Queen's** core always shows. Stay level with it, and move up or down only for the fans. Her mites give no points and don't count for any bonus, and they go when she does.
 - **The Stinger's** shells land where you are, above you and below you, so move away from each. Be level with the core when the claws open, and stay well back once it lunges.

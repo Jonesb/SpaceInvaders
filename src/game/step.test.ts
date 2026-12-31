@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { corePlace, createBoss } from './boss';
-import { BOSS_POINTS, BOSSES, FIELD, WEAPONS } from './config';
+import { BOSS_POINTS, FIELD, WEAPONS } from './config';
 import { defenceOf } from './defenders';
 import { isHead } from './heavies';
 import { LEVELS, waveAt } from './levels';
@@ -43,7 +43,7 @@ function beatenBossRun(levelIndex = 0): Run {
     score: 9000,
     phase: {
       kind: 'boss',
-      boss: { ...createBoss('carrier'), x: BOSSES.carrier.holdXPx, health: 0 },
+      boss: { ...arrived(createBoss('queen')), health: 0 },
     },
   };
 }
@@ -245,27 +245,25 @@ describe('the tally of a level', () => {
     expect(state).toEqual(paused);
   });
 
-  it('leaves out shots between waves and at the carrier, but not the time', () => {
+  it('leaves out shots between waves and at the boss, but not the time', () => {
     const between: Run = {
       ...createRun(1),
       phase: { kind: 'intermission', secondsLeft: 9, next: { kind: 'wave', waveIndex: 0 } },
     };
-    // The carrier drifts down, and its core lines up with the shot as the shot gets there.
+    // The queen drifts down, and her core lines up with the shot as the shot gets there.
     const boss: Boss = {
-      ...createBoss('carrier'),
-      x: BOSSES.carrier.holdXPx,
-      y: player.y - 52,
+      ...arrived(createBoss('queen')),
+      y: player.y - 41,
       health: 9,
-      fireCooldownSeconds: 9,
     };
-    const atCarrier: Run = { ...createRun(1), phase: { kind: 'boss', boss } };
-    for (const run of [between, atCarrier]) {
+    const atBoss: Run = { ...createRun(1), phase: { kind: 'boss', boss } };
+    for (const run of [between, atBoss]) {
       expect(fireOnce(run).tally).toEqual({ ...start, stepCount: 91 });
     }
-    expect(fireOnce(atCarrier).phase).toMatchObject({ boss: { health: 8 } });
+    expect(fireOnce(atBoss).phase).toMatchObject({ boss: { health: 8 } });
   });
 
-  it('includes the step that destroys the carrier', () => {
+  it('includes the step that destroys the boss', () => {
     const { state } = step({ kind: 'playing', run: beatenBossRun() }, inputWith());
     expect(state).toMatchObject({ kind: 'levelComplete', run: { tally: { stepCount: 1 } } });
   });
@@ -588,11 +586,11 @@ describe('determinism', () => {
   });
 
   it('holds across a summary and into a level with flying ships and turrets', () => {
-    const core = corePlace({ ...createBoss('carrier'), x: BOSSES.carrier.holdXPx });
+    const core = corePlace(arrived(createBoss('queen')));
     const lastHit: Run = {
       ...start,
       projectiles: [shotWith({ x: core.x - 40, y: core.y })],
-      phase: { kind: 'boss', boss: { ...createBoss('carrier'), x: BOSSES.carrier.holdXPx, health: 1 } },
+      phase: { kind: 'boss', boss: { ...arrived(createBoss('queen')), health: 1 } },
     };
     const inputs = [inputWith(), inputWith(), inputWith({ fire: true }), confirm, ...randomInputs(1500)];
     const { states, events } = play(lastHit, inputs);

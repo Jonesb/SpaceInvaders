@@ -162,8 +162,6 @@ export const BULLET = {
   size: { widthPx: 10, heightPx: 10 },
   droneSpeedPxPerSecond: 220,
   gunnerSpeedPxPerSecond: 240,
-  bossFanSpeedPxPerSecond: 220,
-  bossAimedSpeedPxPerSecond: 260,
 } as const;
 
 export const ENEMIES: Record<
@@ -623,16 +621,6 @@ export const BOSSES: Record<
     readonly core: PartBox;
   }
 > = {
-  carrier: {
-    health: 120,
-    spawnXPx: 1080,
-    holdXPx: 820,
-    arrivalSpeedPxPerSecond: 110,
-    minYPx: 168,
-    maxYPx: 408,
-    // Slightly proud of the hull's left side.
-    core: { offsetXPx: -86, offsetYPx: 0, widthPx: 40, heightPx: 56 },
-  },
   queen: {
     health: 120,
     spawnXPx: 1110,
@@ -679,12 +667,6 @@ export const BOSSES: Record<
     core: { offsetXPx: 0, offsetYPx: 0, widthPx: 34, heightPx: 46 },
   },
 };
-
-export const CARRIER = {
-  hull: [{ offsetXPx: 0, offsetYPx: 0, widthPx: 200, heightPx: 240 }],
-  calmFireIntervalSeconds: 1.6,
-  angryFireIntervalSeconds: 1.1,
-} as const;
 
 export const QUEEN = {
   driftSpeedPxPerSecond: 60,

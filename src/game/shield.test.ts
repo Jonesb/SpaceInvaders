@@ -3,7 +3,7 @@ import { createBoss } from './boss';
 import { BOSSES, FIELD, PLAYER, SHIELD } from './config';
 import { waveAt } from './levels';
 import { createRun, step } from './step';
-import { bulletAt, enemyWith, inputWith, playSteps, runOf } from './testHelpers';
+import { arrived, bulletAt, enemyWith, inputWith, playSteps, runOf } from './testHelpers';
 import type { Run, ShieldPickup } from './types';
 import { createWave } from './waves';
 
@@ -21,16 +21,18 @@ function quietRun(changes: Partial<Run> = {}): Run {
   };
 }
 
-const insideCarrier: Partial<Run> = {
-  player: { ...createRun(1).player, x: BOSSES.carrier.holdXPx, y },
-  phase: { kind: 'boss', boss: { ...createBoss('carrier'), x: BOSSES.carrier.holdXPx } },
+/** The coil fires only outwards. In 360 steps it moves 72 px down to its lowest place, and back again. */
+const coil = { ...arrived(createBoss('coil')), y: BOSSES.coil.maxYPx - 72 };
+const insideCoil: Partial<Run> = {
+  player: { ...createRun(1).player, x: coil.x, y: coil.y },
+  phase: { kind: 'boss', boss: coil },
 };
 
 describe('a shield', () => {
   it.each([
     ['a bullet', { projectiles: [bulletAt(x, y)] }],
     ['an enemy', { enemies: [enemyWith({ x, y })] }],
-    ['the carrier', insideCarrier],
+    ['a boss', insideCoil],
   ] as const)('stops %s for 360 steps, from the step that collects it, and no longer', (_, danger) => {
     const unshielded = quietRun(danger);
     expect(playSteps(unshielded, inputWith(), 1).events).toMatchObject([{ kind: 'playerLost' }]);

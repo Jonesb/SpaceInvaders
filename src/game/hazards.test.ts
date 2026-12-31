@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createBoss, hitBoss } from './boss';
 import { catchWebs, hitEnemies, isPlayerHit } from './collisions';
-import { BOSSES } from './config';
 import { layMine, lobShell, spitWeb, updateHazards } from './hazards';
 import { createPlayer } from './player';
 import { moveProjectiles } from './projectiles';
 import { createRun } from './step';
-import { bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import { arrived, bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
 import type { Beam, Mine, Point, Projectile, Run, Shell, Web } from './types';
 
 const FAR = { x: 140, y: 288 };
@@ -278,7 +277,7 @@ describe('shooting a mine', () => {
 });
 
 it('a boss does not use up mines', () => {
-  const boss = { ...createBoss('carrier'), x: BOSSES.carrier.holdXPx };
+  const boss = arrived(createBoss('queen'));
   const mine = mineWith({ x: boss.x, y: boss.y });
   expect(hitBoss(boss, [mine]).projectiles).toEqual([mine]);
 });

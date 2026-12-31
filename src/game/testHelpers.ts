@@ -1,7 +1,6 @@
 import { updateBoss } from './boss';
 import { BOSSES, ENEMIES, TURRET, WEAPONS } from './config';
 import { flightAt } from './flight';
-import { levelAt } from './levels';
 import { velocityAtAngle } from './projectiles';
 import { updateByKind } from './solos';
 import type { EnemyScene } from './solos';
@@ -156,7 +155,7 @@ export function followBoss(
   const shells: { stepIndex: number; shell: Shell }[] = [];
   const released: { stepIndex: number; enemy: Omit<Enemy, 'id'> }[] = [];
   for (let stepIndex = 0; stepIndex < steps; stepIndex++) {
-    const update = updateBoss(boss, player, levelAt(0).bossAttack);
+    const update = updateBoss(boss, player);
     boss = update.boss;
     path.push(boss);
     events.push(...(update.events ?? []).map((event) => ({ stepIndex, event })));

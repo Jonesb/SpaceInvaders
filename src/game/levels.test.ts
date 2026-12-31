@@ -70,11 +70,11 @@ describe('the levels', () => {
     expect(LEVELS.map((level) => level.waves.length)).toEqual([4, 4, 4, 4, 4]);
   });
 
-  it('all differ in place, march speed, carrier attack and waves', () => {
+  it('all differ in place, march speed, boss and waves', () => {
     const count = LEVELS.length;
     expect(new Set(LEVELS.map(({ place }) => place)).size).toBe(count);
     expect(new Set(LEVELS.map(({ marchSpeedScale }) => marchSpeedScale)).size).toBe(count);
-    expect(new Set(LEVELS.map(({ bossAttack }) => String(bossAttack.fanAnglesDegrees))).size).toBe(count);
+    expect(new Set(LEVELS.map(({ boss }) => boss)).size).toBe(count);
     expect(new Set(waves.map(({ wave }) => JSON.stringify(wave))).size).toBe(waves.length);
   });
 

@@ -22,7 +22,7 @@ const breakBeforeWave = playing({
   next: { kind: 'wave', waveIndex: 2 },
 });
 const breakBeforeBoss = playing({ kind: 'intermission', secondsLeft: 1, next: { kind: 'boss' } });
-const boss = playing({ kind: 'boss', boss: createBoss('carrier') });
+const boss = playing({ kind: 'boss', boss: createBoss('queen') });
 
 describe('effects', () => {
   it.each(WEAPON_ORDER)('%s has a sound of its own', (weapon) => {

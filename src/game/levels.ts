@@ -4,13 +4,6 @@ import type { FlightGroup, SoloGroup, Wave } from './waves';
 
 export type Place = 'ringedPlanet' | 'nebula' | 'iceBelt' | 'brokenMoon' | 'darkStar';
 
-/** How a carrier attacks. The other bosses are the same wherever they appear. */
-export interface BossAttack {
-  /** The carrier fires one bullet of its fan at each of these angles. An angle of 0 is straight left. */
-  readonly fanAnglesDegrees: readonly number[];
-  readonly driftSpeedPxPerSecond: number;
-}
-
 /** Four waves and then the boss. */
 export interface Level {
   readonly place: Place;
@@ -18,7 +11,6 @@ export interface Level {
   /** Multiplies the speed at which formations march up and down. */
   readonly marchSpeedScale: number;
   readonly boss: BossKind;
-  readonly bossAttack: BossAttack;
 }
 
 const D = 'drone';
@@ -59,10 +51,6 @@ export const LEVELS: readonly Level[] = [
     place: 'ringedPlanet',
     marchSpeedScale: 1,
     boss: 'queen',
-    bossAttack: {
-      fanAnglesDegrees: [-30, -15, 0, 15, 30],
-      driftSpeedPxPerSecond: 70,
-    },
     waves: [
       {
         rows: [
@@ -124,10 +112,6 @@ export const LEVELS: readonly Level[] = [
     place: 'nebula',
     marchSpeedScale: 1.05,
     boss: 'stinger',
-    bossAttack: {
-      fanAnglesDegrees: [-20, 0, 20],
-      driftSpeedPxPerSecond: 90,
-    },
     waves: [
       {
         rows: [],
@@ -183,10 +167,6 @@ export const LEVELS: readonly Level[] = [
     place: 'iceBelt',
     marchSpeedScale: 1.1,
     boss: 'ram',
-    bossAttack: {
-      fanAnglesDegrees: [-45, -30, -15, 0, 15, 30, 45],
-      driftSpeedPxPerSecond: 60,
-    },
     waves: [
       {
         rows: [
@@ -244,10 +224,6 @@ export const LEVELS: readonly Level[] = [
     place: 'brokenMoon',
     marchSpeedScale: 1.15,
     boss: 'reaper',
-    bossAttack: {
-      fanAnglesDegrees: [-30, -10, 10, 30],
-      driftSpeedPxPerSecond: 100,
-    },
     waves: [
       {
         rows: [],
@@ -309,10 +285,6 @@ export const LEVELS: readonly Level[] = [
     place: 'darkStar',
     marchSpeedScale: 1.2,
     boss: 'coil',
-    bossAttack: {
-      fanAnglesDegrees: [-50, -30, -10, 10, 30, 50],
-      driftSpeedPxPerSecond: 90,
-    },
     waves: [
       {
         rows: [

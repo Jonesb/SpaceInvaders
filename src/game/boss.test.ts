@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { corePlace, createBoss, hitBoss, isPlayerTouchingBoss } from './boss';
-import { BOSSES, CARRIER, WEAPON_ORDER, WEAPONS } from './config';
+import { bossHull, corePlace, createBoss, hitBoss, isPlayerTouchingBoss } from './boss';
+import { BOSSES, FIELD, QUEEN, WEAPON_ORDER, WEAPONS } from './config';
 import { createPlayer } from './player';
 import { createRun, step } from './step';
-import { arrived as atItsPlace, bulletAt, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import { arrived as atItsPlace, bulletAt, followBoss, inputWith, playSteps, runOf, shotWith } from './testHelpers';
 import type { Beam, Boss, Run } from './types';
 
-const arrived: Boss = atItsPlace(createBoss('carrier'));
+const arrived: Boss = atItsPlace(createBoss('queen'));
+const [, body] = QUEEN.hull;
 const core = corePlace(arrived);
 const coreFrontX = core.x - core.size.widthPx / 2;
 const shotAtCore = shotWith({ x: coreFrontX, y: core.y });
@@ -15,12 +16,12 @@ const beamAtCore: Beam = { kind: 'beam', volleyId: 0, x: coreFrontX, y: core.y, 
 describe('damage', () => {
   it('is 1 for a shot and 8 for a beam that reach the core', () => {
     expect(hitBoss(arrived, [shotAtCore])).toMatchObject({
-      boss: { health: BOSSES.carrier.health - 1 },
+      boss: { health: BOSSES.queen.health - 1 },
       projectiles: [],
       events: [{ kind: 'coreHit', by: 'shot' }],
     });
     expect(hitBoss(arrived, [beamAtCore])).toMatchObject({
-      boss: { health: BOSSES.carrier.health - 8 },
+      boss: { health: BOSSES.queen.health - 8 },
       events: [{ kind: 'coreHit', by: 'beam' }],
     });
   });
@@ -34,14 +35,14 @@ describe('damage', () => {
     ['arc', 3],
   ] as const)('is, for %s, %i', (weapon, damage) => {
     const { boss, projectiles } = hitBoss(arrived, [{ ...shotAtCore, weapon }]);
-    expect(boss.health).toBe(BOSSES.carrier.health - damage);
+    expect(boss.health).toBe(BOSSES.queen.health - damage);
     expect(projectiles).toEqual([]);
   });
 
   it('is nothing when the hull stops the shot', () => {
-    const shotAtHull = shotWith({ x: arrived.x - CARRIER.hull[0].widthPx / 2, y: arrived.y + 80 });
+    const shotAtHull = shotWith({ x: arrived.x + body.offsetXPx - body.widthPx / 2, y: arrived.y + 80 });
     const result = hitBoss(arrived, [shotAtHull]);
-    expect(result.boss.health).toBe(BOSSES.carrier.health);
+    expect(result.boss.health).toBe(BOSSES.queen.health);
     expect(result.projectiles).toEqual([]);
     expect(result.events).toEqual([]);
   });
@@ -93,7 +94,6 @@ describe('half health', () => {
 /** Each with its core open. */
 const targets: readonly { boss: Boss; aimAbovePx: number }[] = [
   { boss: arrived, aimAbovePx: 0 },
-  { boss: atItsPlace(createBoss('queen')), aimAbovePx: 0 },
   {
     boss: { ...atItsPlace(createBoss('stinger')), act: { step: 'attacking', seconds: 0.25 } },
     aimAbovePx: 0,
@@ -147,15 +147,41 @@ describe.each(targets.map((target) => ({ ...target, kind: target.boss.kind })))(
   });
 });
 
+it.each(targets.map(({ boss }) => boss.kind))('a %s enters from the right without firing, then stops', (kind) => {
+  const { spawnXPx, holdXPx, arrivalSpeedPxPerSecond } = BOSSES[kind];
+  const start = createBoss(kind);
+  for (const { x, size } of [corePlace(start), ...bossHull(start)]) {
+    expect(x - size.widthPx / 2).toBeGreaterThan(FIELD.widthPx);
+  }
+  const steps = Math.ceil(((spawnXPx - holdXPx) / arrivalSpeedPxPerSecond) * 60);
+  const { path, volleys, shells, released, events } = followBoss(start, steps);
+  expect(path.at(-2)?.x).toBeGreaterThan(holdXPx);
+  expect(path.at(-1)).toEqual({ ...start, x: holdXPx });
+  expect([volleys, shells, released, events]).toEqual([[], [], [], []]);
+});
+
 describe('in a run', () => {
+  it('knows where the player is', () => {
+    const ram = atItsPlace(createBoss('ram'));
+    const heightAfter = (playerY: number): number => {
+      const start = createRun(1);
+      const run: Run = { ...start, player: { ...start.player, y: playerY }, phase: { kind: 'boss', boss: ram } };
+      const { phase } = runOf(playSteps(run, inputWith(), 20).state);
+      return phase.kind === 'boss' ? phase.boss.y : NaN;
+    };
+    expect(heightAfter(200)).toBeLessThan(ram.y);
+    expect(heightAfter(400)).toBeGreaterThan(ram.y);
+  });
+
   it('a seeker turns towards the core', () => {
     const run: Run = {
       ...createRun(1),
-      projectiles: [shotWith({ weapon: 'seeker', x: 300, y: core.y - 150 })],
+      // From above, her crown would stop it.
+      projectiles: [shotWith({ weapon: 'seeker', x: 300, y: core.y + 150 })],
       phase: { kind: 'boss', boss: arrived },
     };
     const { state } = playSteps(run, inputWith(), 90);
-    expect(runOf(state).phase).toMatchObject({ boss: { health: BOSSES.carrier.health - 2 } });
+    expect(runOf(state).phase).toMatchObject({ boss: { health: BOSSES.queen.health - 2 } });
   });
 
   const lastHit: Run = {

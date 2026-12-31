@@ -445,25 +445,6 @@ describe('drawScene', () => {
     expect(neighbour).not.toEqual(first);
     expect(below).not.toEqual(first);
   });
-
-  it('moves the wings and jaws of the carrier, and the damage on its wings', () => {
-    const carrierPosesAt = (seconds: number, health: number): Transform[] => {
-      const view = { ...createView(), seconds };
-      const phase = { kind: 'boss', boss: { ...createBoss('carrier'), health } } as const;
-      const poses = posesIn({ ...run, phase }, view);
-      return poses.slice(0, poses.length - posesIn(run, view).length);
-    };
-    const [restingWings, restingJaws] = carrierPosesAt(0, BOSSES.carrier.health);
-    const [wings, jaws, ...others] = carrierPosesAt(0.5, BOSSES.carrier.health);
-    expect(wings).not.toEqual(restingWings);
-    expect(jaws).not.toEqual(restingJaws);
-    expect(others).toEqual([]);
-
-    const [angryWings, angryJaws, ...damage] = carrierPosesAt(0.25, BOSSES.carrier.health / 2);
-    expect(angryWings).toEqual(wings);
-    expect(angryJaws).toEqual(jaws);
-    expect(damage).toEqual([wings]);
-  });
 });
 
 /** The poses of a boss, without those of the rest of the scene. */
@@ -485,7 +466,7 @@ function cracksIn(boss: Boss, cracks: string): number {
   return takeStrokedPaths().filter((path) => path.startsWith(cracks)).length;
 }
 
-it.each(['carrier', 'queen', 'stinger', 'reaper', 'coil'] as const)('the core of a %s is drawn where the rules have it', (kind) => {
+it.each(['queen', 'stinger', 'reaper', 'coil'] as const)('the core of a %s is drawn where the rules have it', (kind) => {
   const { context, takeShifts } = createRecorder();
   const phase = { kind: 'boss', boss: createBoss(kind) } as const;
   drawScene(context, { kind: 'playing', run: { ...createRun(1), phase } }, createView());
@@ -741,7 +722,7 @@ describe('the summary of a level', () => {
       destroyedCount: enemyCountAt(0) - 2,
       releasedCount: 0,
     },
-    phase: { kind: 'boss', boss: { ...createBoss('carrier'), health: 0 } },
+    phase: { kind: 'boss', boss: { ...createBoss('queen'), health: 0 } },
   };
   const { state: summary, events } = step({ kind: 'playing', run }, inputWith());
 
@@ -842,18 +823,17 @@ describe('the level on screen', () => {
     expect(textsBefore({ kind: 'boss' })).toContain('STINGER AHEAD');
   });
 
-  it('is always in the bar at the top, with the wave or the carrier', () => {
+  it('is always in the bar at the top, with the wave or the boss', () => {
     expect(textsBefore({ kind: 'wave', waveIndex: 2 })).toEqual(
       expect.arrayContaining(['LEVEL 2/5', 'WAVE 3/4']),
     );
-    const run: Run = { ...createRun(1, 4), phase: { kind: 'boss', boss: createBoss('carrier') } };
+    const run: Run = { ...createRun(1, 4), phase: { kind: 'boss', boss: createBoss('queen') } };
     for (const kind of ['playing', 'paused'] as const) {
       expect(textsIn({ kind, run })).toEqual(expect.arrayContaining(['LEVEL 5/5', 'BOSS']));
     }
   });
 
   it.each([
-    ['carrier', 'CARRIER'],
     ['queen', 'QUEEN'],
     ['stinger', 'STINGER'],
     ['ram', 'RAM'],

@@ -13,13 +13,13 @@ To add or change a dependency, use npm 10.9.4: `npx --yes npm@10.9.4 install <pa
 ## Structure
 
 - `src/game`: the rules. They are pure functions with no browser APIs, no clock and no `Math.random`. `step(state, input)` returns the next state and a list of events, and never changes its argument.
-- `src/game/levels.ts`: the five levels as data. Each has a place, four waves, a march speed and a boss. `bossAttack` is only for the carrier.
+- `src/game/levels.ts`: the five levels as data. Each has a place, four waves, a march speed and a boss.
 - `src/game/flight.ts`: the paths of flying groups, made of lines and arcs. A ship stores only how far along its path it is.
 - `src/game/formation.ts`: moves formations, divers, flying groups and turrets.
 - `src/game/solos.ts`: applies the rules of every other kind of enemy, from one file for each role: `swarm.ts`, `shooters.ts`, `defenders.ts`, `tricksters.ts` and `heavies.ts`. `courses.ts` holds the movement that they share. `act` is the step of an enemy's own cycle. Enemies in a formation use it only to attack.
 - `src/game/hazards.ts`: what enemies leave behind that bursts by itself. Mines are projectiles and not enemies, so no wave waits for them.
 - `src/game/defenders.ts`: `defenceOf` says whether an enemy can be hurt now. The rules for shots, the rules for touching the player and the simulated players all ask it.
-- `src/game/boss.ts`: what all bosses share: the way in, the health, the core and the hull, both of which are boxes. Only the ring of a coil is not, because its gap is an angle. `bossCore` gives nothing while the core is shut, and `bossTargets` gives whatever can be hurt. The attacks of each kind are in its own file: `carrier.ts`, `queen.ts`, `stinger.ts`, `ram.ts`, `reaper.ts` and `coil.ts`, with the drawings in files of the same names in `src/render`.
+- `src/game/boss.ts`: what all bosses share: the way in, the health, the core and the hull, both of which are boxes. Only the ring of a coil is not, because its gap is an angle. `bossCore` gives nothing while the core is shut, and `bossTargets` gives whatever can be hurt. The attacks of each kind are in its own file: `queen.ts`, `stinger.ts`, `ram.ts`, `reaper.ts` and `coil.ts`, with the drawings in files of the same names in `src/render`.
 - `src/game/summary.ts`: the bonuses at the end of a level. The rules add them and the renderer shows them, both from this one function.
 - `src/game/config.ts`: every other tuning number, with its unit in the name.
 - `src/audio`: the music and sound effects. `soundtrack.ts` chooses them from events and state, `jukebox.ts` makes every other decision, and only `webAudio.ts` uses Web Audio. Like the drawing, it never changes the game.

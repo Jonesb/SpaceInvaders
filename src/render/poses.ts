@@ -39,11 +39,6 @@ export type EnemyPose =
   | { readonly kind: 'diver'; readonly wings: PartPose; readonly antennae: PartPose }
   | { readonly kind: 'turret'; readonly barrel: PartPose };
 
-export interface CarrierPose {
-  readonly wings: PartPose;
-  readonly jaws: PartPose;
-}
-
 /** Twelve poses a second is the rhythm of hand-drawn animation. */
 const POSES_PER_SECOND = 12;
 const ROUNDING_POSES = 1e-6;
@@ -72,9 +67,7 @@ const SNIPER_LEGS_SCALE_Y = [1, 0.96, 0.92, 0.96];
 const DODGER_WINGS_SCALE_Y = [1, 0.97, 0.94, 0.97];
 const SNARE_LEGS_SHIFT_PX = [0, 2, 3, 2];
 const BULWARK_PLATE_SHIFT_X_PX = [0, -1.5, -3, -1.5];
-const CARRIER_WINGS_SCALE_Y = [1, 0.98, 0.95, 0.93, 0.93, 0.95, 0.98, 1];
 /** The jaws only ever open, because the core between them is the only target. */
-const CARRIER_JAWS_SCALE_Y = [1, 1, 1.05, 1.1, 1.1, 1.05];
 
 /** These two are reactions, so they never pass through the resting drawing. */
 const CHARGING_WINGS_SCALE_Y = [1.2, 1.1];
@@ -401,15 +394,6 @@ export function barrelDegrees(turret: Point, player: Point): number {
   const degrees = (Math.atan2(upPx, muzzle.x - player.x) * 180) / Math.PI;
   const stepped = Math.round(degrees / BARREL_STEP_DEGREES) * BARREL_STEP_DEGREES;
   return Math.max(BARREL_STEP_DEGREES, Math.min(180 - BARREL_STEP_DEGREES, stepped));
-}
-
-/** The carrier moves at half speed until it is angry. */
-export function carrierPose(frame: number, isAngry: boolean): CarrierPose {
-  const carrierFrame = isAngry ? frame : Math.floor(frame / 2);
-  return {
-    wings: { ...REST, scaleY: valueAt(CARRIER_WINGS_SCALE_Y, carrierFrame) },
-    jaws: { ...REST, scaleY: valueAt(CARRIER_JAWS_SCALE_Y, carrierFrame) },
-  };
 }
 
 const QUEEN_WINGS_SCALE_Y = [1, 0.9, 0.76, 0.9];

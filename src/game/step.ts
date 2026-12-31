@@ -290,7 +290,7 @@ function advancePhase(run: Run): PhaseUpdate {
         shells = [],
         released = [],
         events = [],
-      } = updateBoss(phase.boss, run.player, level.bossAttack);
+      } = updateBoss(phase.boss, run.player);
       const moved: Run = {
         ...run,
         seed: escorts.seed,

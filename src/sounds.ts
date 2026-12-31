@@ -52,7 +52,7 @@ const scenes: readonly Scene[] = [
       run: {
         ...run,
         player: { ...run.player, x: 400 },
-        phase: { kind: 'boss', boss: { ...createBoss('carrier'), x: BOSSES.carrier.holdXPx, y: 258, health: 1 } },
+        phase: { kind: 'boss', boss: { ...createBoss('queen'), x: BOSSES.queen.holdXPx, y: 258, health: 1 } },
       },
     },
     // Long enough for the explosion, the whole victory tune and the start of the calm one.

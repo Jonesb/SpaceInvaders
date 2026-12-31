@@ -62,7 +62,7 @@ function createFakeOutput(): FakeOutput {
 const title = createTitle(1);
 const run = createRun(1);
 const wave: GameState = { kind: 'playing', run };
-const boss: GameState = { kind: 'playing', run: { ...run, phase: { kind: 'boss', boss: createBoss('carrier') } } };
+const boss: GameState = { kind: 'playing', run: { ...run, phase: { kind: 'boss', boss: createBoss('queen') } } };
 const beforeBoss: GameState = {
   kind: 'playing',
   run: { ...run, phase: { kind: 'intermission', secondsLeft: 1, next: { kind: 'boss' } } },

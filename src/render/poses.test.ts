@@ -11,7 +11,6 @@ import {
   bombardierPose,
   broodPose,
   bulwarkPose,
-  carrierPose,
   chainPose,
   coilSpikesTurn,
   dodgerPose,
@@ -47,7 +46,7 @@ import {
 } from './poses';
 import type { EnemyPose, Flight, PartPose } from './poses';
 
-/** Long enough for every cycle, the calm carrier's jaws included, to come back to its start. */
+/** Long enough for every cycle to come back to its start. */
 const FRAMES = Array.from({ length: 48 }, (_, frame) => frame);
 
 /** Leaves out the parts of a pose that none of these ships use. */
@@ -105,8 +104,6 @@ describe('every ship animates in its own body', () => {
     ['turret barrel', 3, { x: -27, y: -5 }, (f: number) => turret(f).barrel],
     ['diver wings in formation', 4, { x: 10, y: -14 }, (f: number) => diver(f, false).wings],
     ['diver wings in a dive', 1.5, { x: 10, y: -14 }, (f: number) => diver(f, true).wings],
-    ['calm carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, false).wings],
-    ['angry carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, true).wings],
     ['queen wings', 25, { x: 60, y: -118 }, (f: number) => queenPose(SPITTING, f).wings],
     ['tail of a stinger', 4, { x: 48, y: -104 }, (f: number) => stingerPose(WAITING, 0, f).tail],
     ['legs of a ram', 5, { x: 27, y: 82 }, (f: number) => ramPose(LINING, 0, f).legs],
@@ -158,7 +155,6 @@ describe('every ship animates in its own body', () => {
     expect(chainPose(0)).toEqual({ jaws: REST, legs: REST });
     expect(nestPose(0, 0)).toEqual({ horns: REST, upperDoor: REST, hatch: 0 });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
-    expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
     expect(stingerPose(WAITING, 0, 0)).toEqual({ claw: REST, tail: REST, sting: REST, openness: 0 });
     expect(ramPose(LINING, 0, 0)).toEqual({ legs: REST, wingCase: REST, head: REST, openness: 0 });
     expect(queenPose(SPITTING, 0)).toEqual({ wings: REST, sting: REST, jaws: REST });
@@ -434,21 +430,6 @@ describe('a bulwark', () => {
     expect(liftAt(0.49)).toBeLessThan(5.5);
     expect(liftAt(0.51)).toBeGreaterThan(5.5);
     expect(bulwarkPose(1, 0).upperPlate.turnRadians).toBeCloseTo(0.3);
-  });
-});
-
-describe('the carrier', () => {
-  it('moves twice as fast once it is angry', () => {
-    for (const frame of FRAMES) {
-      expect(carrierPose(frame * 2, false)).toEqual(carrierPose(frame, true));
-      expect(carrierPose(frame * 2 + 1, false)).toEqual(carrierPose(frame, true));
-    }
-  });
-
-  it('never closes its jaws over the core', () => {
-    for (const frame of FRAMES) {
-      expect(carrierPose(frame, true).jaws.scaleY).toBeGreaterThanOrEqual(1);
-    }
   });
 });
 
