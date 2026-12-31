@@ -312,7 +312,7 @@ function dangerFrom(enemy: Enemy, movement: Point): Danger {
       turn: 'mite',
     };
   }
-  if (course.kind === 'lining' && act.step === 'warning') {
+  if (kind === 'needle' && act.step === 'warning') {
     return {
       ...danger,
       xPerStepPx: -NEEDLE.chargeSpeedPxPerSecond * STEP_SECONDS,

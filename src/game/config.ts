@@ -185,6 +185,10 @@ export const ENEMIES: Record<
   sniper: { health: 2, points: 300, size: { widthPx: 50, heightPx: 28 } },
   snare: { health: 2, points: 300, size: { widthPx: 40, heightPx: 36 } },
   nest: { health: 14, points: 1200, size: { widthPx: 84, heightPx: 76 } },
+  /** One link of it. */
+  chain: { health: 1, points: 100, size: { widthPx: 30, heightPx: 28 } },
+  /** One of the two. */
+  twin: { health: 4, points: 300, size: { widthPx: 44, heightPx: 32 } },
   mimic: { health: 2, points: 350, size: { widthPx: 40, heightPx: 38 } },
 };
 
@@ -515,6 +519,49 @@ export const LAUNCHED_DRONE = {
   /** It fires once, this long after its launch. */
   fireSeconds: 1.1,
   muzzleOffsetXPx: -20,
+} as const;
+
+export const CHAIN = {
+  count: 8,
+  /** How far apart the links enter. */
+  spacingXPx: 26,
+  /** How far behind its leader a link stays. */
+  followDistancePx: 25,
+  speedPxPerSecond: 95,
+  weaveSpeedPxPerSecond: 120,
+  /** How much of the way to its wanted vertical speed the head gets each second. */
+  turnSharePerSecond: 4,
+  /** The head starts to turn this far inside the limits, which is as much as it needs. */
+  turnRoomPx: 10,
+} as const;
+
+export const TWIN = {
+  /** The two sweep left and right around here. */
+  centreXPx: 670,
+  sweepXPx: 210,
+  sweepRadiansPerSecond: 0.75,
+  /** They start their sweep this far to the right, and catch up within a second. */
+  entryShiftXPx: 300,
+  entrySeconds: 1,
+  swayYPx: 50,
+  swayRadiansPerSecond: 0.9,
+  /** From the middle between them to each twin. It grows and shrinks by the next number. */
+  halfGapPx: 66,
+  halfGapChangePx: 20,
+  gapRadiansPerSecond: 1.3,
+  maxSpeedPxPerSecond: 420,
+  /** The arc runs between the tips of their antennae. */
+  antennaOffsetXPx: 2,
+  antennaOffsetYPx: 22,
+  /** The arc hurts a ship whose centre is closer to its line than this. */
+  arcReachPx: 16,
+  /** From the loss of its partner until the other twin charges. */
+  warningSeconds: 0.7,
+  /** How much of its warning is over when it comes back on the right. */
+  returnSeconds: 0.1,
+  chargeSpeedPxPerSecond: 340,
+  /** It leaves for good after the last one. */
+  chargeCount: 3,
 } as const;
 
 /** How large the explosion of a mine or a web is that the player shoots. */

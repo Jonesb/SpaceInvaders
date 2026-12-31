@@ -1,6 +1,7 @@
 import { BEAM, ENEMIES, PLAYER, SHOT_HAZARD_SIZE_PX, WEAPONS, WEB } from './config';
 import type { SizePx } from './config';
 import { defenceOf, returnedBullet } from './defenders';
+import { arcOf, isInArc } from './heavies';
 import { canBeHurt } from './player';
 import { isPlayerShot, projectileSize } from './projectiles';
 import { beamOf, isInBeam } from './shooters';
@@ -165,7 +166,10 @@ export function catchWebs(player: Player, projectiles: readonly Projectile[]): W
   };
 }
 
-/** True when a bullet, a mine, a shell, a beam or an enemy that isn't hidden touches a player who can be hurt. */
+/**
+ * True when a bullet, a mine, a shell, a beam, an arc or an enemy that isn't hidden touches a player who
+ * can be hurt.
+ */
 export function isPlayerHit(
   player: Player,
   enemies: readonly Enemy[],
@@ -175,8 +179,10 @@ export function isPlayerHit(
   return (
     enemies.some((enemy) => {
       const beam = beamOf(enemy);
+      const arc = arcOf(enemy, enemies);
       return (
         (beam !== undefined && isInBeam(player, beam)) ||
+        (arc !== undefined && isInArc(player, arc)) ||
         (defenceOf(enemy, enemies) !== 'hidden' &&
           overlaps(player, PLAYER.hitbox, enemy, ENEMIES[enemy.kind].size))
       );

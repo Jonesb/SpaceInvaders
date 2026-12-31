@@ -1,5 +1,7 @@
 import { FIELD, SNIPER } from '../game/config';
 import { wardenOf } from '../game/defenders';
+import { arcOf } from '../game/heavies';
+import type { Arc } from '../game/heavies';
 import { beamOf, lineOfFire } from '../game/shooters';
 import type { Ray } from '../game/shooters';
 import type { Enemy, Point } from '../game/types';
@@ -119,9 +121,15 @@ function strokeRay(context: CanvasRenderingContext2D, { x, y, angleRadians }: Ra
   );
 }
 
-/** The beams that cost a life, which go on top of the ships. */
-export function drawEnemyBeams(context: CanvasRenderingContext2D, enemies: readonly Enemy[]): void {
+/** The beams and arcs that cost a life, which go on top of the ships. */
+export function drawEnemyBeams(
+  context: CanvasRenderingContext2D,
+  enemies: readonly Enemy[],
+  seconds: number,
+): void {
   for (const enemy of enemies) {
+    const arc = arcOf(enemy, enemies);
+    if (arc !== undefined) drawArc(context, arc, poseFrame(seconds));
     const beam = beamOf(enemy);
     if (beam === undefined) continue;
     context.save();
@@ -136,4 +144,34 @@ export function drawEnemyBeams(context: CanvasRenderingContext2D, enemies: reado
     }
     context.restore();
   }
+}
+
+const ARC_SEGMENT_PX = 14;
+const ARC_JITTER_PX = 6;
+
+/** A bolt of lightning. Its corners jump about from pose to pose, but its ends and its colours don't. */
+function drawArc(context: CanvasRenderingContext2D, { from, to }: Arc, frame: number): void {
+  const lengthPx = Math.hypot(to.x - from.x, to.y - from.y);
+  const segments = Math.max(3, Math.round(lengthPx / ARC_SEGMENT_PX));
+  const corners = Array.from({ length: segments + 1 }, (_, i): Point => {
+    const isEnd = i === 0 || i === segments;
+    const jitterPx = isEnd ? 0 : Math.sin(i * 7.3 + frame * 2.1) * ARC_JITTER_PX;
+    const share = i / segments;
+    return { x: from.x + (to.x - from.x) * share + jitterPx, y: from.y + (to.y - from.y) * share };
+  });
+  context.save();
+  context.lineJoin = 'round';
+  for (const [lineWidthPx, colour] of [
+    [8, PALETTE.outline],
+    [4.5, PALETTE.bulletRing],
+    [2, PALETTE.bulletCore],
+  ] as const) {
+    context.lineWidth = lineWidthPx;
+    context.strokeStyle = colour;
+    context.beginPath();
+    context.moveTo(from.x, from.y);
+    for (const { x, y } of corners.slice(1)) context.lineTo(x, y);
+    context.stroke();
+  }
+  context.restore();
 }

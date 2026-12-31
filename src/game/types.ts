@@ -48,7 +48,9 @@ export type SoloKind =
   | 'sniper'
   | 'mender'
   | 'mimic'
-  | 'nest';
+  | 'nest'
+  | 'chain'
+  | 'twin';
 export type EnemyKind = RowKind | SoloKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
@@ -102,7 +104,7 @@ export type Course =
     }
   /** Stands on the ground and moves with it. */
   | { readonly kind: 'ground'; readonly fireCooldownSeconds: number }
-  /** Moves to the player's height, and holds still while it warns of its charge. */
+  /** Gets into place for a charge, and holds still while it warns of it. */
   | { readonly kind: 'lining'; readonly chargesLeft: number }
   /** Flies ahead, and turns for nothing. */
   | {
@@ -125,6 +127,18 @@ export type Course =
   | { readonly kind: 'crossing'; readonly centreYPx: number }
   /** Drifts to the left like a pickup, or holds still while it opens. */
   | { readonly kind: 'drifting' }
+  /** One link of a chain. The first of them weaves, and each of the others follows the one before it. */
+  | {
+      readonly kind: 'linked';
+      /** The link that it follows. Nothing for the head. */
+      readonly leaderId: number | undefined;
+      /** The way that the chain weaves now. */
+      readonly direction: VerticalDirection;
+      /** Of the head. It takes a moment to turn round. */
+      readonly velocityYPxPerSecond: number;
+    }
+  /** Sweeps the field together with a partner. Row 0 is the upper one of the two. */
+  | { readonly kind: 'paired'; readonly partnerId: number; readonly centreYPx: number }
   /** Has left a nest, and weaves to the left. */
   | {
       readonly kind: 'launched';

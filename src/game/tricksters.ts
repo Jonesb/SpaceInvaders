@@ -1,7 +1,7 @@
 import { DODGER, ENEMIES, MIMIC, PHANTOM, PICKUP, SNARE, SOLO, STEP_SECONDS } from './config';
-import { flyStraight, hold } from './courses';
+import { chargeAt, flyStraight, hold } from './courses';
 import { spitWeb } from './hazards';
-import { aimedBullet, projectileSize, velocityAtAngle } from './projectiles';
+import { aimedBullet, projectileSize } from './projectiles';
 import { nextRandom } from './rng';
 import type { EnemyScene, EnemyUpdate } from './solos';
 import { countUp, hasCrossed, intervalsIn, tickAct } from './timers';
@@ -192,17 +192,8 @@ export function moveMimic(mimic: Enemy, { player, seed }: EnemyScene): EnemyUpda
   if (mimic.act.step === 'warning') {
     const act = tickAct(mimic.act, MIMIC.warningSeconds, 'attacking');
     if (act.step === 'warning') return { enemy: { ...mimic, act }, seed };
-    const angle = Math.atan2(player.y - y, player.x - x);
     return {
-      enemy: {
-        ...mimic,
-        act,
-        course: {
-          kind: 'straight',
-          ...velocityAtAngle(angle, MIMIC.lungeSpeedPxPerSecond),
-          chargesLeft: 0,
-        },
-      },
+      enemy: { ...mimic, act, course: chargeAt(mimic, player, MIMIC.lungeSpeedPxPerSecond, 0) },
       events: [{ kind: 'enemyCharged', x, y }],
       seed,
     };

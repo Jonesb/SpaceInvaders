@@ -1,4 +1,5 @@
 import {
+  CHAIN,
   CYCLE_TURNS,
   DIVE,
   DODGER,
@@ -19,6 +20,7 @@ import {
   WARDEN,
 } from './config';
 import { flightAt } from './flight';
+import { placeInSweep } from './heavies';
 import type {
   Act,
   Course,
@@ -42,7 +44,10 @@ export interface FlightGroup {
   readonly delaySeconds: number;
 }
 
-/** An enemy that enters on its own and then follows the rules of its kind. Mites come as a cloud. */
+/**
+ * An enemy that enters on its own and then follows the rules of its kind. Mites come as a cloud, links as
+ * a chain and twins as a pair.
+ */
 export interface SoloGroup {
   readonly kind: SoloKind;
   /** From the start of the wave until it enters. */
@@ -113,11 +118,13 @@ export function createWave({
     .filter(({ kind }) => kind === 'warden')
     .reduce<readonly Enemy[]>(linkToWarden, ships);
   const firstWaitingId = rows.length * columnCount;
-  const waiting = [
-    ...flights.flatMap(createFlight),
-    ...turretDelaysSeconds.map(createTurret),
-    ...solos.flatMap(createSolo),
-  ].map((enemy, i): Enemy => ({ ...enemy, id: firstWaitingId + i }));
+  const others = [...flights.flatMap(createFlight), ...turretDelaysSeconds.map(createTurret)].map(
+    (enemy, i): Enemy => ({ ...enemy, id: firstWaitingId + i }),
+  );
+  const waiting = solos.reduce<readonly Enemy[]>(
+    (before, solo) => [...before, ...createSolo(solo, firstWaitingId + before.length)],
+    others,
+  );
 
   return {
     enemies,
@@ -174,22 +181,50 @@ function createTurret(delaySeconds: number): Omit<Enemy, 'id'> {
   };
 }
 
-function createSolo({ kind, delaySeconds, yPx }: SoloGroup): Omit<Enemy, 'id'>[] {
-  // A snare comes down from the top, and everything else comes in from the right.
-  const from = kind === 'snare' ? { x: SNARE.holdXPx, y: SNARE.enterYPx } : { x: SOLO.enterXPx, y: yPx };
-  return Array.from({ length: kind === 'mite' ? MITE_CLOUD.count : 1 }, (_, slot) => ({
+/** Takes the first id that is free, because the enemies of some groups refer to each other. */
+function createSolo({ kind, delaySeconds, yPx }: SoloGroup, firstId: number): Enemy[] {
+  return Array.from({ length: groupSize(kind) }, (_, slot) => ({
+    id: firstId + slot,
     kind,
-    x: from.x + slot * MITE_CLOUD.spacingXPx,
-    y: from.y,
-    row: 0,
+    ...entryPoint(kind, slot, yPx),
+    row: kind === 'twin' ? slot : 0,
     health: ENEMIES[kind].health,
-    course: firstCourse(kind, slot, yPx),
+    course: firstCourse(kind, slot, yPx, firstId),
     act: { step: 'waiting', seconds: 0 - delaySeconds },
     wardenId: undefined,
   }));
 }
 
-function firstCourse(kind: SoloKind, slot: number, yPx: number): Course {
+function groupSize(kind: SoloKind): number {
+  switch (kind) {
+    case 'mite':
+      return MITE_CLOUD.count;
+    case 'chain':
+      return CHAIN.count;
+    case 'twin':
+      return 2;
+    default:
+      return 1;
+  }
+}
+
+/** A snare comes down from the top, and everything else comes in from the right. */
+function entryPoint(kind: SoloKind, slot: number, yPx: number): Point {
+  switch (kind) {
+    case 'snare':
+      return { x: SNARE.holdXPx, y: SNARE.enterYPx };
+    case 'mite':
+      return { x: SOLO.enterXPx + slot * MITE_CLOUD.spacingXPx, y: yPx };
+    case 'chain':
+      return { x: SOLO.enterXPx + slot * CHAIN.spacingXPx, y: yPx };
+    case 'twin':
+      return { x: SOLO.enterXPx, y: placeInSweep(slot, yPx, 0).y };
+    default:
+      return { x: SOLO.enterXPx, y: yPx };
+  }
+}
+
+function firstCourse(kind: SoloKind, slot: number, yPx: number, firstId: number): Course {
   switch (kind) {
     case 'needle':
       return { kind: 'lining', chargesLeft: NEEDLE.chargeCount };
@@ -220,6 +255,15 @@ function firstCourse(kind: SoloKind, slot: number, yPx: number): Course {
       );
     case 'nest':
       return holdingAt({ x: NEST.holdXPx, y: yPx }, { kind: 'drift', direction: 1 });
+    case 'chain':
+      return {
+        kind: 'linked',
+        leaderId: slot === 0 ? undefined : firstId + slot - 1,
+        direction: 1,
+        velocityYPxPerSecond: 0,
+      };
+    case 'twin':
+      return { kind: 'paired', partnerId: firstId + 1 - slot, centreYPx: yPx };
     case 'layer':
       return { kind: 'crossing', centreYPx: yPx };
     case 'mimic':

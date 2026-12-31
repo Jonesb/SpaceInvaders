@@ -9,7 +9,7 @@ import {
   SOLO,
   STEP_SECONDS,
 } from './config';
-import { flyStraight, moveTowards } from './courses';
+import { chargeAt, flyStraight, moveTowards } from './courses';
 import type { CourseOf } from './courses';
 import { droneBullet, velocityAtAngle } from './projectiles';
 import type { Velocity } from './projectiles';
@@ -117,30 +117,17 @@ export function moveMite(mite: Enemy, scene: EnemyScene): EnemyUpdate {
 /** Keeps to its place in the cloud. When its turn comes, it leaves for where the player is then. */
 function circle(
   mite: Enemy,
-  course: CourseOf<'circling'>,
+  circling: CourseOf<'circling'>,
   { player, seed }: EnemyScene,
 ): EnemyUpdate {
-  const peelSeconds = MITE_CLOUD.peelSeconds + course.slot * MITE_CLOUD.peelGapSeconds;
+  const peelSeconds = MITE_CLOUD.peelSeconds + circling.slot * MITE_CLOUD.peelGapSeconds;
   const act = tickAct(mite.act, peelSeconds, 'attacking');
   const isLeaving = act.step === 'attacking';
-  const place = placeInCloud(course, isLeaving ? peelSeconds : act.seconds);
+  const place = placeInCloud(circling, isLeaving ? peelSeconds : act.seconds);
   const { x, y } = moveTowards(mite, place, MITE_CLOUD.followSpeedPxPerSecond);
   if (!isLeaving) return { enemy: { ...mite, x, y, act }, seed };
-  const angle = Math.atan2(player.y - y, player.x - x);
-  return {
-    enemy: {
-      ...mite,
-      x,
-      y,
-      act,
-      course: {
-        kind: 'straight',
-        ...velocityAtAngle(angle, MITE_CLOUD.peelSpeedPxPerSecond),
-        chargesLeft: 0,
-      },
-    },
-    seed,
-  };
+  const course = chargeAt({ x, y }, player, MITE_CLOUD.peelSpeedPxPerSecond, 0);
+  return { enemy: { ...mite, x, y, act, course }, seed };
 }
 
 function placeInCloud({ slot, cloudYPx }: CourseOf<'circling'>, seconds: number): Point {

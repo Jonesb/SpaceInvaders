@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bossCore, createBoss } from './boss';
 import { BOSS, FIELD, WEAPONS } from './config';
 import { defenceOf } from './defenders';
+import { isHead } from './heavies';
 import { LEVELS, waveAt } from './levels';
 import { nextRandom } from './rng';
 import { createRun, createTitle, pause, step } from './step';
@@ -550,6 +551,25 @@ describe('determinism', () => {
     const isDroneOut = (state: GameState): boolean =>
       state.kind === 'playing' && state.run.enemies.some(({ course }) => course.kind === 'launched');
     expect(states.some(isDroneOut)).toBe(true);
+  });
+
+  it('holds for chains that split, and for twins and the one that is left', () => {
+    const { states } = playWave(
+      {
+        solos: [
+          // Two pairs, because the random shots can destroy both twins of a pair at once.
+          ...[180, 380].map((yPx, i) => ({ kind: 'twin', delaySeconds: i * 2, yPx }) as const),
+          ...[120, 270, 420].map((yPx, i) => ({ kind: 'chain', delaySeconds: i, yPx }) as const),
+        ],
+      },
+      1500,
+    );
+    const enemies = states.flatMap((state) => (state.kind === 'playing' ? [state.run.enemies] : []));
+    // Each of the three starts with one head.
+    const headCounts = enemies.map((all) => all.filter((enemy) => enemy.kind === 'chain' && isHead(enemy, all)).length);
+    expect(Math.max(...headCounts)).toBeGreaterThan(3);
+    const twinCourses = enemies.flat().flatMap(({ kind, course }) => (kind === 'twin' ? [course.kind] : []));
+    expect(twinCourses).toEqual(expect.arrayContaining(['paired', 'lining', 'straight']));
   });
 
   it('holds across a summary and into a level with flying ships and turrets', () => {

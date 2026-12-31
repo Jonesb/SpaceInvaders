@@ -292,6 +292,24 @@ export function nestPose(
   };
 }
 
+const CHAIN_JAWS_SCALE_Y = [1, 0.9, 0.8, 0.9];
+const CHAIN_LEGS_SKEW_X = [0, 0.25, 0, -0.25];
+
+/** The jaws belong to the head of a chain, and the legs to every other link. */
+export function chainPose(frame: number): { readonly jaws: PartPose; readonly legs: PartPose } {
+  return {
+    jaws: { ...REST, scaleY: valueAt(CHAIN_JAWS_SCALE_Y, frame) },
+    legs: { ...REST, skewX: valueAt(CHAIN_LEGS_SKEW_X, frame) },
+  };
+}
+
+const TWIN_SPARK_RADIUS_PX = [4, 5.5, 4.5, 6];
+
+/** The size of the spark on the antenna of a twin, where the arc starts. */
+export function twinSparkRadiusPx(frame: number): number {
+  return valueAt(TWIN_SPARK_RADIUS_PX, frame);
+}
+
 const MIMIC_BLINK_CYCLE_FRAMES = 30;
 const MIMIC_BLINK_FRAMES = 4;
 

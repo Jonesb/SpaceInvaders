@@ -1,4 +1,5 @@
 import { ENEMIES, FIELD, HOLDING, STEP_SECONDS } from './config';
+import { velocityAtAngle } from './projectiles';
 import { countUp } from './timers';
 import type { Course, Enemy, Point, VerticalDirection } from './types';
 
@@ -42,6 +43,17 @@ export function hold(ship: Enemy, course: CourseOf<'holding'>, speedPxPerSecond:
 
 export function startLeaving(ship: Enemy): Enemy {
   return { ...ship, course: { kind: 'leaving' }, act: { step: 'waiting', seconds: 0 } };
+}
+
+/** A charge at where the target is now. */
+export function chargeAt(
+  from: Point,
+  target: Point,
+  speedPxPerSecond: number,
+  chargesLeft: number,
+): Course {
+  const angle = Math.atan2(target.y - from.y, target.x - from.x);
+  return { kind: 'straight', ...velocityAtAngle(angle, speedPxPerSecond), chargesLeft };
 }
 
 /** Flies on in a straight line. Returns nothing once the ship has left, which it can do at any edge. */

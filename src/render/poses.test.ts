@@ -11,6 +11,7 @@ import {
   broodPose,
   bulwarkPose,
   carrierPose,
+  chainPose,
   dodgerPose,
   enemyPose,
   glintShiftPx,
@@ -33,6 +34,7 @@ import {
   skipperPose,
   snareLegShiftsPx,
   sniperPose,
+  twinSparkRadiusPx,
   wardenPose,
   warningBeat,
   webPose,
@@ -108,6 +110,8 @@ describe('every ship animates in its own body', () => {
     ['warden prongs', 1, { x: -24, y: -20 }, (f: number) => wardenPose(f).prongs],
     ['mender wings', 1, { x: 12, y: -25 }, (f: number) => menderPose(f).wings],
     ['nest horns', 3, { x: -12, y: -50 }, (f: number) => nestPose(0, f).horns],
+    ['jaws of a chain', 2.5, { x: -14, y: -15 }, (f: number) => chainPose(f).jaws],
+    ['legs of a chain', 3, { x: -10, y: -19 }, (f: number) => chainPose(f).legs],
     ['dodger wings', 1, { x: 20, y: -24 }, (f: number) => dodgerPose(f).wings],
     ['bombardier legs', 3, { x: 0, y: 22 }, (f: number) => bombardierPose(WAITING, f).legs],
     ['bombardier body', 1, { x: 24, y: 0 }, (f: number) => bombardierPose(WAITING, f).body],
@@ -140,6 +144,7 @@ describe('every ship animates in its own body', () => {
     expect(sniperPose(WAITING, 0)).toEqual({ legs: REST, barrel: REST });
     expect(webPose(0)).toEqual({ threads: REST });
     expect(phantomPose(0)).toEqual({ wings: REST });
+    expect(chainPose(0)).toEqual({ jaws: REST, legs: REST });
     expect(nestPose(0, 0)).toEqual({ horns: REST, upperDoor: REST, hatch: 0 });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
     expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
@@ -380,6 +385,10 @@ describe('a mirror', () => {
   it('sends a glint along its shell every 2 s', () => {
     expect([glintShiftPx(0), glintShiftPx(23), glintShiftPx(24)]).toEqual([0, expect.closeTo(55.2), 0]);
   });
+});
+
+it('the spark of a twin grows and shrinks', () => {
+  expect([0, 1, 2, 3, 4].map(twinSparkRadiusPx)).toEqual([4, 5.5, 4.5, 6, 4]);
 });
 
 it('a nest swings the doors of its hatch apart in three steps', () => {

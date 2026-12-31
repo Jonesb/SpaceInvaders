@@ -100,6 +100,30 @@ describe('a mite in the solos of a wave', () => {
   });
 });
 
+it('a chain and twins in the solos of a wave know each other by the ids that they get', () => {
+  const { waiting, nextEnemyId } = createWave({
+    rows: [['drone', 'drone', 'drone', 'drone']],
+    flights: [{ path: 'loop', isMirrored: false, kinds: ['drone', 'drone'], delaySeconds: 0 }],
+    turretDelaysSeconds: [1],
+    solos: [
+      { kind: 'chain', delaySeconds: 5, yPx: 200 },
+      { kind: 'twin', delaySeconds: 4, yPx: 272 },
+    ],
+    fireIntervalSeconds: 1,
+  });
+  const [chain, twins] = [waiting.slice(3, 11), waiting.slice(11)];
+  expect(chain.map(({ id, x }) => [id, x])).toEqual(
+    Array.from({ length: 8 }, (_, slot) => [7 + slot, 1020 + slot * 26]),
+  );
+  expect(chain[0]).toMatchObject({ kind: 'chain', y: 200, course: { leaderId: undefined } });
+  expect(chain[7]).toMatchObject({ course: { leaderId: 13 }, act: { seconds: -5 } });
+  expect(twins).toMatchObject([
+    { id: 15, kind: 'twin', x: 1020, y: 206, row: 0, course: { kind: 'paired', partnerId: 16 } },
+    { id: 16, kind: 'twin', x: 1020, y: 338, row: 1, course: { kind: 'paired', partnerId: 15 } },
+  ]);
+  expect(nextEnemyId).toBe(17);
+});
+
 it('a snare in the solos of a wave starts out of sight above the place where it will hang', () => {
   const { waiting } = createWave({
     rows: [],

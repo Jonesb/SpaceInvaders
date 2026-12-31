@@ -85,7 +85,9 @@ export function bulletAt(x: number, y: number): Bullet {
 }
 
 /** What the rules of a kind can look at, with nothing in it but the player. */
-export function enemySceneWith(changes: Partial<EnemyScene> = {}): EnemyScene {
+export function enemySceneWith(
+  changes: Partial<Omit<EnemyScene, 'moved'>> = {},
+): Omit<EnemyScene, 'moved'> {
   return { player: { x: 140, y: 288 }, shots: [], enemies: [], waiting: [], seed: 1, ...changes };
 }
 

@@ -145,7 +145,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   drawLinks(context, run.enemies, seconds);
   for (const enemy of run.enemies) {
     drawAt(context, enemy.x, enemy.y, () => {
-      drawEnemyShip(context, enemy, seconds, run.player);
+      drawEnemyShip(context, enemy, seconds, run);
     });
   }
   for (const pickup of run.pickups) {
@@ -157,7 +157,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   drawPlayer(context, run.player, view);
   drawParticles(context, effects.particles);
   // Whatever hurts goes on top of everything that moves, because the player has to see it.
-  drawEnemyBeams(context, run.enemies);
+  drawEnemyBeams(context, run.enemies, seconds);
   for (const projectile of run.projectiles) {
     if (isPlayerShot(projectile)) continue;
     drawAt(context, projectile.x, projectile.y, () => {

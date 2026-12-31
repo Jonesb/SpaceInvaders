@@ -1,9 +1,10 @@
 import { NEST } from '../game/config';
 import { openness } from '../game/defenders';
-import type { Act } from '../game/types';
+import { headingOfLink, isHead } from '../game/heavies';
+import type { Act, Enemy } from '../game/types';
 import { PALETTE } from './palette';
-import { nestPose, warningBeat } from './poses';
-import { AMBER, drawEye, drawPart, panelLines, VIOLET } from './shipParts';
+import { chainPose, nestPose, twinSparkRadiusPx, warningBeat } from './poses';
+import { AMBER, drawEye, drawFlame, drawPart, panelLines, PLUM, VIOLET } from './shipParts';
 import { drawCel, fillCircle, offsetCelShape, symmetric } from './shapes';
 import type { CelShape } from './shapes';
 
@@ -58,4 +59,93 @@ export function drawNest(context: CanvasRenderingContext2D, act: Act, frame: num
   }
   drawEye(context, -2, -9, 4);
   drawEye(context, -2, 9, 4);
+}
+
+/** A millipede. Its head has long jaws, and every other link has four short legs. */
+const CHAIN = {
+  jaws: offsetCelShape(
+    symmetric('M-10 -6 L-14 -15 L-27 -13 L-30 -5 L-23 -8 L-16 -8 L-15 -3 Z'),
+    AMBER,
+    [],
+    3,
+    2,
+  ),
+  head: offsetCelShape(
+    'M-17 0 L-9 -12 L8 -13 L15 0 L8 13 L-9 12 Z',
+    PLUM,
+    [panelLines('M4 -13 L4 13')],
+    6,
+    2.5,
+  ),
+  legs: offsetCelShape(
+    symmetric('M-6 -10 L-10 -19 L-4 -19 L1 -10 Z M5 -10 L6 -18 L11 -16 L10 -8 Z'),
+    AMBER,
+    [],
+    3,
+    2,
+  ),
+  link: offsetCelShape(
+    'M-13 -9 L7 -12 L14 0 L7 12 L-13 9 L-8 0 Z',
+    VIOLET,
+    [panelLines('M2 -12 L7 0 L2 12')],
+    6,
+    2.5,
+  ),
+} satisfies Record<string, CelShape>;
+
+/** Turns with the chain, so call it inside `drawAt`. */
+export function drawLink(
+  context: CanvasRenderingContext2D,
+  link: Enemy,
+  enemies: readonly Enemy[],
+  frame: number,
+): void {
+  const { jaws, legs } = chainPose(frame);
+  // The drawings face left, which is a heading of 180 degrees.
+  context.rotate(headingOfLink(link, enemies) - Math.PI);
+  if (isHead(link, enemies)) {
+    drawPart(context, CHAIN.jaws, jaws);
+    drawCel(context, CHAIN.head, 2);
+    drawEye(context, -6, -5, 3);
+    drawEye(context, -6, 5, 3);
+    return;
+  }
+  drawPart(context, CHAIN.legs, legs);
+  drawCel(context, CHAIN.link, 2);
+  fillCircle(context, -1, 0, 3.6, PALETTE.outline);
+  fillCircle(context, -1, 0, 2.6, PALETTE.amberLight);
+}
+
+/** A weevil with one antenna. This is the upper of the two, whose antenna points down. */
+const TWIN = {
+  antenna: offsetCelShape(
+    'M-7 5 L-3 21 L6 21 L9 4 Z',
+    AMBER,
+    [panelLines('M-5 11 L8 11 M-4 16 L7 16')],
+    3,
+    2,
+  ),
+  body: offsetCelShape(
+    'M-24 0 C-17 -17 11 -20 25 -8 L18 -4 L22 5 L10 8 L-13 7 Z',
+    VIOLET,
+    [panelLines('M8 -16 L12 8 M-9 -13 L-6 7')],
+    7,
+    3,
+  ),
+} satisfies Record<string, CelShape>;
+
+/** Its spark goes out with its partner, and then it is all flame and a wider eye. */
+export function drawTwin(
+  context: CanvasRenderingContext2D,
+  { row, course }: Enemy,
+  frame: number,
+): void {
+  const isAlone = course.kind === 'lining' || course.kind === 'straight';
+  // The lower twin is the upper one upside down.
+  context.scale(1, row === 0 ? 1 : -1);
+  if (isAlone) drawFlame(context, 22, 14, frame);
+  drawCel(context, TWIN.antenna, 2);
+  drawCel(context, TWIN.body, 2);
+  if (!isAlone) fillCircle(context, 1.5, 22, twinSparkRadiusPx(frame), PALETTE.bulletCore);
+  drawEye(context, -10, -2, isAlone ? 5 : 3.8);
 }

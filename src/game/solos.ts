@@ -1,6 +1,6 @@
 import { leave } from './courses';
 import { fireBulwark, moveMender, turnMirror } from './defenders';
-import { moveLaunchedDrone, moveNest } from './heavies';
+import { moveLaunchedDrone, moveLink, moveNest, moveTwin } from './heavies';
 import { fireBombardier, fireLobber, moveLayer, movePinwheel, moveSniper } from './shooters';
 import { moveMite, moveNeedle, moveSkipper } from './swarm';
 import { countUp } from './timers';
@@ -14,6 +14,8 @@ export interface EnemyScene {
   readonly shots: readonly (Shot | Beam)[];
   /** Every enemy on the field, as it was at the start of the step. */
   readonly enemies: readonly Enemy[];
+  /** The enemies that have already moved in this step. */
+  readonly moved: readonly Enemy[];
   /** The enemies that still have to enter. */
   readonly waiting: readonly Enemy[];
   readonly seed: number;
@@ -59,6 +61,8 @@ export function movesAlone({ course }: Enemy): boolean {
     case 'jumping':
     case 'crossing':
     case 'drifting':
+    case 'linked':
+    case 'paired':
     case 'launched':
     case 'holding':
     case 'leaving':
@@ -72,7 +76,10 @@ export function waitToEnter(enemy: Enemy): Enemy {
 }
 
 /** Applies the rules of each enemy's kind for one step, one enemy after another. */
-export function updateByKind(enemies: readonly Enemy[], scene: EnemyScene): GroupUpdate {
+export function updateByKind(
+  enemies: readonly Enemy[],
+  scene: Omit<EnemyScene, 'moved'>,
+): GroupUpdate {
   let { seed } = scene;
   const remaining: Enemy[] = [];
   const bullets: Bullet[] = [];
@@ -81,7 +88,7 @@ export function updateByKind(enemies: readonly Enemy[], scene: EnemyScene): Grou
   const healedIds: number[] = [];
   const released: Omit<Enemy, 'id'>[] = [];
   for (const enemy of enemies) {
-    const update = updateOne(enemy, { ...scene, seed });
+    const update = updateOne(enemy, { ...scene, moved: remaining, seed });
     if (update.enemy !== undefined) remaining.push(update.enemy);
     bullets.push(...(update.bullets ?? []));
     hazards.push(...(update.hazards ?? []));
@@ -119,6 +126,10 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return moveMimic(enemy, scene);
     case 'nest':
       return moveNest(enemy, scene);
+    case 'chain':
+      return moveLink(enemy, scene);
+    case 'twin':
+      return moveTwin(enemy, scene);
     case 'sniper':
       return moveSniper(enemy, scene);
     case 'lobber':

@@ -1,7 +1,7 @@
 import { flightAt } from '../game/flight';
-import type { Enemy, FlightKind, Point } from '../game/types';
+import type { Enemy, FlightKind, Point, Run } from '../game/types';
 import { drawBulwark, drawMender, drawMirror, drawWarden } from './defenders';
-import { drawNest } from './heavies';
+import { drawLink, drawNest, drawTwin } from './heavies';
 import { PALETTE } from './palette';
 import { barrelDegrees, enemyPose, playerPose, poseFrame } from './poses';
 import { AMBER, drawEye, drawPart, PLUM, VIOLET } from './shipParts';
@@ -234,12 +234,15 @@ export function drawPlayerShip(
   drawPart(context, PLAYER.lowerWing, pose.lowerWing);
 }
 
-/** Turns the drawing of a flying ship or a sniper, so call it inside `drawAt`. Turrets point at the player. */
+/**
+ * Turns the drawing of a flying ship, a link or a sniper, so call it inside `drawAt`. Turrets point at the
+ * player, and links at the one before them.
+ */
 export function drawEnemyShip(
   context: CanvasRenderingContext2D,
   enemy: Enemy,
   seconds: number,
-  player: Point,
+  { player, enemies }: Pick<Run, 'player' | 'enemies'>,
 ): void {
   if (enemy.course.kind === 'flying') {
     const { path, isMirrored, distancePx } = enemy.course;
@@ -290,6 +293,12 @@ export function drawEnemyShip(
       return;
     case 'nest':
       drawNest(context, enemy.act, frame);
+      return;
+    case 'chain':
+      drawLink(context, enemy, enemies, frame);
+      return;
+    case 'twin':
+      drawTwin(context, enemy, frame);
       return;
     case 'sniper':
       drawSniper(context, enemy, frame);

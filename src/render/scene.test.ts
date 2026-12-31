@@ -4,7 +4,7 @@ import { BOSS } from '../game/config';
 import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
-import type { Act, GameState, Input, NextPhase, Run } from '../game/types';
+import type { Act, Course, Enemy, GameState, Input, NextPhase, Run } from '../game/types';
 import { PALETTE } from './palette';
 import type { View } from './scene';
 import { createRecorder, FakePath2D } from './testHelpers';
@@ -248,6 +248,66 @@ describe('drawScene', () => {
     const open = doorsAt({ step: 'attacking', seconds: 1 });
     expect(shut.map((pose) => pose.at(-1))).toEqual([0, 0]);
     expect(open.map((pose) => pose.at(-1))).toEqual([-13, -13]);
+  });
+
+  describe('a chain', () => {
+    const linkAt = (id: number, x: number, y: number, leaderId?: number): Enemy =>
+      enemyWith({
+        id,
+        kind: 'chain',
+        x,
+        y,
+        course: { kind: 'linked', leaderId, direction: 1, velocityYPxPerSecond: 95 },
+      });
+
+    it('turns each link towards the one before it, and the head along its way', () => {
+      const links = [linkAt(4, 600, 200), linkAt(5, 600, 225, 4)];
+      const [head, follower] = enemyRotationsIn({ ...run, enemies: links });
+      // The drawings face left. The head flies down to the left, and the other points straight up.
+      expect(head).toBeCloseTo(-Math.PI / 4);
+      expect(Math.sin(follower ?? NaN)).toBeCloseTo(1);
+    });
+
+    it('draws a link as a head once its leader is gone', () => {
+      const eyesIn = (enemies: readonly Enemy[]): number => {
+        const { context, takeFillColours } = createRecorder();
+        drawScene(context, { kind: 'playing', run: { ...run, enemies } }, createView());
+        return takeFillColours().filter((colour) => colour === PALETTE.coral).length;
+      };
+      const [head, second] = [linkAt(4, 600, 200), linkAt(5, 625, 200, 4)];
+      expect(eyesIn([head, second])).toBe(eyesIn([]) + 2);
+      expect(eyesIn([second])).toBe(eyesIn([]) + 2);
+    });
+  });
+
+  describe('the twins', () => {
+    const twinAt = (id: number, y: number, course: Course): Enemy =>
+      enemyWith({ id, kind: 'twin', x: 598, y, row: id, course });
+    const upper = twinAt(0, 128, { kind: 'paired', partnerId: 1, centreYPx: 200 });
+    const lower = twinAt(1, 272, { kind: 'paired', partnerId: 0, centreYPx: 200 });
+
+    const arcColoursIn = (enemies: readonly Enemy[]): unknown[] => {
+      const { context, takeLineColours } = createRecorder();
+      drawScene(context, { kind: 'playing', run: { ...run, enemies } }, createView());
+      return takeLineColours([600, 150]);
+    };
+
+    it('are joined by an arc in the colours of a bullet, until one is gone', () => {
+      const colours = [PALETTE.outline, PALETTE.bulletRing, PALETTE.bulletCore];
+      expect(arcColoursIn([upper, lower])).toEqual(colours);
+      expect(arcColoursIn([upper])).toEqual([]);
+      expect(linesIn({ ...run, enemies: [upper, lower] }).some(([, to]) => String(to) === '600,250')).toBe(true);
+    });
+
+    it('show a flame only once they are alone', () => {
+      const flamesIn = (enemies: readonly Enemy[]): number[] => {
+        const { context, takeFilledTips } = createRecorder();
+        drawScene(context, { kind: 'playing', run: { ...run, enemies } }, createView());
+        return takeFilledTips(PALETTE.plumLight);
+      };
+      expect(flamesIn([upper, lower])).toEqual([]);
+      expect(flamesIn([twinAt(1, 272, { kind: 'lining', chargesLeft: 3 })])).toEqual([-3, 0, 3]);
+    });
   });
 
   describe('a mimic', () => {
