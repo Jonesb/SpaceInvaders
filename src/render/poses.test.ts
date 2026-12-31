@@ -13,6 +13,7 @@ import {
   bulwarkPose,
   carrierPose,
   chainPose,
+  coilSpikesTurn,
   dodgerPose,
   enemyPose,
   glintShiftPx,
@@ -527,4 +528,9 @@ describe('an arm of a reaper', () => {
     const idle = FRAMES.map((frame) => reaperArmTurn(reaper, 'lower', frame));
     expect([Math.min(...idle), Math.max(...idle)]).toEqual([0, 0.06]);
   });
+});
+
+it('the spikes of a coil turn by 7.5 degrees every two poses', () => {
+  const degrees = [0, 1, 2, 3, 4].map((frame) => (coilSpikesTurn(frame) * 180) / Math.PI);
+  expect(degrees.map((turn) => turn.toFixed(1))).toEqual(['0.0', '0.0', '7.5', '7.5', '15.0']);
 });

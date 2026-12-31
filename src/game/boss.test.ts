@@ -104,6 +104,8 @@ const targets: readonly { boss: Boss; aimAbovePx: number }[] = [
     boss: { ...atItsPlace(createBoss('reaper')), armHealth: { upper: 0, lower: 25 } },
     aimAbovePx: 0,
   },
+  // The gap in its ring faces the shots.
+  { boss: { ...atItsPlace(createBoss('coil')), gapRadians: Math.PI }, aimAbovePx: 0 },
 ];
 
 describe.each(targets.map((target) => ({ ...target, kind: target.boss.kind })))('in a run, a $kind', ({ boss, aimAbovePx }) => {

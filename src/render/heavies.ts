@@ -100,18 +100,31 @@ export function drawLink(
   enemies: readonly Enemy[],
   frame: number,
 ): void {
-  const { jaws, legs } = chainPose(frame);
   // The drawings face left, which is a heading of 180 degrees.
   context.rotate(headingOfLink(link, enemies) - Math.PI);
-  if (isHead(link, enemies)) {
-    drawPart(context, CHAIN.jaws, jaws);
-    drawCel(context, CHAIN.head, 2);
-    drawEye(context, -6, -5, 3);
-    drawEye(context, -6, 5, 3);
-    return;
-  }
-  drawPart(context, CHAIN.legs, legs);
-  drawCel(context, CHAIN.link, 2);
+  if (isHead(link, enemies)) drawChainHead(context, frame);
+  else drawChainLink(context, frame);
+}
+
+/** A coil draws its ring with these two, only larger, so it needs thinner outlines. */
+export function drawChainHead(
+  context: CanvasRenderingContext2D,
+  frame: number,
+  outlineWidthPx = 2,
+): void {
+  drawPart(context, CHAIN.jaws, chainPose(frame).jaws, outlineWidthPx);
+  drawCel(context, CHAIN.head, outlineWidthPx);
+  drawEye(context, -6, -5, 3);
+  drawEye(context, -6, 5, 3);
+}
+
+export function drawChainLink(
+  context: CanvasRenderingContext2D,
+  frame: number,
+  outlineWidthPx = 2,
+): void {
+  drawPart(context, CHAIN.legs, chainPose(frame).legs, outlineWidthPx);
+  drawCel(context, CHAIN.link, outlineWidthPx);
   fillCircle(context, -1, 0, 3.6, PALETTE.outline);
   fillCircle(context, -1, 0, 2.6, PALETTE.amberLight);
 }

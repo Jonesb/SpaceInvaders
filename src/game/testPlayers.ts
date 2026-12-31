@@ -1,7 +1,9 @@
 import { bossCore, bossHull, bossTargets, corePlace, isBossAngry } from './boss';
 import type { BossPart } from './boss';
+import { coilLinks } from './coil';
 import { overlaps } from './collisions';
 import {
+  COIL,
   DIVE,
   ENEMIES,
   FIELD,
@@ -307,7 +309,7 @@ function dangersIn(run: Run, previous: Run | undefined): Danger[] {
 /** Everything about a boss that costs a life to touch, and the place where a ram will charge. */
 function dangersOfBoss(boss: Boss, before: Boss): Danger[] {
   const core = bossCore(boss);
-  const parts = core === undefined ? bossHull(boss) : [...bossHull(boss), core];
+  const parts = [...bossHull(boss), ...(core === undefined ? [] : [core]), ...ringOf(boss)];
   const dangers = parts.map((part) => ({
     ...part,
     xPerStepPx: boss.x - before.x,
@@ -334,6 +336,13 @@ function dangersOfBoss(boss: Boss, before: Boss): Danger[] {
       isHereWhileWaiting: false,
     },
   ];
+}
+
+/** The links of a coil as boxes, because every other danger is one. */
+function ringOf(boss: Boss): BossPart[] {
+  if (boss.kind !== 'coil') return [];
+  const sizePx = 2 * COIL.ringHalfWidthPx;
+  return coilLinks(boss).map(({ x, y }) => ({ x, y, size: { widthPx: sizePx, heightPx: sizePx } }));
 }
 
 /** The twins are nearly level with each other, so a box around the arc is close enough. */

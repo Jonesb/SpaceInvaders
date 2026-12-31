@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBoss } from '../game/boss';
+import { coilLinks } from '../game/coil';
 import { BOSSES } from '../game/config';
 import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
-import type { Act, ArmSide, Boss, Course, Enemy, GameState, Input, NextPhase, Queen, Ram, Reaper, Run } from '../game/types';
+import type { Act, ArmSide, Boss, Coil, Course, Enemy, GameState, Input, NextPhase, Queen, Ram, Reaper, Run } from '../game/types';
 import { PALETTE } from './palette';
 import type { View } from './scene';
 import { createRecorder, FakePath2D } from './testHelpers';
@@ -484,7 +485,7 @@ function cracksIn(boss: Boss, cracks: string): number {
   return takeStrokedPaths().filter((path) => path.startsWith(cracks)).length;
 }
 
-it.each(['carrier', 'queen', 'stinger', 'reaper'] as const)('the core of a %s is drawn where the rules have it', (kind) => {
+it.each(['carrier', 'queen', 'stinger', 'reaper', 'coil'] as const)('the core of a %s is drawn where the rules have it', (kind) => {
   const { context, takeShifts } = createRecorder();
   const phase = { kind: 'boss', boss: createBoss(kind) } as const;
   drawScene(context, { kind: 'playing', run: { ...createRun(1), phase } }, createView());
@@ -684,6 +685,43 @@ describe('a reaper', () => {
   });
 });
 
+describe('a coil', () => {
+  const coil: Coil = { ...createBoss('coil'), gapRadians: 1, radiusPx: 100 };
+
+  function record<T>(boss: Coil, take: (recorder: ReturnType<typeof createRecorder>) => T, seconds = 0): T {
+    const recorder = createRecorder();
+    const run: Run = { ...createRun(1), phase: { kind: 'boss', boss } };
+    drawScene(recorder.context, { kind: 'playing', run }, { ...createView(), seconds });
+    return take(recorder);
+  }
+
+  /** The links first, and then the spikes. The background has a turn of its own before them. */
+  const turnsIn = (seconds: number): number[] =>
+    record(coil, ({ takeRotations }) => takeRotations(), seconds).slice(1);
+
+  it('draws its 12 links where the rules have them, with the head last and facing the gap', () => {
+    const places = coilLinks({ ...coil, x: 0, y: 0 });
+    const linksIn = record(coil, ({ takeShifts }) => takeShifts()).filter(
+      ([x = 0, y = 0]) => Math.abs(Math.hypot(x, y) - 100) < 0.001,
+    );
+    expect(linksIn).toEqual(places.map(({ x, y }) => [x, y]).reverse());
+    // A drawing faces left, and the head turns a quarter from the line to the centre.
+    expect(turnsIn(0)[11]).toBeCloseTo(1 + 0.55 + Math.PI / 2);
+  });
+
+  it('turns its spikes', () => {
+    const tipsAt = (seconds: number): number[] => turnsIn(seconds).slice(12, 18);
+    expect(tipsAt(0)).toHaveLength(6);
+    expect(tipsAt(2 / 12)[0]).toBeCloseTo((tipsAt(0)[0] ?? NaN) + Math.PI / 24);
+  });
+
+  it('moves the legs of its links one after another', () => {
+    const skews = bossPosesIn(coil).map(([, , skewX]) => skewX);
+    // From the tail to the head, which has jaws instead.
+    expect(skews).toEqual([-0.25, 0, 0.25, 0, -0.25, 0, 0.25, 0, -0.25, 0, 0.25, 0]);
+  });
+});
+
 /** How long the coral part of the health meter is, at its upper edge. */
 function meterWidthPx(boss: Boss): number {
   const { context, takeFilledPolygons } = createRecorder();
@@ -820,6 +858,7 @@ describe('the level on screen', () => {
     ['stinger', 'STINGER'],
     ['ram', 'RAM'],
     ['reaper', 'REAPER'],
+    ['coil', 'COIL'],
   ] as const)('names a %s beside its health, and in the strip that announces it', (kind, name) => {
     const boss = createBoss(kind);
     const run: Run = { ...createRun(1), phase: { kind: 'boss', boss } };

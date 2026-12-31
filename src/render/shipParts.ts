@@ -17,9 +17,14 @@ export function panelLines(path: string, lineWidthPx = 1.3): MarkData {
   return { path, colour: PALETTE.outline, lineWidthPx };
 }
 
-export function drawPart(context: CanvasRenderingContext2D, part: CelShape, pose: PartPose): void {
+export function drawPart(
+  context: CanvasRenderingContext2D,
+  part: CelShape,
+  pose: PartPose,
+  outlineWidthPx = 2,
+): void {
   drawPosed(context, pose, () => {
-    drawCel(context, part, 2);
+    drawCel(context, part, outlineWidthPx);
   });
 }
 

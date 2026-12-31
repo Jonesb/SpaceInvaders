@@ -164,6 +164,7 @@ const queenFight = { levelIndex: 0, lives: 99 };
 const stingerFight = { levelIndex: 1, lives: 99 };
 const ramFight = { levelIndex: 2, lives: 99 };
 const reaperFight = { levelIndex: 3, lives: 99 };
+const coilFight = { levelIndex: 4, lives: 99 };
 
 /** Leaves the band of the ram for its charge, and comes back to fire at its core. */
 function sidestepRam(stepIndex: number): Input {
@@ -635,6 +636,26 @@ const moments: readonly Moment[] = [
     // Its burst has just followed a slash.
     stillStep: toSteps(1.75),
     replaySteps: toSteps(9),
+  },
+  {
+    name: 'Coil',
+    start: bossFight({ ...createBoss('coil'), y: 260, gapRadians: 2 }, { y: 290 }, coilFight),
+    inputAt: () => FIRE,
+    // The gap faces the ship, and shots go through it.
+    stillStep: toSteps(1.6),
+    replaySteps: toSteps(10),
+  },
+  {
+    name: 'Coil: half health',
+    start: bossFight(
+      { ...createBoss('coil'), y: 260, health: BOSSES.coil.health / 2 + 1, gapRadians: Math.PI },
+      { y: 285 },
+      coilFight,
+    ),
+    inputAt: () => FIRE,
+    // The ring has loosened, and turns the other way.
+    stillStep: toSteps(2.7),
+    replaySteps: toSteps(10),
   },
 ];
 

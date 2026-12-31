@@ -533,6 +533,13 @@ function swingAt({ step, seconds }: Reaper['act']): number {
   return Math.min(0, (at - 1.1) * 1.2 - 0.4);
 }
 
+const COIL_SPIKES_TURN_RADIANS = Math.PI / 24;
+
+/** The spikes around the core of a coil turn a little every two poses. */
+export function coilSpikesTurn(frame: number): number {
+  return Math.floor(frame / 2) * COIL_SPIKES_TURN_RADIANS;
+}
+
 function valueAt(cycle: readonly number[], frame: number): number {
   const value = cycle[frame % cycle.length];
   if (value === undefined) throw new Error(`There is no pose for frame ${frame}`);

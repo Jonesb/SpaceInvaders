@@ -325,8 +325,18 @@ export interface Reaper extends BossBase<'reaper'> {
   readonly act: Cycle<'raising' | 'recovering'>;
 }
 
+export interface Coil extends BossBase<'coil'> {
+  readonly direction: VerticalDirection;
+  /** The direction of the gap in its ring, from its centre. An angle of 0 points right. */
+  readonly gapRadians: number;
+  readonly radiusPx: number;
+  /** Since it came to its place. */
+  readonly ageSeconds: number;
+  readonly fireCooldownSeconds: number;
+}
+
 /** The end of a level. Each kind also holds what only its own attacks have to remember. */
-export type Boss = Carrier | Queen | Stinger | Ram | Reaper;
+export type Boss = Carrier | Queen | Stinger | Ram | Reaper | Coil;
 export type BossKind = Boss['kind'];
 
 /** What follows an intermission: a wave of the level, or the boss once every wave is cleared. */

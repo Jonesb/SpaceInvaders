@@ -669,6 +669,15 @@ export const BOSSES: Record<
     maxYPx: 410,
     core: { offsetXPx: -10, offsetYPx: 4, widthPx: 34, heightPx: 46 },
   },
+  coil: {
+    health: 200,
+    spawnXPx: 1110,
+    holdXPx: 795,
+    arrivalSpeedPxPerSecond: 190,
+    minYPx: 176,
+    maxYPx: 400,
+    core: { offsetXPx: 0, offsetYPx: 0, widthPx: 34, heightPx: 46 },
+  },
 };
 
 export const CARRIER = {
@@ -809,6 +818,39 @@ export const REAPER = {
   burstOffsetsXPx: [-50, -32, -14],
   burstOffsetYPx: -60,
   burstSpeedPxPerSecond: 260,
+} as const;
+
+export const COIL = {
+  driftSpeedPxPerSecond: 24,
+  /** From the middle of the ring to its inner and its outer edge. */
+  ringHalfWidthPx: 20,
+  /** A shot gets in on either side of the middle of the gap, up to this angle away. */
+  gapHalfRadians: 0.42,
+  linkCount: 12,
+  /** From the middle of the gap to the head. */
+  headRadians: 0.55,
+  linkSpacingRadians: 0.4546,
+  /** Above 0 is clockwise on the screen. */
+  calmTurnRadiansPerSecond: 0.95,
+  angryTurnRadiansPerSecond: -1.5,
+  /** It turns at this share of its speed while the gap is this close to straight left. */
+  slowShare: 0.32,
+  slowWithinRadians: 0.5,
+  calmRadiusPx: 88,
+  /** From half health down, the ring grows and shrinks around this by the next number. */
+  angryRadiusPx: 100,
+  breathPx: 16,
+  breathRadiansPerSecond: 2,
+  /** The part of the way to its wanted size that the ring covers in a second. */
+  radiusEasePerSecond: 3,
+  firstFireSeconds: 1,
+  calmFireIntervalSeconds: 1.25,
+  angryFireIntervalSeconds: 0.95,
+  calmBulletCount: 8,
+  angryBulletCount: 10,
+  bulletSpeedPxPerSecond: 150,
+  /** Outwards from the middle of the ring. */
+  muzzleOffsetPx: 14,
 } as const;
 
 /** What a level is worth after its boss, for speed, accuracy and enemies destroyed. */

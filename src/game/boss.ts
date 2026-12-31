@@ -1,9 +1,11 @@
 import { updateCarrier } from './carrier';
+import { isInRing, updateCoil } from './coil';
 import { overlaps } from './collisions';
 import {
   BEAM,
   BOSSES,
   CARRIER,
+  COIL,
   FIELD,
   PLAYER,
   QUEEN,
@@ -15,7 +17,7 @@ import {
 import type { PartBox, SizePx } from './config';
 import type { BossAttack } from './levels';
 import { canBeHurt } from './player';
-import { isPlayerShot, projectileSize } from './projectiles';
+import { isPlayerShot, projectileSize, velocityAtAngle } from './projectiles';
 import { updateQueen } from './queen';
 import { isWingCaseOpen, ramHull, updateRam } from './ram';
 import { damageArm, isGuarding, reaperHull, updateReaper, wholeArms } from './reaper';
@@ -27,6 +29,7 @@ import type {
   BossKind,
   Bullet,
   Carrier,
+  Coil,
   Enemy,
   GameEvent,
   Player,
@@ -45,6 +48,7 @@ export function createBoss(kind: 'queen'): Queen;
 export function createBoss(kind: 'stinger'): Stinger;
 export function createBoss(kind: 'ram'): Ram;
 export function createBoss(kind: 'reaper'): Reaper;
+export function createBoss(kind: 'coil'): Coil;
 export function createBoss(kind: BossKind): Boss;
 export function createBoss(kind: BossKind): Boss {
   const { spawnXPx: x, health } = BOSSES[kind];
@@ -73,6 +77,16 @@ export function createBoss(kind: BossKind): Boss {
         activeArm: 'upper',
         act: { step: 'raising', seconds: 0 },
       };
+    case 'coil':
+      return {
+        ...start,
+        kind,
+        direction: 1,
+        gapRadians: 0,
+        radiusPx: COIL.calmRadiusPx,
+        ageSeconds: 0,
+        fireCooldownSeconds: COIL.firstFireSeconds,
+      };
   }
 }
 
@@ -100,6 +114,9 @@ function isCoreOpen(boss: Boss): boolean {
     case 'carrier':
     case 'queen':
       return true;
+    // Its ring stops shots before they get to the core.
+    case 'coil':
+      return true;
     case 'stinger':
       return areClawsOpen(boss);
     case 'ram':
@@ -126,7 +143,10 @@ export function bossTargets(boss: Boss): readonly BossPart[] {
   return core === undefined ? armsOf(boss).map(({ part }) => part) : [core];
 }
 
-/** Everything but an open core that stops shots. The arms of a reaper also take damage. */
+/**
+ * Everything but an open core that stops shots, apart from the ring of a coil, which isn't made of boxes.
+ * The arms of a reaper also take damage.
+ */
 export function bossHull(boss: Boss): readonly BossPart[] {
   return hullBoxes(boss).map((box) => partOf(boss, box));
 }
@@ -143,6 +163,8 @@ function hullBoxes(boss: Boss): readonly PartBox[] {
       return ramHull(boss);
     case 'reaper':
       return reaperHull(boss);
+    case 'coil':
+      return [];
   }
 }
 
@@ -186,6 +208,8 @@ export function updateBoss(boss: Boss, player: Point, attack: BossAttack): BossU
       return updateRam(boss, scene);
     case 'reaper':
       return updateReaper(boss, scene);
+    case 'coil':
+      return updateCoil(boss, scene);
   }
 }
 
@@ -238,9 +262,36 @@ function hitWith(
     const { x, y } = arm.part;
     return { boss: damaged, events: [{ kind: 'bossPartBroken', x, y }] };
   }
+  if (boss.kind === 'coil') {
+    if (!isStoppedByRing(projectile, nose, boss)) return undefined;
+    return { boss, events: [{ kind: 'shotBlocked', ...nose }] };
+  }
   if (!bossHull(boss).some(touches)) return undefined;
   // Only a boss that hides its core needs to say that now is the wrong moment.
   return { boss, events: core === undefined ? [{ kind: 'shotBlocked', ...nose }] : [] };
+}
+
+/**
+ * Looks at the nose of a shot, and at the place half a step behind it, because a rail shot flies as far
+ * in one step as the ring is wide.
+ */
+function isStoppedByRing(projectile: Shot | Beam, nose: Point, coil: Coil): boolean {
+  const { velocityXPxPerSecond, velocityYPxPerSecond } =
+    projectile.kind === 'beam' ? velocityAtAngle(0, BEAM.speedPxPerSecond) : projectile;
+  const halfStepSeconds = STEP_SECONDS / 2;
+  const behind = {
+    x: nose.x - velocityXPxPerSecond * halfStepSeconds,
+    y: nose.y - velocityYPxPerSecond * halfStepSeconds,
+  };
+  return isInRing(coil, nose) || isInRing(coil, behind);
+}
+
+/** The ring is wider than the ship is long, so its centre and its corners are enough to look at. */
+function isTouchingRing({ x, y }: Point, coil: Coil): boolean {
+  const { widthPx, heightPx } = PLAYER.hitbox;
+  return [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]].some(([across = 0, down = 0]) =>
+    isInRing(coil, { x: x + (across * widthPx) / 2, y: y + (down * heightPx) / 2 }),
+  );
 }
 
 export function isPlayerTouchingBoss(player: Player, boss: Boss): boolean {
@@ -248,6 +299,7 @@ export function isPlayerTouchingBoss(player: Player, boss: Boss): boolean {
   const parts = core === undefined ? bossHull(boss) : [...bossHull(boss), core];
   return (
     canBeHurt(player) &&
-    parts.some((part) => overlaps(player, PLAYER.hitbox, part, part.size))
+    (parts.some((part) => overlaps(player, PLAYER.hitbox, part, part.size)) ||
+      (boss.kind === 'coil' && isTouchingRing(player, boss)))
   );
 }

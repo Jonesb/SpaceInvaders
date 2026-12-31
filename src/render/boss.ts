@@ -1,5 +1,6 @@
 import type { Boss, BossKind } from '../game/types';
 import { drawCarrier } from './carrier';
+import { drawCoil } from './coil';
 import { poseFrame } from './poses';
 import { drawQueen } from './queen';
 import { drawRam } from './ram';
@@ -33,6 +34,9 @@ export function drawBoss(
       return;
     case 'reaper':
       drawReaper(context, boss, poseFrame(seconds), { coreGlow, seconds });
+      return;
+    case 'coil':
+      drawCoil(context, boss, poseFrame(seconds), { coreGlow, seconds });
       return;
   }
 }
