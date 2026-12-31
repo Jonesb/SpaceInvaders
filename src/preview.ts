@@ -570,7 +570,7 @@ const moments: readonly Moment[] = [
     name: 'Stinger',
     start: bossFight(createBoss('stinger'), { y: 330 }, stingerFight),
     inputAt: () => FIRE,
-    // Its claws have just opened, and its last shell is about to come down.
+    // Its claws have just opened, and its last shell has just burst.
     stillStep: toSteps(3),
     replaySteps: toSteps(9),
   },

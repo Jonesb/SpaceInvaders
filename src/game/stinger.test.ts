@@ -11,7 +11,7 @@ import {
   runOf,
   shotWith,
 } from './testHelpers';
-import type { Stinger } from './types';
+import type { Input, Stinger } from './types';
 
 const shut = arrived(createBoss('stinger'));
 const open: Stinger = { ...shut, act: { step: 'attacking', seconds: 1 } };
@@ -120,6 +120,24 @@ describe('the stinger', () => {
   it('holds its place while it has more than half its health', () => {
     const calm: Stinger = { ...shut, health: halfHealth + 1 };
     expect(new Set(followBoss(calm, CYCLE_STEPS).path.map(({ x }) => x))).toEqual(new Set([810]));
+  });
+
+  it('is beaten by moving away from its shells, and then firing at its core while its claws are open', () => {
+    const run = { ...createRun(1), phase: { kind: 'boss', boss: shut } } as const;
+    /** Waits for the second shell to be on its way, and plays on until its bullets have passed. */
+    const lossesWith = (moveY: Input['moveY']): number => {
+      const waited = playSteps(run, inputWith(), 90);
+      const moved = playSteps(runOf(waited.state), inputWith({ moveY }), 40);
+      const passed = playSteps(runOf(moved.state), inputWith(), 70);
+      const events = [...waited.events, ...moved.events, ...passed.events];
+      return events.filter(({ kind }) => kind === 'playerLost').length;
+    };
+    expect(lossesWith(0)).toBe(1);
+    expect(lossesWith(-1)).toBe(0);
+
+    const level = { ...run.player, x: 500, y: corePlace(open).y };
+    const firing = playSteps({ ...run, player: level, phase: { kind: 'boss', boss: open } }, inputWith({ fire: true }), 30);
+    expect(firing.events.some(({ kind }) => kind === 'coreHit')).toBe(true);
   });
 
   it('fires shells that burst into five bullets at 220 px/s in a run', () => {
