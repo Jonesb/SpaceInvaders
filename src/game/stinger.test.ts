@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bossCore, corePlace, createBoss, hitBoss, isPlayerTouchingBoss } from './boss';
 import { BOSSES, SHELL } from './config';
+import { createPlayer } from './player';
 import { createRun, step } from './step';
 import {
   arrived,
@@ -50,6 +51,15 @@ describe('the stinger', () => {
     );
     expect(Math.min(...landingYs)).toBeCloseTo(80);
     expect(Math.max(...landingYs)).toBeCloseTo(500);
+  });
+
+  it('bursts both shells in view, wherever the player is', () => {
+    for (const x of [102, 480, 928]) {
+      const start = { ...createRun(1), player: { ...createPlayer(60), x }, phase: { kind: 'boss', boss: shut } as const };
+      const bursts = playSteps(start, inputWith(), CYCLE_STEPS).events.filter(({ kind }) => kind === 'ringBurst');
+      expect(bursts).toHaveLength(2);
+      for (const burst of bursts) expect('x' in burst && burst.x).toBeLessThan(960);
+    }
   });
 
   it('then opens its claws for 3 s to fire three fans of three, and starts over', () => {

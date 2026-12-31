@@ -723,6 +723,8 @@ export const STINGER = {
   burst: { bulletCount: 5, firstAngleRadians: 0.2, bulletSpeedPxPerSecond: 220 },
   minShellYPx: 80,
   maxShellYPx: 500,
+  /** A shell that came down any further right would leave the field before it bursts. */
+  maxShellXPx: 930,
   tailOffsetXPx: 16,
   tailOffsetYPx: -72,
   /** How long the tail stays bent after each shell. */

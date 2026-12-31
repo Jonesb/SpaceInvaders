@@ -64,7 +64,7 @@ function shellsDue({ x, y }: Point, { act }: Stinger, player: Point): Shell[] {
     .map(({ offsetXPx, offsetYPx }) => {
       const targetY = player.y + offsetYPx;
       const target = {
-        x: player.x + offsetXPx,
+        x: Math.min(STINGER.maxShellXPx, player.x + offsetXPx),
         y: Math.max(STINGER.minShellYPx, Math.min(STINGER.maxShellYPx, targetY)),
       };
       return lobShell(tail, target, STINGER.burst);
