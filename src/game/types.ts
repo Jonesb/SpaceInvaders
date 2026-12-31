@@ -46,7 +46,8 @@ export type SoloKind =
   | 'dodger'
   | 'snare'
   | 'sniper'
-  | 'mender';
+  | 'mender'
+  | 'mimic';
 export type EnemyKind = RowKind | SoloKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
@@ -116,6 +117,8 @@ export type Course =
   | { readonly kind: 'jumping'; readonly targetYPx: number }
   /** Weaves across the field to the left. */
   | { readonly kind: 'crossing'; readonly centreYPx: number }
+  /** Drifts to the left like a pickup, or holds still while it opens. */
+  | { readonly kind: 'drifting' }
   /** Stays near the right edge until its time is up. */
   | {
       readonly kind: 'holding';

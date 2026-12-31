@@ -14,11 +14,13 @@ import {
   dodgerPose,
   enemyPose,
   glintShiftPx,
+  isMimicPeeking,
   layerPose,
   LEVEL_FLIGHT,
   lobberPose,
   minePose,
   menderPose,
+  mimicPose,
   mirrorPose,
   mitePose,
   needlePose,
@@ -374,6 +376,21 @@ describe('a mirror', () => {
 
   it('sends a glint along its shell every 2 s', () => {
     expect([glintShiftPx(0), glintShiftPx(23), glintShiftPx(24)]).toEqual([0, expect.closeTo(55.2), 0]);
+  });
+});
+
+describe('a mimic', () => {
+  it('shows its eye for 4 poses in every 30', () => {
+    const peeking = Array.from({ length: 60 }, (_, frame) => frame).filter(isMimicPeeking);
+    expect(peeking).toEqual([26, 27, 28, 29, 56, 57, 58, 59]);
+  });
+
+  it('splits in three steps and unfolds its claws, which keep moving', () => {
+    const [shut, ajar, open] = [0, 0.34, 1].map((openness) => mimicPose(openness, 0));
+    expect(shut).toEqual({ claws: { ...REST, scaleY: 0 }, upperHalf: REST });
+    expect(ajar?.upperHalf.shiftYPx).toBeCloseTo(-10 / 3);
+    expect(open).toEqual({ claws: REST, upperHalf: { ...REST, shiftYPx: -10 } });
+    expect(mimicPose(1, 1).claws.scaleY).toBe(0.92);
   });
 });
 

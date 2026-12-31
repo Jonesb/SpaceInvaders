@@ -30,6 +30,19 @@ export function startLeaving(ship: Enemy): Enemy {
   return { ...ship, course: { kind: 'leaving' }, act: { step: 'waiting', seconds: 0 } };
 }
 
+/** Flies on in a straight line. Returns nothing once the ship has left, which it can do at any edge. */
+export function flyStraight(ship: Enemy, course: CourseOf<'straight'>): Enemy | undefined {
+  const { widthPx, heightPx } = ENEMIES[ship.kind].size;
+  const x = ship.x + course.velocityXPxPerSecond * STEP_SECONDS;
+  const y = ship.y + course.velocityYPxPerSecond * STEP_SECONDS;
+  const hasLeft =
+    x < -widthPx / 2 ||
+    x > FIELD.widthPx + widthPx / 2 ||
+    y < FIELD.playTopPx - heightPx / 2 ||
+    y > FIELD.heightPx + heightPx / 2;
+  return hasLeft ? undefined : { ...ship, x, y };
+}
+
 /** Flies off to the right. Returns nothing once the ship is out of sight. */
 export function leave(ship: Enemy): Enemy | undefined {
   const x = ship.x + HOLDING.leaveSpeedPxPerSecond * STEP_SECONDS;

@@ -9,7 +9,7 @@ import {
   SOLO,
   STEP_SECONDS,
 } from './config';
-import { moveTowards } from './courses';
+import { flyStraight, moveTowards } from './courses';
 import type { CourseOf } from './courses';
 import { droneBullet, velocityAtAngle } from './projectiles';
 import type { Velocity } from './projectiles';
@@ -107,7 +107,8 @@ export function moveMite(mite: Enemy, scene: EnemyScene): EnemyUpdate {
     case 'circling':
       return circle(mite, mite.course, scene);
     case 'straight':
-      return flyPast(mite, mite.course, scene.seed);
+      // The player can be on any side of the cloud.
+      return { enemy: flyStraight(mite, mite.course), seed: scene.seed };
     default:
       throw new Error(`A mite can't be ${mite.course.kind}`);
   }
@@ -151,19 +152,6 @@ function placeInCloud({ slot, cloudYPx }: CourseOf<'circling'>, seconds: number)
     x: centreXPx + Math.cos(angle) * (radiusXPx + wobbleXPx * wobble),
     y: cloudYPx + Math.sin(angle) * radiusYPx,
   };
-}
-
-/** It may leave at any edge, because the player can be on any side of the cloud. */
-function flyPast(mite: Enemy, course: CourseOf<'straight'>, seed: number): EnemyUpdate {
-  const { widthPx, heightPx } = ENEMIES.mite.size;
-  const x = mite.x + course.velocityXPxPerSecond * STEP_SECONDS;
-  const y = mite.y + course.velocityYPxPerSecond * STEP_SECONDS;
-  const hasLeft =
-    x < -widthPx / 2 ||
-    x > FIELD.widthPx + widthPx / 2 ||
-    y < FIELD.playTopPx - heightPx / 2 ||
-    y > FIELD.heightPx + heightPx / 2;
-  return { enemy: hasLeft ? undefined : { ...mite, x, y }, seed };
 }
 
 /** Curves towards the player. It never turns back once it has passed, so it always leaves. */

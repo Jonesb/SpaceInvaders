@@ -13,6 +13,7 @@ import { isPlayerShot, moveProjectiles } from './projectiles';
 import { summariseLevel } from './summary';
 import { releasedBy } from './swarm';
 import { countDown } from './timers';
+import { isDisguised } from './tricksters';
 import type { Arsenal, Enemy, GameEvent, GameState, Input, NextPhase, Point, Run, StepResult } from './types';
 import { createWave } from './waves';
 
@@ -189,11 +190,14 @@ function switchWeapon(arsenal: Arsenal, input: Input): Arsenal {
   return input.previousWeapon ? selectPrevious(forwards) : forwards;
 }
 
-/** What a shot that turns can aim for. It ignores enemies that it couldn't hurt now. */
+/**
+ * What a shot that turns can aim for. It ignores enemies that it couldn't hurt now, and mimics that it
+ * would give away.
+ */
 function targetsOf(run: Run): readonly Point[] {
   return run.phase.kind === 'boss'
     ? [bossCore(run.phase.boss)]
-    : run.enemies.filter((enemy) => defenceOf(enemy, run.enemies) === 'open');
+    : run.enemies.filter((enemy) => defenceOf(enemy, run.enemies) === 'open' && !isDisguised(enemy));
 }
 
 interface PhaseUpdate {

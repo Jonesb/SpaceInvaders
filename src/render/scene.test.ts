@@ -241,6 +241,43 @@ describe('drawScene', () => {
     expect(posesOf(open)).not.toEqual(posesOf(shut));
   });
 
+  describe('a mimic', () => {
+    const coloursOf = (shown: Run, seconds = 0): unknown[] => {
+      const { context, takeFillColours } = createRecorder();
+      drawScene(context, { kind: 'playing', run: shown }, { ...createView(), seconds });
+      return takeFillColours();
+    };
+    const mimicIn = (act: Act, id = 0): Run => ({
+      ...run,
+      enemies: [enemyWith({ id, kind: 'mimic', x: 600, y: 200, course: { kind: 'drifting' }, act })],
+    });
+    const shut: Act = { step: 'waiting', seconds: 0 };
+
+    it.each(['trident', 'rail', 'seeker', 'burst', 'arc'] as const)(
+      'looks just like a real pickup with the %s inside, apart from its eye',
+      (weapon) => {
+        const pickup = { kind: 'weapon', x: 600, y: 200, weapon } as const;
+        const id = ['trident', 'rail', 'seeker', 'burst', 'arc'].indexOf(weapon);
+        const real = coloursOf({ ...run, pickups: [pickup] });
+        expect(coloursOf(mimicIn(shut, id))).toEqual(real);
+        expect(pathsStrokedIn(mimicIn(shut, id)).sort()).toEqual(pathsStrokedIn({ ...run, pickups: [pickup] }).sort());
+        // Its pose counts from its id, so the eye opens a little earlier for a higher one.
+        const peeking = coloursOf(mimicIn(shut, id), (26 - id) / 12);
+        expect(peeking.filter((colour) => colour === PALETTE.coral)).toHaveLength(
+          coloursOf({ ...run, pickups: [pickup] }, (26 - id) / 12).filter((colour) => colour === PALETTE.coral).length + 1,
+        );
+      },
+    );
+
+    it('splits its capsule when it opens', () => {
+      expect(posesIn(mimicIn(shut))).toEqual(posesIn(run));
+      const opened = posesIn(mimicIn({ step: 'attacking', seconds: 0 }));
+      // Its claws, and the two halves of the capsule.
+      expect(opened).toHaveLength(posesIn(run).length + 3);
+      expect(opened.slice(1, 3).map((pose) => pose.at(-1))).toEqual([-10, 10]);
+    });
+  });
+
   it('ties the ships that a warden shields to it, for as long as it is there', () => {
     const warden = enemyWith({ id: 9, kind: 'warden', x: 700, y: 200 });
     const drone = enemyWith({ id: 1, x: 640, y: 150, wardenId: 9 });

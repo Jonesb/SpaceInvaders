@@ -1,7 +1,16 @@
-import { isJumping, visibility } from '../game/tricksters';
+import { WEAPON_ORDER } from '../game/config';
+import { isJumping, mimicOpenness, visibility } from '../game/tricksters';
 import type { Act, Enemy } from '../game/types';
+import { drawEmptyWindow, drawPickup, WHITE } from './arsenal';
 import { PALETTE } from './palette';
-import { dodgerPose, phantomPose, snareLegShiftsPx, webPose } from './poses';
+import {
+  dodgerPose,
+  isMimicPeeking,
+  mimicPose,
+  phantomPose,
+  snareLegShiftsPx,
+  webPose,
+} from './poses';
 import { AMBER, DARK_VIOLET, drawEye, drawPart, drawWire, panelLines, PLUM, VIOLET } from './shipParts';
 import { drawCel, drawPosed, fillCircle, fillPolygon, offsetCelShape, symmetric } from './shapes';
 import type { CelShape } from './shapes';
@@ -119,6 +128,64 @@ export function drawSnare(context: CanvasRenderingContext2D, frame: number): voi
   drawEye(context, -7, -3, 2.2);
   drawEye(context, -7, 3, 2.2);
   drawEye(context, -1, 0, 2.6);
+}
+
+/** A hermit crab in the capsule of a weapon pickup, which splits in two. */
+const MIMIC = {
+  claws: offsetCelShape(
+    symmetric('M2 -8 L-12 -26 L-24 -22 L-27 -13 L-19 -17 L-12 -18 L-4 -4 Z M8 -8 L16 -24 L25 -22 L20 -16 L15 -5 Z'),
+    AMBER,
+    [],
+    3,
+    2,
+  ),
+  /** They hang from the upper half. The lower half has the same ones upside down. */
+  fangs: offsetCelShape('M-17 0 L-12 9 L-9 0 L-4 9 L0 0 L4 8 L8 0 L11 7 L16 0 Z', AMBER, [], 3, 2),
+  upperHalf: offsetCelShape(
+    'M20 0 L11 -19 L-11 -19 L-20 0 Z',
+    WHITE,
+    [{ path: 'M-20 0 L-15 0 M20 0 L15 0', colour: PALETTE.coral, lineWidthPx: 3 }],
+    0,
+    2,
+  ),
+  lowerHalf: offsetCelShape('M20 0 L11 19 L-11 19 L-20 0 Z', WHITE, [], 5, 0),
+} satisfies Record<string, CelShape>;
+
+/** A real pickup never holds a pulse. */
+const DISGUISES = WEAPON_ORDER.filter((weapon) => weapon !== 'pulse');
+
+/** Shut, it is drawn as a real pickup, except that an eye looks out of the window now and then. */
+export function drawMimic(context: CanvasRenderingContext2D, { id, act }: Enemy, frame: number): void {
+  const { claws, upperHalf } = mimicPose(mimicOpenness(act), frame);
+  if (claws.scaleY === 0) {
+    drawPickup(context, { kind: 'weapon', x: 0, y: 0, weapon: DISGUISES[id % DISGUISES.length] ?? 'trident' });
+    if (isMimicPeeking(frame)) {
+      drawEmptyWindow(context);
+      drawEye(context, 0, 0, 3);
+    }
+    return;
+  }
+  drawPart(context, MIMIC.claws, claws);
+  fillPolygon(context, [[-15, -9], [15, -9], [15, 9], [-15, 9]], PALETTE.outline);
+  drawPosed(context, upperHalf, () => {
+    drawCel(context, MIMIC.fangs, 2);
+    drawCel(context, MIMIC.upperHalf, 2);
+    drawHalfWindow(context, -1);
+  });
+  drawPosed(context, { ...upperHalf, shiftYPx: -upperHalf.shiftYPx }, () => {
+    context.save();
+    context.scale(1, -1);
+    drawCel(context, MIMIC.fangs, 2);
+    context.restore();
+    drawCel(context, MIMIC.lowerHalf, 2);
+    drawHalfWindow(context, 1);
+  });
+  drawEye(context, 0, 0, 5);
+}
+
+function drawHalfWindow(context: CanvasRenderingContext2D, side: 1 | -1): void {
+  fillPolygon(context, [[16, 0], [8, 14 * side], [-8, 14 * side], [-16, 0]], PALETTE.cyan);
+  fillPolygon(context, [[14, 0], [7, 12 * side], [-7, 12 * side], [-14, 0]], PALETTE.outline);
 }
 
 const WEB_RADIUS_PX = 24;

@@ -219,6 +219,8 @@ function firstCourse(kind: SoloKind, slot: number, yPx: number): Course {
       );
     case 'layer':
       return { kind: 'crossing', centreYPx: yPx };
+    case 'mimic':
+      return { kind: 'drifting' };
   }
 }
 

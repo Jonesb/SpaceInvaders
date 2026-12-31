@@ -184,6 +184,7 @@ export const ENEMIES: Record<
   mender: { health: 1, points: 300, size: { widthPx: 44, heightPx: 34 } },
   sniper: { health: 2, points: 300, size: { widthPx: 50, heightPx: 28 } },
   snare: { health: 2, points: 300, size: { widthPx: 40, heightPx: 36 } },
+  mimic: { health: 2, points: 350, size: { widthPx: 40, heightPx: 38 } },
 };
 
 export const FORMATION = {
@@ -472,6 +473,17 @@ export const WEB = {
   slowSeconds: 2,
   /** What is left of the speed of a ship that is caught. */
   speedShare: 0.5,
+} as const;
+
+/** Until it opens, a mimic drifts as fast as a pickup. */
+export const MIMIC = {
+  /** It opens once the player is this close. */
+  noticeDistancePx: 210,
+  /** From the moment that it starts to open until it lunges. */
+  warningSeconds: 0.45,
+  /** How much of that time it takes to open. */
+  openingSeconds: 0.2,
+  lungeSpeedPxPerSecond: 330,
 } as const;
 
 /** How large the explosion of a mine or a web is that the player shoots. */

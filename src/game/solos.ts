@@ -3,7 +3,7 @@ import { fireBulwark, moveMender, turnMirror } from './defenders';
 import { fireBombardier, fireLobber, moveLayer, movePinwheel, moveSniper } from './shooters';
 import { moveMite, moveNeedle, moveSkipper } from './swarm';
 import { countUp } from './timers';
-import { moveDodger, movePhantom, moveSnare } from './tricksters';
+import { moveDodger, moveMimic, movePhantom, moveSnare } from './tricksters';
 import type { Beam, Bullet, Enemy, GameEvent, Hazard, Point, Shot } from './types';
 
 /** What the rules of a kind can look at. */
@@ -54,6 +54,7 @@ export function movesAlone({ course }: Enemy): boolean {
     case 'circling':
     case 'jumping':
     case 'crossing':
+    case 'drifting':
     case 'holding':
     case 'leaving':
       return true;
@@ -107,6 +108,8 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return moveDodger(enemy, scene);
     case 'snare':
       return moveSnare(enemy, scene);
+    case 'mimic':
+      return moveMimic(enemy, scene);
     case 'sniper':
       return moveSniper(enemy, scene);
     case 'lobber':

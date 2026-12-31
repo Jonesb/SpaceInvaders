@@ -8,7 +8,7 @@ import { drawBombardier, drawLayer, drawLobber, drawPinwheel, drawSniper } from 
 import { drawCel, drawPosed, fillCircle, fillPolygon, trimmedCelShape } from './shapes';
 import type { CelColours, CelShape } from './shapes';
 import { drawBrood, drawMite, drawNeedle, drawSkipper } from './swarm';
-import { drawDodger, drawPhantom, drawSnare } from './tricksters';
+import { drawDodger, drawMimic, drawPhantom, drawSnare } from './tricksters';
 
 const WHITE: CelColours = { base: PALETTE.hull, shade: PALETTE.hullShade, light: PALETTE.hullLight };
 const STEEL: CelColours = { base: PALETTE.hullShade, shade: PALETTE.hullLine, light: PALETTE.hull };
@@ -283,6 +283,9 @@ export function drawEnemyShip(
       return;
     case 'snare':
       drawSnare(context, frame);
+      return;
+    case 'mimic':
+      drawMimic(context, enemy, frame);
       return;
     case 'sniper':
       drawSniper(context, enemy, frame);

@@ -277,6 +277,29 @@ export function snareLegShiftsPx(frame: number): readonly number[] {
   return SNARE_LEGS_SHIFT_PX.map((_, pair) => valueAt(SNARE_LEGS_SHIFT_PX, frame + pair));
 }
 
+const MIMIC_BLINK_CYCLE_FRAMES = 30;
+const MIMIC_BLINK_FRAMES = 4;
+
+/** Whether the eye of a shut mimic shows now. It does for a third of a second in every 2.5. */
+export function isMimicPeeking(frame: number): boolean {
+  return frame % MIMIC_BLINK_CYCLE_FRAMES >= MIMIC_BLINK_CYCLE_FRAMES - MIMIC_BLINK_FRAMES;
+}
+
+const MIMIC_CLAWS_SCALE_Y = [1, 0.92];
+const MIMIC_OPENING_STEPS = 3;
+
+/** The capsule splits in steps, and the claws unfold with it. `openness` runs from 0 to 1. */
+export function mimicPose(
+  openness: number,
+  frame: number,
+): { readonly claws: PartPose; readonly upperHalf: PartPose } {
+  const swing = Math.round(openness * MIMIC_OPENING_STEPS) / MIMIC_OPENING_STEPS;
+  return {
+    claws: { ...REST, scaleY: swing * valueAt(MIMIC_CLAWS_SCALE_Y, frame) },
+    upperHalf: { ...REST, shiftYPx: 0 - swing * 10 },
+  };
+}
+
 const WEB_TURN_PER_POSE_RADIANS = 1 / 12;
 
 export function webPose(frame: number): { readonly threads: PartPose } {

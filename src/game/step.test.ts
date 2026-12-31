@@ -537,6 +537,14 @@ describe('determinism', () => {
     expect(new Set(defences)).toEqual(new Set(['open', 'hidden']));
   });
 
+  it('holds for mimics that open and lunge', () => {
+    const { events } = playWave(
+      { solos: [150, 290, 430].map((yPx) => ({ kind: 'mimic', delaySeconds: 0, yPx }) as const) },
+      600,
+    );
+    expect(events.map(({ kind }) => kind)).toEqual(expect.arrayContaining(['enemyWarning', 'enemyCharged']));
+  });
+
   it('holds across a summary and into a level with flying ships and turrets', () => {
     const core = bossCore({ ...createBoss(), x: BOSS.arrivalXPx });
     const lastHit: Run = {

@@ -14,7 +14,7 @@ import {
   runOf,
   shotWith,
 } from './testHelpers';
-import { visibility } from './tricksters';
+import { mimicOpenness, visibility } from './tricksters';
 import type { Act, Beam, Enemy, Projectile, Run, Shot } from './types';
 import { createWave } from './waves';
 
@@ -358,5 +358,85 @@ describe('a snare', () => {
     const shots = [0, 1].map((i) => shotWith({ volleyId: i, x: 700 - i * 24, y: 200 }));
     const beaten = runOf(playSteps(waveWith(snareWith(), shots), inputWith(), 15).state);
     expect(beaten).toMatchObject({ enemies: [], score: 300 });
+  });
+});
+
+describe('a mimic', () => {
+  const WARNING_STEPS = 27;
+
+  function mimicWith(changes: Partial<Enemy> = {}): Enemy {
+    return enemyWith({ kind: 'mimic', x: 1020, y: 200, course: { kind: 'drifting' }, ...changes });
+  }
+
+  it('drifts exactly like a weapon pickup, and leaves on the left if the player keeps away', () => {
+    const { path, events } = follow(mimicWith(), 700, { x: 140, y: 500 });
+    const run: Run = { ...createRun(1), pickups: [{ kind: 'weapon', weapon: 'arc', x: 1020, y: 200 }] };
+    const [pickup] = runOf(playSteps(run, inputWith(), 60).state).pickups;
+    expect(path[59]?.x).toBeCloseTo(pickup?.x ?? NaN);
+    expect(path[59]?.y).toBe(200);
+    expect(path.length).toBeLessThan(600);
+    expect(path.at(-1)?.x).toBeLessThan(0);
+    expect(events).toEqual([]);
+  });
+
+  it('opens once the player is within 210 px, and holds still for 0.45 s', () => {
+    const { path, events } = follow(mimicWith({ x: 400 }), 120, { x: 140, y: 200 });
+    const opened = path.findIndex(({ act }) => act.step === 'warning');
+    expect(path[opened - 1]?.x).toBeGreaterThanOrEqual(350);
+    expect(path[opened]?.x).toBeLessThan(350);
+    expect(events.map(({ stepIndex, event }) => [stepIndex, event.kind])).toEqual([
+      [opened, 'enemyWarning'],
+      [opened + WARNING_STEPS, 'enemyCharged'],
+    ]);
+    const held = path.slice(opened, opened + WARNING_STEPS + 1);
+    expect(new Set(held.map(({ x }) => x)).size).toBe(1);
+    expect(held.map(({ act }) => mimicOpenness(act))[0]).toBe(0);
+    expect(mimicOpenness({ step: 'warning', seconds: 0.1 })).toBeCloseTo(0.5);
+    expect(mimicOpenness({ step: 'warning', seconds: 0.2 })).toBe(1);
+    expect(mimicOpenness({ step: 'attacking', seconds: 0 })).toBe(1);
+  });
+
+  it('lunges at 330 px/s to where the player is then, and flies on', () => {
+    const opening = mimicWith({ x: 300, act: { step: 'warning', seconds: 0 } });
+    const { path } = follow(opening, 200, { x: 180, y: 290 });
+    const start = path[WARNING_STEPS - 1];
+    const later = path[WARNING_STEPS + 9];
+    if (start === undefined || later === undefined) throw new Error('Expected the mimic to be there');
+    const [xPx, yPx] = [later.x - start.x, later.y - start.y];
+    expect(Math.hypot(xPx, yPx)).toBeCloseTo((330 * 10) / 60);
+    expect(yPx / xPx).toBeCloseTo((290 - 200) / (180 - 300));
+    expect(path.length).toBeLessThan(130);
+  });
+
+  it('is hit by shots while it is shut, unlike a real capsule', () => {
+    const shots = [0, 1].map((i) => shotWith({ volleyId: i, x: 740 - i * 24, y: 200 }));
+    const beaten = playSteps(waveWith(mimicWith({ x: 800 }), shots), inputWith(), 15);
+    expect(runOf(beaten.state)).toMatchObject({ enemies: [], score: 350 });
+
+    const real: Run = {
+      ...createRun(1),
+      projectiles: shots,
+      pickups: [{ kind: 'weapon', weapon: 'arc', x: 800, y: 200 }],
+    };
+    const passed = runOf(playSteps(real, inputWith(), 15).state);
+    expect(passed.pickups).toHaveLength(1);
+    expect(passed.projectiles).toHaveLength(2);
+  });
+
+  it('gives no weapon to a player who flies into it, but costs a life', () => {
+    const player = createPlayer();
+    const { state, events } = playSteps(waveWith(mimicWith({ x: 400, y: player.y })), inputWith(), 120);
+    expect(events.map(({ kind }) => kind)).toEqual(['enemyWarning', 'enemyCharged', 'playerLost']);
+    expect(runOf(state).arsenal.owned).toEqual(['pulse']);
+  });
+
+  it('is not given away by a seeker until it opens', () => {
+    const seeker = shotWith({ weapon: 'seeker', x: 300, y: 288 });
+    const heightAfter = (changes: Partial<Enemy>): number | undefined =>
+      runOf(playSteps(waveWith(mimicWith(changes), [seeker]), inputWith(), 10).state).projectiles.find(
+        ({ kind }) => kind === 'shot',
+      )?.y;
+    expect(heightAfter({ x: 600 })).toBe(288);
+    expect(heightAfter({ x: 600, act: { step: 'warning', seconds: 0 } })).toBeLessThan(288);
   });
 });

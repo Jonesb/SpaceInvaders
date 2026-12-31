@@ -1,7 +1,7 @@
-import { DODGER, ENEMIES, PHANTOM, SNARE, SOLO, STEP_SECONDS } from './config';
-import { hold } from './courses';
+import { DODGER, ENEMIES, MIMIC, PHANTOM, PICKUP, SNARE, SOLO, STEP_SECONDS } from './config';
+import { flyStraight, hold } from './courses';
 import { spitWeb } from './hazards';
-import { aimedBullet, projectileSize } from './projectiles';
+import { aimedBullet, projectileSize, velocityAtAngle } from './projectiles';
 import { nextRandom } from './rng';
 import type { EnemyScene, EnemyUpdate } from './solos';
 import { countUp, hasCrossed, intervalsIn, tickAct } from './timers';
@@ -162,5 +162,60 @@ export function moveSnare(snare: Enemy, { player, seed }: EnemyScene): EnemyUpda
     enemy: { ...moved, act: { step: 'waiting', seconds: 0 }, course: { ...course, holdPoint } },
     hazards: [spitWeb({ x: x + SNARE.muzzleOffsetXPx, y }, player)],
     seed: nextSeed,
+  };
+}
+
+/** Whether an enemy still passes for a pickup. */
+export function isDisguised({ course, act }: Enemy): boolean {
+  return course.kind === 'drifting' && act.step === 'waiting';
+}
+
+/** How far a mimic's capsule is open, from 0 (shut) to 1. It never shuts again. */
+export function mimicOpenness({ step, seconds }: Act): number {
+  switch (step) {
+    case 'waiting':
+    case 'resting':
+      return 0;
+    case 'warning':
+      return Math.min(1, seconds / MIMIC.openingSeconds);
+    case 'attacking':
+      return 1;
+  }
+}
+
+/** Drifts like a weapon pickup until the player comes close. Then it opens, and lunges once. */
+export function moveMimic(mimic: Enemy, { player, seed }: EnemyScene): EnemyUpdate {
+  const { course, x, y } = mimic;
+  if (course.kind === 'straight') return { enemy: flyStraight(mimic, course), seed };
+  if (course.kind !== 'drifting') throw new Error(`A mimic can't be ${course.kind}`);
+
+  if (mimic.act.step === 'warning') {
+    const act = tickAct(mimic.act, MIMIC.warningSeconds, 'attacking');
+    if (act.step === 'warning') return { enemy: { ...mimic, act }, seed };
+    const angle = Math.atan2(player.y - y, player.x - x);
+    return {
+      enemy: {
+        ...mimic,
+        act,
+        course: {
+          kind: 'straight',
+          ...velocityAtAngle(angle, MIMIC.lungeSpeedPxPerSecond),
+          chargesLeft: 0,
+        },
+      },
+      events: [{ kind: 'enemyCharged', x, y }],
+      seed,
+    };
+  }
+
+  const moved = { ...mimic, x: x - PICKUP.driftSpeedPxPerSecond * STEP_SECONDS };
+  if (moved.x < -ENEMIES.mimic.size.widthPx / 2) return { enemy: undefined, seed };
+  if (Math.hypot(player.x - moved.x, player.y - y) >= MIMIC.noticeDistancePx) {
+    return { enemy: moved, seed };
+  }
+  return {
+    enemy: { ...moved, act: { step: 'warning', seconds: 0 } },
+    events: [{ kind: 'enemyWarning', x: moved.x, y }],
+    seed,
   };
 }
