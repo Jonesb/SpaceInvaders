@@ -1,6 +1,6 @@
 import { BOMBARDIER, LAYER, LOBBER, QUEEN, SNIPER, STEP_SECONDS, STINGER } from '../game/config';
 import { turretMuzzle } from '../game/turrets';
-import type { Act, FlightKind, GameState, Point, Queen } from '../game/types';
+import type { Act, FlightKind, GameState, Point, Queen, Ram } from '../game/types';
 
 /** How far one part of a ship is from its resting drawing. */
 export interface PartPose {
@@ -472,6 +472,46 @@ export function stingerPose({ step, seconds }: Act, openness: number, frame: num
 /** One value for each leg on this side. They step one after another. */
 export function stingerLegShiftsPx(frame: number): readonly number[] {
   return [0, 1, 2, 3].map((leg) => valueAt(STINGER_LEG_SHIFT_X_PX, frame + leg * 2));
+}
+
+const RAM_LEGS_SKEW_X = [0, 0.05, 0, -0.05];
+const RAM_HEAD_WARNING_SHIFT_X_PX = [6, 9];
+/** The wing cases turn around the back of the body. */
+const RAM_HINGE: Point = { x: 104, y: 4 };
+const RAM_CASE_TURN_RADIANS = 0.62;
+
+export interface RamPose {
+  readonly legs: PartPose;
+  readonly wingCase: PartPose;
+  readonly head: PartPose;
+  /** From 0 to 1, in the steps in which the wing cases lift. */
+  readonly openness: number;
+}
+
+/** Its legs trail in a charge, and it pulls its head in and shakes it before one. */
+export function ramPose({ step }: Ram['act'], openness: number, frame: number): RamPose {
+  const lift = Math.round(openness * PLATE_STEPS) / PLATE_STEPS;
+  return {
+    legs: { ...REST, skewX: step === 'charging' ? 0.3 : valueAt(RAM_LEGS_SKEW_X, frame) },
+    wingCase: turnedAround(RAM_HINGE, lift * RAM_CASE_TURN_RADIANS),
+    head: {
+      ...REST,
+      shiftXPx: step === 'warning' ? valueAt(RAM_HEAD_WARNING_SHIFT_X_PX, frame) : 0,
+    },
+    openness: lift,
+  };
+}
+
+/** Turns a part around a point other than the centre of its ship. */
+function turnedAround({ x, y }: Point, turnRadians: number): PartPose {
+  const cos = Math.cos(turnRadians);
+  const sin = Math.sin(turnRadians);
+  return {
+    ...REST,
+    turnRadians,
+    shiftXPx: x - (x * cos - y * sin),
+    shiftYPx: y - (x * sin + y * cos),
+  };
 }
 
 function valueAt(cycle: readonly number[], frame: number): number {

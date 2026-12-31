@@ -31,6 +31,7 @@ import {
   playerPose,
   poseFrame,
   queenPose,
+  ramPose,
   REST,
   skipperPose,
   stingerPose,
@@ -87,6 +88,7 @@ function diver(frame: number, isDiving: boolean): PoseOf<'diver'> {
 }
 
 const WAITING: Act = { step: 'waiting', seconds: 0 };
+const LINING = { step: 'lining', seconds: 0.5 } as const;
 const SPITTING = { step: 'spitting', seconds: 0 } as const;
 
 describe('every ship animates in its own body', () => {
@@ -104,6 +106,7 @@ describe('every ship animates in its own body', () => {
     ['angry carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, true).wings],
     ['queen wings', 25, { x: 60, y: -118 }, (f: number) => queenPose(SPITTING, f).wings],
     ['tail of a stinger', 4, { x: 48, y: -104 }, (f: number) => stingerPose(WAITING, 0, f).tail],
+    ['legs of a ram', 5, { x: 27, y: 82 }, (f: number) => ramPose(LINING, 0, f).legs],
     ['bulwark plate', 3, { x: 0, y: -31 }, (f: number) => bulwarkPose(0, f).upperPlate],
     ['mite legs', 5, { x: -6, y: 11 }, (f: number) => mitePose(f).legs],
     ['needle wings', 5, { x: -6, y: -25 }, (f: number) => needlePose(WAITING, f).wings],
@@ -154,6 +157,7 @@ describe('every ship animates in its own body', () => {
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
     expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
     expect(stingerPose(WAITING, 0, 0)).toEqual({ claw: REST, tail: REST, sting: REST, openness: 0 });
+    expect(ramPose(LINING, 0, 0)).toEqual({ legs: REST, wingCase: REST, head: REST, openness: 0 });
     expect(queenPose(SPITTING, 0)).toEqual({ wings: REST, sting: REST, jaws: REST });
   });
 });
@@ -463,5 +467,29 @@ describe('a stinger', () => {
     const bendAt = (seconds: number): number => stingerPose({ step: 'waiting', seconds }, 0, 0).sting.shiftYPx;
     expect([0.29, 0.3, 0.54, 0.56, 1.05, 1.29, 1.31, 1.8, 2.06].map(bendAt)).toEqual([0, 8, 8, 0, 8, 8, 0, 8, 0]);
     expect(stingerPose({ step: 'attacking', seconds: 0.3 }, 1, 0).sting).toEqual(REST);
+  });
+});
+
+describe('a ram', () => {
+  it('lifts its wing cases around the back of its body', () => {
+    const { wingCase } = ramPose(LINING, 1, 0);
+    const turned = ({ x, y }: Point): Point => {
+      const [cos, sin] = [Math.cos(wingCase.turnRadians), Math.sin(wingCase.turnRadians)];
+      return {
+        x: x * cos - y * sin + wingCase.shiftXPx,
+        y: x * sin + y * cos + wingCase.shiftYPx,
+      };
+    };
+    const placed = turned({ x: 104, y: 4 });
+    expect(placed.x).toBeCloseTo(104);
+    expect(placed.y).toBeCloseTo(4);
+    // The front end goes up by about 70 px.
+    expect(turned({ x: -20, y: 6 }).y).toBeLessThan(-60);
+  });
+
+  it('shakes its head while it warns, and its legs trail in a charge', () => {
+    const warning = { step: 'warning', seconds: 0 } as const;
+    expect([0, 1].map((frame) => ramPose(warning, 0, frame).head.shiftXPx)).toEqual([6, 9]);
+    expect(ramPose({ step: 'charging', seconds: 0 }, 0, 0).legs.skewX).toBe(0.3);
   });
 });

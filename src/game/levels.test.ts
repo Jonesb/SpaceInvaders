@@ -49,6 +49,7 @@ describe('the bosses', () => {
   it.each([
     ['queen', 120],
     ['stinger', 140],
+    ['ram', 120],
   ] as const)('give a %s %i health and a core of 34 x 46 px', (kind, health) => {
     expect(BOSSES[kind]).toMatchObject({ health, core: { widthPx: 34, heightPx: 46 } });
   });

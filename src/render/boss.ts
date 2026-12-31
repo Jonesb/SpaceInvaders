@@ -2,6 +2,7 @@ import type { Boss, BossKind } from '../game/types';
 import { drawCarrier } from './carrier';
 import { poseFrame } from './poses';
 import { drawQueen } from './queen';
+import { drawRam } from './ram';
 import { drawStinger } from './stinger';
 
 /** As it appears on screen. */
@@ -25,6 +26,9 @@ export function drawBoss(
       return;
     case 'stinger':
       drawStinger(context, boss, poseFrame(seconds), { coreGlow, seconds });
+      return;
+    case 'ram':
+      drawRam(context, boss, poseFrame(seconds), { coreGlow, seconds });
       return;
   }
 }

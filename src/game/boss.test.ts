@@ -91,13 +91,18 @@ describe('half health', () => {
 });
 
 /** Each with its core open. */
-const targets: readonly Boss[] = [
-  arrived,
-  atItsPlace(createBoss('queen')),
-  { ...atItsPlace(createBoss('stinger')), act: { step: 'attacking', seconds: 0.25 } },
+const targets: readonly { boss: Boss; aimAbovePx: number }[] = [
+  { boss: arrived, aimAbovePx: 0 },
+  { boss: atItsPlace(createBoss('queen')), aimAbovePx: 0 },
+  {
+    boss: { ...atItsPlace(createBoss('stinger')), act: { step: 'attacking', seconds: 0.25 } },
+    aimAbovePx: 0,
+  },
+  // Its head is in the way of the largest shots, unless they come in a little above the middle.
+  { boss: { ...atItsPlace(createBoss('ram')), act: { step: 'resting', seconds: 1 } }, aimAbovePx: 10 },
 ];
 
-describe.each(targets.map((boss) => ({ kind: boss.kind, boss })))('in a run, a $kind', ({ boss }) => {
+describe.each(targets.map((target) => ({ ...target, kind: target.boss.kind })))('in a run, a $kind', ({ boss, aimAbovePx }) => {
   const { health } = BOSSES[boss.kind];
   const target = corePlace(boss);
 
@@ -105,7 +110,7 @@ describe.each(targets.map((boss) => ({ kind: boss.kind, boss })))('in a run, a $
     const x = target.x - target.size.widthPx / 2 - 150;
     const run: Run = {
       ...createRun(1),
-      projectiles: [shotWith({ weapon, x, y: target.y })],
+      projectiles: [shotWith({ weapon, x, y: target.y - aimAbovePx })],
       phase: { kind: 'boss', boss },
     };
     const { state } = playSteps(run, inputWith(), 30);

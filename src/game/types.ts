@@ -310,8 +310,12 @@ export interface Stinger extends BossBase<'stinger'> {
   readonly act: Act;
 }
 
+export interface Ram extends BossBase<'ram'> {
+  readonly act: Cycle<'lining' | 'warning' | 'charging' | 'returning' | 'resting'>;
+}
+
 /** The end of a level. Each kind also holds what only its own attacks have to remember. */
-export type Boss = Carrier | Queen | Stinger;
+export type Boss = Carrier | Queen | Stinger | Ram;
 export type BossKind = Boss['kind'];
 
 /** What follows an intermission: a wave of the level, or the boss once every wave is cleared. */

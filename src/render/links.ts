@@ -2,12 +2,13 @@ import { FIELD, SNIPER } from '../game/config';
 import { wardenOf } from '../game/defenders';
 import { arcOf } from '../game/heavies';
 import type { Arc } from '../game/heavies';
+import { chargeBandOf } from '../game/ram';
 import { beamOf, lineOfFire } from '../game/shooters';
 import type { Ray } from '../game/shooters';
-import type { Enemy, Point } from '../game/types';
+import type { Boss, Enemy, Point } from '../game/types';
 import { PALETTE } from './palette';
 import { poseFrame, warningBeat } from './poses';
-import { fillCircle } from './shapes';
+import { fillCircle, fillPolygon } from './shapes';
 
 /** The line starts just in front of the needle's snout. */
 const NEEDLE_LINE_OFFSET_X_PX = -38;
@@ -38,6 +39,23 @@ export function drawLinks(
     drawLinksOf(context, enemy, enemies, seconds);
     context.restore();
   }
+}
+
+/**
+ * Shows where a ram is about to charge, under everything else. It is large, so its colour never
+ * changes, for photosensitive players.
+ */
+export function drawChargeBand(context: CanvasRenderingContext2D, boss: Boss): void {
+  const band = boss.kind === 'ram' ? chargeBandOf(boss) : undefined;
+  if (band === undefined) return;
+  const { from, to } = band;
+  fillPolygon(context, [[from.x, from.y], [to.x, from.y], [to.x, to.y], [from.x, to.y]], PALETTE.planet);
+  context.save();
+  context.strokeStyle = PALETTE.bulletRing;
+  context.lineWidth = 2;
+  context.setLineDash([12, 9]);
+  for (const y of [from.y, to.y]) strokeLine(context, { x: from.x, y }, { x: to.x, y });
+  context.restore();
 }
 
 function drawLinksOf(

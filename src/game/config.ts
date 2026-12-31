@@ -651,6 +651,15 @@ export const BOSSES: Record<
     maxYPx: 420,
     core: { offsetXPx: -52, offsetYPx: 14, widthPx: 34, heightPx: 46 },
   },
+  ram: {
+    health: 120,
+    spawnXPx: 1110,
+    holdXPx: 815,
+    arrivalSpeedPxPerSecond: 190,
+    minYPx: 144,
+    maxYPx: 440,
+    core: { offsetXPx: 14, offsetYPx: -44, widthPx: 34, heightPx: 46 },
+  },
 };
 
 export const CARRIER = {
@@ -729,6 +738,36 @@ export const STINGER = {
   /** The part of the way left that it covers in a second, so it starts fast and arrives slowly. */
   openEasePerSecond: 4,
   shutEasePerSecond: 3,
+} as const;
+
+export const RAM = {
+  head: { offsetXPx: -90, offsetYPx: -14, widthPx: 100, heightPx: 40 },
+  shutBody: { offsetXPx: 20, offsetYPx: 4, widthPx: 170, heightPx: 110 },
+  /** Lower, because the lifted wing cases leave the way to the core on its back free. */
+  openBody: { offsetXPx: 20, offsetYPx: 4, widthPx: 170, heightPx: 50 },
+  liningSpeedPxPerSecond: 130,
+  liningSeconds: 1.1,
+  calmWarningSeconds: 1,
+  angryWarningSeconds: 0.7,
+  chargeSpeedPxPerSecond: 620,
+  /** It turns back here. */
+  turnXPx: 150,
+  returnSpeedPxPerSecond: 330,
+  /** The part of the field that a charge goes through, which it shows while it warns. */
+  bandHeightPx: 136,
+  /** The band ends this far in front of its middle, under its head. */
+  bandOffsetXPx: -60,
+  restSeconds: 3.4,
+  /** Its wing cases lift at the start of its rest, and come down as it starts to line up again. */
+  openingSeconds: 1 / 3,
+  closingSeconds: 0.25,
+  /** Counted from the start of its rest. The last one is only for a ram with half its health left. */
+  calmFanSeconds: [0.7, 1.5, 2.3],
+  angryFanSeconds: [0.7, 1.5, 2.3, 3.1],
+  /** An angle of 0 is straight at the player. */
+  fanAnglesDegrees: [-22, 0, 22],
+  bulletSpeedPxPerSecond: 200,
+  muzzleOffsetXPx: -80,
 } as const;
 
 /** What a level is worth after its boss, for speed, accuracy and enemies destroyed. */

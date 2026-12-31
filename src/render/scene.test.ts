@@ -4,7 +4,7 @@ import { BOSSES } from '../game/config';
 import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
-import type { Act, Boss, Course, Enemy, GameState, Input, NextPhase, Queen, Run } from '../game/types';
+import type { Act, Boss, Course, Enemy, GameState, Input, NextPhase, Queen, Ram, Run } from '../game/types';
 import { PALETTE } from './palette';
 import type { View } from './scene';
 import { createRecorder, FakePath2D } from './testHelpers';
@@ -574,6 +574,74 @@ describe('a stinger', () => {
   }
 });
 
+describe('a ram', () => {
+  const ram = createBoss('ram');
+  const warning: Ram = { ...ram, act: { step: 'warning', seconds: 0.1 } };
+  const resting: Ram = { ...ram, act: { step: 'resting', seconds: 1 } };
+
+  function record<T>(boss: Boss, take: (recorder: ReturnType<typeof createRecorder>) => T, seconds = 0): T {
+    const recorder = createRecorder();
+    const run: Run = { ...createRun(1), phase: { kind: 'boss', boss } };
+    drawScene(recorder.context, { kind: 'playing', run }, { ...createView(), seconds });
+    return take(recorder);
+  }
+
+  it('shows its core only once its wing cases lift, and where the rules have it', () => {
+    const { offsetXPx, offsetYPx } = BOSSES.ram.core;
+    const shiftsOf = (boss: Ram): (readonly number[])[] => record(boss, ({ takeShifts }) => takeShifts());
+    expect(shiftsOf(ram)).not.toContainEqual([offsetXPx, offsetYPx]);
+    expect(shiftsOf(resting)).toContainEqual([offsetXPx, offsetYPx]);
+  });
+
+  it('uncovers its core in steps', () => {
+    const lifting: Ram = { ...ram, act: { step: 'resting', seconds: 0.2 } };
+    const scales = record(lifting, ({ takeScales }) => takeScales());
+    expect(scales.filter(([across, down]) => across !== down)).toEqual([[1, 2 / 3]]);
+  });
+
+  it('has a glow under its horn only while it warns', () => {
+    const glowsIn = (boss: Ram): number =>
+      record(boss, ({ takeFillColours }) => takeFillColours()).filter((colour) => colour === PALETTE.bulletCore).length;
+    expect([ram, warning, resting].map(glowsIn)).toEqual([0, 1, 0]);
+  });
+
+  it('moves its wing cases, its head and its legs', () => {
+    const [legs, wingCase, head] = bossPosesIn(ram);
+    expect(bossPosesIn(resting)[1]).not.toEqual(wingCase);
+    expect(bossPosesIn(warning)[2]).not.toEqual(head);
+    expect(bossPosesIn(ram, 1 / 12)[0]).not.toEqual(legs);
+  });
+
+  it('shows a dashed band of one steady colour while it warns, and only then', () => {
+    const edges = [ram.y - 68, ram.y + 68].map((y) => [[0, y], [ram.x - 60, y]]);
+    const dashedIn = (boss: Ram): unknown[] => record(boss, ({ takeDashedLines }) => takeDashedLines());
+    // The defence line is dashed too.
+    expect(dashedIn(warning)).toEqual([...dashedIn(ram), ...edges]);
+    expect(dashedIn(resting)).toEqual(dashedIn(ram));
+    for (const seconds of [0, 1 / 12, 2 / 12, 4 / 12, 8 / 12]) {
+      expect(record(warning, ({ takeFilledPolygons }) => takeFilledPolygons(PALETTE.planet), seconds)).toContainEqual([
+        [0, ram.y - 68],
+        [ram.x - 60, ram.y - 68],
+        [ram.x - 60, ram.y + 68],
+        [0, ram.y + 68],
+      ]);
+    }
+  });
+
+  it('has a flame behind it only in a charge', () => {
+    const flamesOf = (step: Ram['act']['step']): number =>
+      record({ ...ram, act: { step, seconds: 0 } }, ({ takeScales }) =>
+        takeScales().filter(([across]) => across === 2.6).length,
+      );
+    expect([flamesOf('charging'), flamesOf('returning'), flamesOf('warning')]).toEqual([1, 0, 0]);
+  });
+
+  it('cracks at half health', () => {
+    expect(cracksIn({ ...ram, health: 61 }, 'M20 16 L32')).toBe(0);
+    expect(cracksIn({ ...ram, health: 60 }, 'M20 16 L32')).toBe(2);
+  });
+});
+
 /** How long the coral part of the health meter is, at its upper edge. */
 function meterWidthPx(boss: Boss): number {
   const { context, takeFilledPolygons } = createRecorder();
@@ -708,6 +776,7 @@ describe('the level on screen', () => {
     ['carrier', 'CARRIER'],
     ['queen', 'QUEEN'],
     ['stinger', 'STINGER'],
+    ['ram', 'RAM'],
   ] as const)('names a %s beside its health, and in the strip that announces it', (kind, name) => {
     const boss = createBoss(kind);
     const run: Run = { ...createRun(1), phase: { kind: 'boss', boss } };

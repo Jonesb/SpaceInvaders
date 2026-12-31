@@ -17,7 +17,7 @@ import {
 } from './effects';
 import type { Effects } from './effects';
 import { drawDefenceLine, drawHud } from './hud';
-import { drawEnemyBeams, drawLinks } from './links';
+import { drawChargeBand, drawEnemyBeams, drawLinks } from './links';
 import { PALETTE } from './palette';
 import { drawPilot } from './pilot';
 import { advanceFlight, LEVEL_FLIGHT } from './poses';
@@ -127,6 +127,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
     drawSpeedLines(context, seconds, Math.sin(progress * Math.PI));
   }
   drawDefenceLine(context);
+  if (phase.kind === 'boss') drawChargeBand(context, phase.boss);
   drawWeaponName(context, run.arsenal.selected);
 
   for (const projectile of run.projectiles) {

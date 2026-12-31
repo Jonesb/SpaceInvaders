@@ -1,11 +1,12 @@
 import { updateCarrier } from './carrier';
 import { overlaps } from './collisions';
-import { BEAM, BOSSES, CARRIER, FIELD, PLAYER, QUEEN, STEP_SECONDS, WEAPONS } from './config';
+import { BEAM, BOSSES, CARRIER, FIELD, PLAYER, QUEEN, RAM, STEP_SECONDS, WEAPONS } from './config';
 import type { PartBox, SizePx } from './config';
 import type { BossAttack } from './levels';
 import { canBeHurt } from './player';
 import { isPlayerShot, projectileSize } from './projectiles';
 import { updateQueen } from './queen';
+import { isWingCaseOpen, ramHull, updateRam } from './ram';
 import { areClawsOpen, stingerHull, updateStinger } from './stinger';
 import type {
   Boss,
@@ -18,6 +19,7 @@ import type {
   Point,
   Projectile,
   Queen,
+  Ram,
   Shell,
   Stinger,
 } from './types';
@@ -25,6 +27,7 @@ import type {
 export function createBoss(kind: 'carrier'): Carrier;
 export function createBoss(kind: 'queen'): Queen;
 export function createBoss(kind: 'stinger'): Stinger;
+export function createBoss(kind: 'ram'): Ram;
 export function createBoss(kind: BossKind): Boss;
 export function createBoss(kind: BossKind): Boss {
   const { spawnXPx: x, health } = BOSSES[kind];
@@ -41,6 +44,9 @@ export function createBoss(kind: BossKind): Boss {
       return { ...start, kind, direction: 1, act: { step: 'spitting', seconds: 0 } };
     case 'stinger':
       return { ...start, kind, direction: 1, act: { step: 'waiting', seconds: 0 } };
+    case 'ram':
+      // Lining up starts with the wing cases coming down. These are down already.
+      return { ...start, kind, act: { step: 'lining', seconds: RAM.closingSeconds } };
   }
 }
 
@@ -70,6 +76,8 @@ function isCoreOpen(boss: Boss): boolean {
       return true;
     case 'stinger':
       return areClawsOpen(boss);
+    case 'ram':
+      return isWingCaseOpen(boss);
   }
 }
 
@@ -86,6 +94,8 @@ function hullBoxes(boss: Boss): readonly PartBox[] {
       return QUEEN.hull;
     case 'stinger':
       return stingerHull(boss);
+    case 'ram':
+      return ramHull(boss);
   }
 }
 
@@ -125,6 +135,8 @@ export function updateBoss(boss: Boss, player: Point, attack: BossAttack): BossU
       return updateQueen(boss, scene);
     case 'stinger':
       return updateStinger(boss, scene);
+    case 'ram':
+      return updateRam(boss, scene);
   }
 }
 
