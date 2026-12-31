@@ -43,8 +43,8 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 | 1 | Ringed planet | Drone, Gunner, Diver, Turret, Mite, Skipper, Needle, Bombardier | At normal speed | Queen |
 | 2 | Magenta nebula | Brood, Pinwheel, Layer, Phantom | 5% faster | Stinger |
 | 3 | Ice belt | Bulwark, Lobber, Dodger, Snare | 10% faster | Ram |
-| 4 | Broken moon | Sniper, Mirror, Warden, Mender | 15% faster | Carrier, with a fan of 4 bullets |
-| 5 | Dark star | Mimic, Nest, Chain, Twins | 20% faster | Carrier, with a wider fan of 6 |
+| 4 | Broken moon | Sniper, Mirror, Warden, Mender | 15% faster | Reaper |
+| 5 | Dark star | Mimic, Nest, Chain, Twins | 20% faster | Coil |
 
 - Every level has its own waves. The top of the screen always shows the level and the wave.
 - Destroying a boss gives 5,000 points and ends the level. A summary shows your bonuses, and Enter starts the next level.
@@ -127,12 +127,16 @@ The summary after each level adds up to 3,000 points for each of these:
 | Queen | 120 | Fires two fans of 5 bullets. Then her tail glows, and she lays three mites that follow you | The fans have 7 bullets, and she lays sooner |
 | Stinger | 140 | Throws three shells while its claws are shut over its core. Then it opens them for 3 s and fires three fans of 3 | It also lunges at you as its claws open |
 | Ram | 120 | Matches your height, shows a wide band for a second, and charges through it. Then it rests for 3.4 s with its core showing, and fires three fans of 3 at you | The band shows for only 0.7 s, and it fires a fourth fan |
+| Reaper | 150, and 25 for each arm | Raises one arm for a second, and then slashes 8 bullets across that half of the field. Its core can't be hurt while both arms are whole | It also fires 3 quick bullets at you after each slash |
+| Coil | 200 | Turns a ring of links around its core and fires rings of 8 bullets outwards. The only way in is the gap between its head and its tail, which slows down as it passes your side | It turns the other way and faster, its ring loosens and tightens, and it fires rings of 10 more often |
 | Carrier | 120 | Drifts up and down and fires fans of bullets | It fires faster, and also aims at you |
 
 - **The Queen's** core always shows. Stay level with it, and move up or down only for the fans. Her mites give no points and don't count for any bonus, and they go when she does.
 - **The Stinger's** shells land where you are, above you and below you, so move away from each. Be level with the core when the claws open, and stay well back once it lunges.
 - **The Ram** can't be hurt until it rests. Stay near the middle, so that you can go either way, and leave the band as soon as it shows. The core is on its back, just above its head.
-- A shot that a shut claw or wing case stops makes a spark and a dull sound.
+- **The Reaper** raises its arms in turn, so watch which one goes up and move to the other half. Break one arm to get at the core, and then stay on that side. An arm that breaks while it is up doesn't slash.
+- **The Coil** never hides its core, but its ring stops every shot that isn't in line with the gap. No bullets come out of the gap. Save the rail gun or a charged beam for the moment when it faces you.
+- A shot that a shut claw, a wing case, the guard of a Reaper or the ring of a Coil stops makes a spark and a dull sound.
 
 ## Weapons
 

@@ -57,7 +57,7 @@ describe('the bosses', () => {
   });
 
   it('end the levels in this order', () => {
-    expect(LEVELS.map(({ boss }) => boss)).toEqual(['queen', 'stinger', 'ram', 'carrier', 'carrier']);
+    expect(LEVELS.map(({ boss }) => boss)).toEqual(['queen', 'stinger', 'ram', 'reaper', 'coil']);
   });
 
   it('are worth 5,000 points each', () => {

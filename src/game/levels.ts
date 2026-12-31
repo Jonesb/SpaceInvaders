@@ -243,7 +243,7 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'brokenMoon',
     marchSpeedScale: 1.15,
-    boss: 'carrier',
+    boss: 'reaper',
     bossAttack: {
       fanAnglesDegrees: [-30, -10, 10, 30],
       driftSpeedPxPerSecond: 100,
@@ -308,7 +308,7 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'darkStar',
     marchSpeedScale: 1.2,
-    boss: 'carrier',
+    boss: 'coil',
     bossAttack: {
       fanAnglesDegrees: [-50, -30, -10, 10, 30, 50],
       driftSpeedPxPerSecond: 90,

@@ -201,7 +201,8 @@ describe('the whole mix never clips', () => {
   it.each([
     ['stinger', 1, ['ringBurst', 'shotBlocked', 'enemyCharged']],
     ['ram', 2, ['enemyWarning', 'shotBlocked', 'enemyCharged']],
-    ['carrier', 3, ['bossAngered']],
+    ['reaper', 3, ['enemyWarning', 'enemyCharged', 'hit', 'bossPartBroken', 'bossAngered']],
+    ['coil', 4, ['shotBlocked', 'bossAngered']],
   ] as const)('in the fight with a %s, to its end', (kind, levelIndex, itsEffects) => {
     expect(levelAt(levelIndex).boss).toBe(kind);
     // The average player also loses lives.
