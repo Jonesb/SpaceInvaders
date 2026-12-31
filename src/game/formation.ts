@@ -25,6 +25,8 @@ export interface FormationUpdate {
   readonly bullets: readonly Bullet[];
   /** What the enemies left behind in this step. */
   readonly hazards: readonly Hazard[];
+  /** The ships that others let out in this step. The caller gives each its id. */
+  readonly released: readonly Omit<Enemy, 'id'>[];
   readonly events: readonly GameEvent[];
   readonly seed: number;
   /** True once a ship still in formation has reached the defence line. */
@@ -95,6 +97,7 @@ export function updateFormation(scene: FormationScene): FormationUpdate {
     waiting: waiting.filter((enemy) => !hasEntered(enemy)),
     bullets: [...volley.bullets, ...turretFire.bullets, ...marchers.bullets, ...solos.bullets],
     hazards: [...marchers.hazards, ...solos.hazards],
+    released: solos.released,
     events: [...marchers.events, ...solos.events],
     seed: solos.seed,
     hasBreached: ships.some((ship) => ship.x <= FIELD.defenceLineXPx),

@@ -9,6 +9,7 @@ import {
   MENDER,
   MITE_CLOUD,
   NEEDLE,
+  NEST,
   PHANTOM,
   PINWHEEL,
   SNARE,
@@ -217,6 +218,8 @@ function firstCourse(kind: SoloKind, slot: number, yPx: number): Course {
         { x: MENDER.idleXPx, y: yPx },
         { kind: 'repair', homeYPx: yPx, targetId: undefined },
       );
+    case 'nest':
+      return holdingAt({ x: NEST.holdXPx, y: yPx }, { kind: 'drift', direction: 1 });
     case 'layer':
       return { kind: 'crossing', centreYPx: yPx };
     case 'mimic':

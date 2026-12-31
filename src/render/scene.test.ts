@@ -241,6 +241,15 @@ describe('drawScene', () => {
     expect(posesOf(open)).not.toEqual(posesOf(shut));
   });
 
+  it('opens the hatch of a nest in time with its cycle', () => {
+    const doorsAt = (act: Act): Transform[] =>
+      posesIn({ ...run, enemies: [enemyWith({ kind: 'nest', act })] }).slice(1, 3);
+    const shut = doorsAt({ step: 'waiting', seconds: 1 });
+    const open = doorsAt({ step: 'attacking', seconds: 1 });
+    expect(shut.map((pose) => pose.at(-1))).toEqual([0, 0]);
+    expect(open.map((pose) => pose.at(-1))).toEqual([-13, -13]);
+  });
+
   describe('a mimic', () => {
     const coloursOf = (shown: Run, seconds = 0): unknown[] => {
       const { context, takeFillColours } = createRecorder();

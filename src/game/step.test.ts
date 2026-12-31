@@ -545,6 +545,13 @@ describe('determinism', () => {
     expect(events.map(({ kind }) => kind)).toEqual(expect.arrayContaining(['enemyWarning', 'enemyCharged']));
   });
 
+  it('holds for a nest and the drones that it launches', () => {
+    const { states } = playWave({ solos: [{ kind: 'nest', delaySeconds: 0, yPx: 440 }] }, 600);
+    const isDroneOut = (state: GameState): boolean =>
+      state.kind === 'playing' && state.run.enemies.some(({ course }) => course.kind === 'launched');
+    expect(states.some(isDroneOut)).toBe(true);
+  });
+
   it('holds across a summary and into a level with flying ships and turrets', () => {
     const core = bossCore({ ...createBoss(), x: BOSS.arrivalXPx });
     const lastHit: Run = {

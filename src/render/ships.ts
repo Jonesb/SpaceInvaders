@@ -1,6 +1,7 @@
 import { flightAt } from '../game/flight';
 import type { Enemy, FlightKind, Point } from '../game/types';
 import { drawBulwark, drawMender, drawMirror, drawWarden } from './defenders';
+import { drawNest } from './heavies';
 import { PALETTE } from './palette';
 import { barrelDegrees, enemyPose, playerPose, poseFrame } from './poses';
 import { AMBER, drawEye, drawPart, PLUM, VIOLET } from './shipParts';
@@ -286,6 +287,9 @@ export function drawEnemyShip(
       return;
     case 'mimic':
       drawMimic(context, enemy, frame);
+      return;
+    case 'nest':
+      drawNest(context, enemy.act, frame);
       return;
     case 'sniper':
       drawSniper(context, enemy, frame);

@@ -1,6 +1,6 @@
 import { ENEMIES, FIELD, HOLDING, STEP_SECONDS } from './config';
 import { countUp } from './timers';
-import type { Course, Enemy, Point } from './types';
+import type { Course, Enemy, Point, VerticalDirection } from './types';
 
 export type CourseOf<Kind extends Course['kind']> = Extract<Course, { kind: Kind }>;
 
@@ -10,6 +10,20 @@ export function moveTowards(from: Point, target: Point, speedPxPerSecond: number
   if (distancePx <= stepPx) return { x: target.x, y: target.y };
   const share = stepPx / distancePx;
   return { x: from.x + (target.x - from.x) * share, y: from.y + (target.y - from.y) * share };
+}
+
+/** Moves a height up or down by one step, and turns back at either limit. */
+export function driftVertically(
+  yPx: number,
+  direction: VerticalDirection,
+  speedPxPerSecond: number,
+  { minYPx, maxYPx }: { readonly minYPx: number; readonly maxYPx: number },
+): { yPx: number; direction: VerticalDirection } {
+  const next = yPx + direction * speedPxPerSecond * STEP_SECONDS;
+  return {
+    yPx: Math.max(minYPx, Math.min(maxYPx, next)),
+    direction: next >= maxYPx ? -1 : next <= minYPx ? 1 : direction,
+  };
 }
 
 /**

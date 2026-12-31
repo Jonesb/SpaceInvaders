@@ -1,5 +1,6 @@
 import { leave } from './courses';
 import { fireBulwark, moveMender, turnMirror } from './defenders';
+import { moveLaunchedDrone, moveNest } from './heavies';
 import { fireBombardier, fireLobber, moveLayer, movePinwheel, moveSniper } from './shooters';
 import { moveMite, moveNeedle, moveSkipper } from './swarm';
 import { countUp } from './timers';
@@ -27,6 +28,8 @@ export interface EnemyUpdate {
   readonly events?: readonly GameEvent[];
   /** The ships that it gave one hit back to. */
   readonly healedIds?: readonly number[];
+  /** The ships that it let out. `step.ts` gives each its id. */
+  readonly released?: readonly Omit<Enemy, 'id'>[];
   readonly seed: number;
 }
 
@@ -37,6 +40,7 @@ export interface GroupUpdate {
   readonly events: readonly GameEvent[];
   /** Has a ship once for each hit that it got back. */
   readonly healedIds: readonly number[];
+  readonly released: readonly Omit<Enemy, 'id'>[];
   readonly seed: number;
 }
 
@@ -55,6 +59,7 @@ export function movesAlone({ course }: Enemy): boolean {
     case 'jumping':
     case 'crossing':
     case 'drifting':
+    case 'launched':
     case 'holding':
     case 'leaving':
       return true;
@@ -74,6 +79,7 @@ export function updateByKind(enemies: readonly Enemy[], scene: EnemyScene): Grou
   const hazards: Hazard[] = [];
   const events: GameEvent[] = [];
   const healedIds: number[] = [];
+  const released: Omit<Enemy, 'id'>[] = [];
   for (const enemy of enemies) {
     const update = updateOne(enemy, { ...scene, seed });
     if (update.enemy !== undefined) remaining.push(update.enemy);
@@ -81,9 +87,10 @@ export function updateByKind(enemies: readonly Enemy[], scene: EnemyScene): Grou
     hazards.push(...(update.hazards ?? []));
     events.push(...(update.events ?? []));
     healedIds.push(...(update.healedIds ?? []));
+    released.push(...(update.released ?? []));
     seed = update.seed;
   }
-  return { enemies: remaining, bullets, hazards, events, healedIds, seed };
+  return { enemies: remaining, bullets, hazards, events, healedIds, released, seed };
 }
 
 function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
@@ -110,6 +117,8 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return moveSnare(enemy, scene);
     case 'mimic':
       return moveMimic(enemy, scene);
+    case 'nest':
+      return moveNest(enemy, scene);
     case 'sniper':
       return moveSniper(enemy, scene);
     case 'lobber':
@@ -120,8 +129,12 @@ function updateOne(enemy: Enemy, scene: EnemyScene): EnemyUpdate {
       return turnMirror(enemy, scene);
     case 'mender':
       return moveMender(enemy, scene);
-    case 'warden':
     case 'drone':
+      // The rules in `formation.ts` cover every other drone.
+      return enemy.course.kind === 'launched'
+        ? moveLaunchedDrone(enemy, enemy.course, scene)
+        : { enemy, seed: scene.seed };
+    case 'warden':
     case 'brood':
     case 'gunner':
     case 'diver':

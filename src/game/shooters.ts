@@ -1,5 +1,5 @@
 import { BOMBARDIER, ENEMIES, LAYER, LOBBER, PINWHEEL, SNIPER, SOLO, STEP_SECONDS } from './config';
-import { hold } from './courses';
+import { driftVertically, hold } from './courses';
 import type { CourseOf } from './courses';
 import { layMine, lobShell } from './hazards';
 import { bulletAtAngle } from './projectiles';
@@ -176,14 +176,14 @@ function followWithAim(
   // The short way round.
   const turn = Math.atan2(Math.sin(wanted), Math.cos(wanted));
   const limit = SNIPER.turnRadiansPerSecond * STEP_SECONDS;
-  const y = course.holdPoint.y + direction * SNIPER.driftSpeedPxPerSecond * STEP_SECONDS;
+  const drift = driftVertically(course.holdPoint.y, direction, SNIPER.driftSpeedPxPerSecond, SOLO);
   return {
     ...course,
-    holdPoint: { x: course.holdPoint.x, y: Math.max(SOLO.minYPx, Math.min(SOLO.maxYPx, y)) },
+    holdPoint: { x: course.holdPoint.x, y: drift.yPx },
     extra: {
       kind: 'aim',
       angleRadians: angleRadians + Math.max(-limit, Math.min(limit, turn)),
-      direction: y >= SOLO.maxYPx ? -1 : y <= SOLO.minYPx ? 1 : direction,
+      direction: drift.direction,
     },
   };
 }

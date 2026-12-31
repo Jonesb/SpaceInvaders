@@ -47,7 +47,8 @@ export type SoloKind =
   | 'snare'
   | 'sniper'
   | 'mender'
-  | 'mimic';
+  | 'mimic'
+  | 'nest';
 export type EnemyKind = RowKind | SoloKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
@@ -79,6 +80,11 @@ export type HoldingExtra =
       readonly homeYPx: number;
       /** The ship that it is repairing now. */
       readonly targetId: number | undefined;
+    }
+  | {
+      readonly kind: 'drift';
+      /** The way that it moves now, up or down. */
+      readonly direction: VerticalDirection;
     };
 
 /** What an enemy is doing. It can only do one of these at a time. */
@@ -119,6 +125,12 @@ export type Course =
   | { readonly kind: 'crossing'; readonly centreYPx: number }
   /** Drifts to the left like a pickup, or holds still while it opens. */
   | { readonly kind: 'drifting' }
+  /** Has left a nest, and weaves to the left. */
+  | {
+      readonly kind: 'launched';
+      /** Its place among the ships that leave through the same open hatch. The first is 0. */
+      readonly slot: number;
+    }
   /** Stays near the right edge until its time is up. */
   | {
       readonly kind: 'holding';

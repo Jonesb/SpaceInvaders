@@ -26,7 +26,7 @@ export function wardenOf({ wardenId }: Enemy, enemies: readonly Enemy[]): Enemy 
   return wardenId === undefined ? undefined : enemies.find(({ id }) => id === wardenId);
 }
 
-/** The cycle of a plate or a shell that opens and shuts. */
+/** The cycle of a plate, a shell or a hatch that opens and shuts. */
 interface PlateTiming {
   readonly shutSeconds: number;
   readonly openingSeconds: number;
@@ -62,7 +62,8 @@ export function fireBulwark(bulwark: Enemy, { player, seed }: EnemyScene): Enemy
   };
 }
 
-function nextPlateAct(act: Act, timing: PlateTiming): Act {
+/** Runs the cycle of a plate, a shell or a hatch on by one step. */
+export function nextPlateAct(act: Act, timing: PlateTiming): Act {
   switch (act.step) {
     case 'waiting':
       return tickAct(act, timing.shutSeconds, 'attacking');

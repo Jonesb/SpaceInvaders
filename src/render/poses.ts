@@ -277,6 +277,21 @@ export function snareLegShiftsPx(frame: number): readonly number[] {
   return SNARE_LEGS_SHIFT_PX.map((_, pair) => valueAt(SNARE_LEGS_SHIFT_PX, frame + pair));
 }
 
+const NEST_HORNS_SKEW_X = [0, 0.04, 0, -0.04];
+
+/** The two doors of the hatch swing apart in steps. `openness` runs from 0 to 1. */
+export function nestPose(
+  openness: number,
+  frame: number,
+): { readonly horns: PartPose; readonly upperDoor: PartPose; readonly hatch: number } {
+  const hatch = Math.round(openness * PLATE_STEPS) / PLATE_STEPS;
+  return {
+    horns: { ...REST, skewX: valueAt(NEST_HORNS_SKEW_X, frame) },
+    upperDoor: { ...REST, shiftYPx: 0 - hatch * 13, turnRadians: hatch * 0.25 },
+    hatch,
+  };
+}
+
 const MIMIC_BLINK_CYCLE_FRAMES = 30;
 const MIMIC_BLINK_FRAMES = 4;
 

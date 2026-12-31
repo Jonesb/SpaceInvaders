@@ -143,7 +143,7 @@ function stepRun(run: Run, input: Input): StepResult {
       hitVolleyCount: run.tally.hitVolleyCount + hitVolleyCount,
       missedVolleyCount: run.tally.missedVolleyCount + missedVolleyCount,
       destroyedCount: run.tally.destroyedCount + resolved.destroyed.length,
-      releasedCount: run.tally.releasedCount + resolved.releasedCount,
+      releasedCount: run.tally.releasedCount + advanced.releasedCount + resolved.releasedCount,
     },
     player: webs.player,
     projectiles: webs.projectiles,
@@ -204,6 +204,8 @@ interface PhaseUpdate {
   readonly run: Run;
   readonly events: readonly GameEvent[];
   readonly hasBreached: boolean;
+  /** How many enemies others let out in this step. */
+  readonly releasedCount: number;
 }
 
 /** Moves the enemies, and moves on to the next phase when this one is over. */
@@ -214,9 +216,14 @@ function advancePhase(run: Run): PhaseUpdate {
     case 'intermission': {
       const secondsLeft = countDown(phase.secondsLeft);
       if (secondsLeft > 0) {
-        return { run: { ...run, phase: { ...phase, secondsLeft } }, events: [], hasBreached: false };
+        return {
+          run: { ...run, phase: { ...phase, secondsLeft } },
+          events: [],
+          hasBreached: false,
+          releasedCount: 0,
+        };
       }
-      return { ...startPhase(run, phase.next), hasBreached: false };
+      return { ...startPhase(run, phase.next), hasBreached: false, releasedCount: 0 };
     }
 
     case 'wave': {
@@ -233,9 +240,10 @@ function advancePhase(run: Run): PhaseUpdate {
           },
           events: [],
           hasBreached: false,
+          releasedCount: 0,
         };
       }
-      const { formation, enemies, waiting, bullets, hazards, events, seed, hasBreached } = updateFormation({
+      const update = updateFormation({
         formation: phase.formation,
         enemies: run.enemies,
         waiting: phase.waiting,
@@ -245,16 +253,19 @@ function advancePhase(run: Run): PhaseUpdate {
         fireIntervalSeconds: waveAt(run.levelIndex, phase.waveIndex).fireIntervalSeconds,
         marchSpeedScale: level.marchSpeedScale,
       });
+      const { formation, waiting, bullets, hazards, released, events, seed, hasBreached } = update;
+      const moved: Run = {
+        ...run,
+        seed,
+        enemies: update.enemies,
+        projectiles: [...run.projectiles, ...bullets, ...hazards],
+        phase: { ...phase, formation, waiting },
+      };
       return {
-        run: {
-          ...run,
-          seed,
-          enemies,
-          projectiles: [...run.projectiles, ...bullets, ...hazards],
-          phase: { ...phase, formation, waiting },
-        },
+        run: withReleased(moved, released),
         events,
         hasBreached,
+        releasedCount: released.length,
       };
     }
 
@@ -268,9 +279,20 @@ function advancePhase(run: Run): PhaseUpdate {
         },
         events: [],
         hasBreached: false,
+        releasedCount: 0,
       };
     }
   }
+}
+
+/** Adds the ships that others let out, each with an id that no enemy of the wave has had. */
+function withReleased(run: Run, released: readonly Omit<Enemy, 'id'>[]): Run {
+  const { enemies, nextEnemyId } = run;
+  return {
+    ...run,
+    enemies: [...enemies, ...released.map((enemy, i): Enemy => ({ ...enemy, id: nextEnemyId + i }))],
+    nextEnemyId: nextEnemyId + released.length,
+  };
 }
 
 function startPhase(run: Run, next: NextPhase): { run: Run; events: GameEvent[] } {
@@ -311,17 +333,9 @@ function resolveHits(run: Run): HitsUpdate {
   }
   const { enemies, projectiles, points, ...hits } = hitEnemies(run.enemies, run.projectiles);
   // These join after the hits of this step, so whatever let them out can't hit them too.
-  const released = hits.destroyed
-    .flatMap(releasedBy)
-    .map((enemy, i): Enemy => ({ ...enemy, id: run.nextEnemyId + i }));
+  const released = hits.destroyed.flatMap(releasedBy);
   return {
-    run: {
-      ...run,
-      enemies: [...enemies, ...released],
-      nextEnemyId: run.nextEnemyId + released.length,
-      projectiles,
-      score: run.score + points,
-    },
+    run: withReleased({ ...run, enemies, projectiles, score: run.score + points }, released),
     releasedCount: released.length,
     ...hits,
   };

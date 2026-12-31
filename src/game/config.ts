@@ -184,6 +184,7 @@ export const ENEMIES: Record<
   mender: { health: 1, points: 300, size: { widthPx: 44, heightPx: 34 } },
   sniper: { health: 2, points: 300, size: { widthPx: 50, heightPx: 28 } },
   snare: { health: 2, points: 300, size: { widthPx: 40, heightPx: 36 } },
+  nest: { health: 14, points: 1200, size: { widthPx: 84, heightPx: 76 } },
   mimic: { health: 2, points: 350, size: { widthPx: 40, heightPx: 38 } },
 };
 
@@ -484,6 +485,36 @@ export const MIMIC = {
   /** How much of that time it takes to open. */
   openingSeconds: 0.2,
   lungeSpeedPxPerSecond: 330,
+} as const;
+
+export const NEST = {
+  holdXPx: 880,
+  arrivalSpeedPxPerSecond: 300,
+  driftSpeedPxPerSecond: 28,
+  /** It is larger than a ship of a formation, so it turns back earlier at the top and bottom. */
+  minYPx: 98,
+  maxYPx: 448,
+  /** On top of the time that the hatch takes to close. */
+  shutSeconds: 1.7,
+  openingSeconds: 0.4,
+  /** From the moment that the hatch starts to open until it starts to close. */
+  openSeconds: 2.7,
+  closingSeconds: 0.3,
+  /** One drone leaves at each of these, counted from the moment that the hatch starts to open. */
+  launchSeconds: [0.6, 1.2, 1.8],
+  hatchOffsetXPx: -34,
+} as const;
+
+/** A drone that a nest has launched. */
+export const LAUNCHED_DRONE = {
+  speedPxPerSecond: 130,
+  weaveSpeedPxPerSecond: 90,
+  weaveRadiansPerSecond: 2.4,
+  /** The first of the three drifts up this fast, and the last drifts down. */
+  spreadSpeedPxPerSecond: 22,
+  /** It fires once, this long after its launch. */
+  fireSeconds: 1.1,
+  muzzleOffsetXPx: -20,
 } as const;
 
 /** How large the explosion of a mine or a web is that the player shoots. */

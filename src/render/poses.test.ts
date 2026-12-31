@@ -24,6 +24,7 @@ import {
   mirrorPose,
   mitePose,
   needlePose,
+  nestPose,
   phantomPose,
   pinwheelPose,
   playerPose,
@@ -106,6 +107,7 @@ describe('every ship animates in its own body', () => {
     ['sniper legs', 1, { x: -6, y: -20 }, (f: number) => sniperPose(WAITING, f).legs],
     ['warden prongs', 1, { x: -24, y: -20 }, (f: number) => wardenPose(f).prongs],
     ['mender wings', 1, { x: 12, y: -25 }, (f: number) => menderPose(f).wings],
+    ['nest horns', 3, { x: -12, y: -50 }, (f: number) => nestPose(0, f).horns],
     ['dodger wings', 1, { x: 20, y: -24 }, (f: number) => dodgerPose(f).wings],
     ['bombardier legs', 3, { x: 0, y: 22 }, (f: number) => bombardierPose(WAITING, f).legs],
     ['bombardier body', 1, { x: 24, y: 0 }, (f: number) => bombardierPose(WAITING, f).body],
@@ -138,6 +140,7 @@ describe('every ship animates in its own body', () => {
     expect(sniperPose(WAITING, 0)).toEqual({ legs: REST, barrel: REST });
     expect(webPose(0)).toEqual({ threads: REST });
     expect(phantomPose(0)).toEqual({ wings: REST });
+    expect(nestPose(0, 0)).toEqual({ horns: REST, upperDoor: REST, hatch: 0 });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
     expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
   });
@@ -377,6 +380,13 @@ describe('a mirror', () => {
   it('sends a glint along its shell every 2 s', () => {
     expect([glintShiftPx(0), glintShiftPx(23), glintShiftPx(24)]).toEqual([0, expect.closeTo(55.2), 0]);
   });
+});
+
+it('a nest swings the doors of its hatch apart in three steps', () => {
+  const doors = [0, 0.34, 0.67, 1].map((openness) => nestPose(openness, 0));
+  expect(doors.map(({ upperDoor }) => (0 - upperDoor.shiftYPx).toFixed(1))).toEqual(['0.0', '4.3', '8.7', '13.0']);
+  expect(doors.map(({ upperDoor }) => upperDoor.turnRadians.toFixed(2))).toEqual(['0.00', '0.08', '0.17', '0.25']);
+  expect(doors.map(({ hatch }) => hatch.toFixed(2))).toEqual(['0.00', '0.33', '0.67', '1.00']);
 });
 
 describe('a mimic', () => {
