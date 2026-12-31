@@ -40,7 +40,7 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 
 | Level | Place | New enemies | Formations march | Boss | Full speed bonus up to |
 | :- | :- | :- | :- | :- | :- |
-| 1 | Ringed planet | Drone, Gunner, Diver, Turret, Mite, Skipper, Needle, Bombardier | At normal speed | Queen | 70 s |
+| 1 | Ringed planet | Drone, Gunner, Diver, Turret, Mite, Skipper, Needle, Bombardier | At normal speed | Queen | 75 s |
 | 2 | Magenta nebula | Brood, Pinwheel, Layer, Phantom | 5% faster | Stinger | 85 s |
 | 3 | Ice belt | Bulwark, Lobber, Dodger, Snare | 10% faster | Ram | 100 s |
 | 4 | Broken moon | Sniper, Mirror, Warden, Mender | 15% faster | Reaper | 80 s |
@@ -57,7 +57,7 @@ The summary after each level adds up to 3,000 points for each of these:
 
 | Bonus | Rule | Examples |
 | :- | :- | :- |
-| Speed | 3,000 up to the time in the table above, then 50 less for each further second | Level 1, 70 s: 3,000. 90 s: 2,000. 130 s or more: 0 |
+| Speed | 3,000 up to the time in the table above, then 50 less for each further second | Level 1, 75 s: 3,000. 90 s: 2,250. 135 s or more: 0 |
 | Accuracy | 30 for each percent of shots that hit | 50%: 1,500. 100%: 3,000 |
 | Enemies destroyed | 3,000 for all of them, then 500 less for each one missed | 2 missed: 2,000. 6 or more missed: 0 |
 

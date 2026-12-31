@@ -778,15 +778,15 @@ describe('the summary of a level', () => {
     expect(textsIn(summary, wait(defeated, 1.4))).toEqual([
       'LEVEL 1 COMPLETE',
       'Time 1:18',
-      '+2,600',
+      '+2,850',
       'Accuracy 64%',
       '+1,920',
       `Enemies destroyed ${enemyCountAt(0) - 2}/${enemyCountAt(0)}`,
       '+2,000',
       'Bonus',
-      '+6,520',
+      '+6,770',
       'Score',
-      '20,520',
+      '20,770',
       'Press Enter for level 2',
     ]);
   });

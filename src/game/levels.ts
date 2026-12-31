@@ -56,7 +56,7 @@ export const LEVELS: readonly Level[] = [
     place: 'ringedPlanet',
     marchSpeedScale: 1,
     boss: 'queen',
-    fullTimeSeconds: 70,
+    fullTimeSeconds: 75,
     waves: [
       {
         rows: [
