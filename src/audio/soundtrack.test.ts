@@ -51,6 +51,7 @@ describe('effects', () => {
     [{ kind: 'enemyBeamFired', ...at }, 'enemyBeamFired'],
     [{ kind: 'bossArrived' }, 'bossArrived'],
     [{ kind: 'bossAngered', ...at }, 'bossAngered'],
+    [{ kind: 'bossPartBroken', ...at }, 'bossPartBroken'],
     [{ kind: 'bossDefeated', ...at, core: at }, 'bossDefeated'],
   ] as const satisfies readonly (readonly [GameEvent, string])[])('$0.kind plays %s', (event, effect) => {
     expect(effectsFor([event])).toEqual([effect]);

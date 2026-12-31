@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { createBoss } from '../game/boss';
 import { STEP_SECONDS } from '../game/config';
 import { LEVELS } from '../game/levels';
 import { createRun } from '../game/step';
 import { inputWith, playSteps } from '../game/testHelpers';
-import type { Act, GameState, Input, Point, Run } from '../game/types';
+import type { Act, GameState, Input, Point, Reaper, Run } from '../game/types';
 import { createWave } from '../game/waves';
 import {
   advanceFlight,
@@ -32,6 +33,7 @@ import {
   poseFrame,
   queenPose,
   ramPose,
+  reaperArmTurn,
   REST,
   skipperPose,
   stingerPose,
@@ -491,5 +493,38 @@ describe('a ram', () => {
     const warning = { step: 'warning', seconds: 0 } as const;
     expect([0, 1].map((frame) => ramPose(warning, 0, frame).head.shiftXPx)).toEqual([6, 9]);
     expect(ramPose({ step: 'charging', seconds: 0 }, 0, 0).legs.skewX).toBe(0.3);
+  });
+});
+
+describe('an arm of a reaper', () => {
+  const reaper = createBoss('reaper');
+  const turnAt = (act: Reaper['act'], side: 'upper' | 'lower' = 'upper'): number =>
+    reaperArmTurn({ ...reaper, act }, side, 0);
+  const raising = (seconds: number): number => turnAt({ step: 'raising', seconds });
+  const recovering = (seconds: number): number => turnAt({ step: 'recovering', seconds });
+
+  it('goes up in steps before the slash, and stays there until just before it', () => {
+    expect([0, 0.05, 1 / 12, 2 / 12, 4 / 12, 0.8].map((at) => raising(at).toFixed(4))).toEqual([
+      '0.0000',
+      '0.0000',
+      '0.1875',
+      '0.3750',
+      '0.7500',
+      '0.7500',
+    ]);
+  });
+
+  it('comes down past its place in the slash, and drifts back to it', () => {
+    expect(recovering(0)).toBeLessThan(raising(0.8));
+    expect(recovering(0)).toBeGreaterThan(0);
+    expect(recovering(1 / 12)).toBeLessThan(-0.3);
+    expect(recovering(0.3)).toBeGreaterThan(recovering(1 / 6));
+    expect(recovering(0.5)).toBe(0);
+  });
+
+  it('is almost still while it is the turn of the other one', () => {
+    expect(turnAt({ step: 'raising', seconds: 0.5 }, 'lower')).toBe(0);
+    const idle = FRAMES.map((frame) => reaperArmTurn(reaper, 'lower', frame));
+    expect([Math.min(...idle), Math.max(...idle)]).toEqual([0, 0.06]);
   });
 });

@@ -289,6 +289,16 @@ export const EFFECTS = {
       { kind: 'noise', keeps: 'low', cutoffsHz: [300, 1200], seconds: 0.8, level: 0.6, attackSeconds: 0.05, releaseSeconds: 0.3 },
     ],
   },
+  /** A low crack, and what broke off falling away. */
+  bossPartBroken: {
+    seconds: 0.5,
+    peak: 0.3,
+    voices: [
+      { kind: 'noise', keeps: 'low', cutoffsHz: [2600, 300], seconds: 0.14, level: 1, decayPerSecond: 22 },
+      { kind: 'noise', keeps: 'low', cutoffsHz: [900, 120], startSeconds: 0.07, seconds: 0.43, level: 0.7, decayPerSecond: 7, releaseSeconds: 0.15 },
+      { kind: 'tone', wave: 'sine', pitchesHz: [150, 45], seconds: 0.4, level: 0.8, decayPerSecond: 9, releaseSeconds: 0.1 },
+    ],
+  },
   bossDefeated: {
     seconds: 2.2,
     peak: 0.4,

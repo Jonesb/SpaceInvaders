@@ -314,8 +314,19 @@ export interface Ram extends BossBase<'ram'> {
   readonly act: Cycle<'lining' | 'warning' | 'charging' | 'returning' | 'resting'>;
 }
 
+export type ArmSide = 'upper' | 'lower';
+
+export interface Reaper extends BossBase<'reaper'> {
+  readonly direction: VerticalDirection;
+  /** The hits that each arm can still take. At 0 it is broken. */
+  readonly armHealth: Readonly<Record<ArmSide, number>>;
+  /** The arm whose turn it is to slash. */
+  readonly activeArm: ArmSide;
+  readonly act: Cycle<'raising' | 'recovering'>;
+}
+
 /** The end of a level. Each kind also holds what only its own attacks have to remember. */
-export type Boss = Carrier | Queen | Stinger | Ram;
+export type Boss = Carrier | Queen | Stinger | Ram | Reaper;
 export type BossKind = Boss['kind'];
 
 /** What follows an intermission: a wave of the level, or the boss once every wave is cleared. */
@@ -411,6 +422,8 @@ export type GameEvent =
   /** A shot or a beam reached an enemy that it can't hurt now. */
   | { readonly kind: 'shotBlocked'; readonly x: number; readonly y: number }
   | { readonly kind: 'bossAngered'; readonly x: number; readonly y: number }
+  /** A boss has lost a part with health of its own, such as an arm. */
+  | { readonly kind: 'bossPartBroken'; readonly x: number; readonly y: number }
   | { readonly kind: 'explosion'; readonly x: number; readonly y: number; readonly sizePx: number }
   | {
       readonly kind: 'weaponCollected';

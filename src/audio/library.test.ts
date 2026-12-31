@@ -33,6 +33,7 @@ const EFFECT_LIMITS = {
   waveStarted: [0.35, 0.2],
   bossArrived: [1.6, 0.28],
   bossAngered: [0.8, 0.32],
+  bossPartBroken: [0.5, 0.3],
   bossDefeated: [2.2, 0.4],
 } as const satisfies Record<keyof typeof EFFECTS, readonly [seconds: number, peak: number]>;
 const MUSIC_PEAK = 0.3;

@@ -660,6 +660,15 @@ export const BOSSES: Record<
     maxYPx: 440,
     core: { offsetXPx: 14, offsetYPx: -44, widthPx: 34, heightPx: 46 },
   },
+  reaper: {
+    health: 150,
+    spawnXPx: 1110,
+    holdXPx: 820,
+    arrivalSpeedPxPerSecond: 190,
+    minYPx: 180,
+    maxYPx: 410,
+    core: { offsetXPx: -10, offsetYPx: 4, widthPx: 34, heightPx: 46 },
+  },
 };
 
 export const CARRIER = {
@@ -768,6 +777,38 @@ export const RAM = {
   fanAnglesDegrees: [-22, 0, 22],
   bulletSpeedPxPerSecond: 200,
   muzzleOffsetXPx: -80,
+} as const;
+
+export const REAPER = {
+  driftSpeedPxPerSecond: 40,
+  /** Its body and its head. */
+  hull: [
+    { offsetXPx: 10, offsetYPx: 0, widthPx: 50, heightPx: 150 },
+    { offsetXPx: -25, offsetYPx: -80, widthPx: 70, heightPx: 40 },
+  ],
+  arms: {
+    upper: { offsetXPx: -62, offsetYPx: -46, widthPx: 100, heightPx: 56 },
+    lower: { offsetXPx: -62, offsetYPx: 52, widthPx: 100, heightPx: 56 },
+  },
+  /** For each arm, on top of the health of the core. */
+  armHealth: 25,
+  /** The loss of an arm throws it back this far, and it comes back as fast as it arrived. */
+  flinchXPx: 14,
+  /** From the moment that an arm starts to go up until it slashes. */
+  raisingSeconds: 1,
+  recoveringSeconds: 1.1,
+  /** A slash is a slanted line of bullets, which spreads away from the middle as it flies. */
+  slashBulletCount: 8,
+  slashOffsetXPx: -90,
+  slashFirstOffsetYPx: 16,
+  slashSpacingYPx: 13,
+  slashSpreadRadians: 0.07,
+  slashSpeedPxPerSecond: 250,
+  /** Counted from the slash. Only from half health down. */
+  burstSeconds: 0.5,
+  burstOffsetsXPx: [-50, -32, -14],
+  burstOffsetYPx: -60,
+  burstSpeedPxPerSecond: 260,
 } as const;
 
 /** What a level is worth after its boss, for speed, accuracy and enemies destroyed. */

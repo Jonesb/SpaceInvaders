@@ -45,6 +45,7 @@ function effectFor(event: GameEvent): EffectName {
     case 'enemyBeamFired':
     case 'bossArrived':
     case 'bossAngered':
+    case 'bossPartBroken':
     case 'bossDefeated':
       return event.kind;
   }

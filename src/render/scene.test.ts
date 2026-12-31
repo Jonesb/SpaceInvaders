@@ -4,7 +4,7 @@ import { BOSSES } from '../game/config';
 import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
-import type { Act, Boss, Course, Enemy, GameState, Input, NextPhase, Queen, Ram, Run } from '../game/types';
+import type { Act, ArmSide, Boss, Course, Enemy, GameState, Input, NextPhase, Queen, Ram, Reaper, Run } from '../game/types';
 import { PALETTE } from './palette';
 import type { View } from './scene';
 import { createRecorder, FakePath2D } from './testHelpers';
@@ -484,7 +484,7 @@ function cracksIn(boss: Boss, cracks: string): number {
   return takeStrokedPaths().filter((path) => path.startsWith(cracks)).length;
 }
 
-it.each(['carrier', 'queen', 'stinger'] as const)('the core of a %s is drawn where the rules have it', (kind) => {
+it.each(['carrier', 'queen', 'stinger', 'reaper'] as const)('the core of a %s is drawn where the rules have it', (kind) => {
   const { context, takeShifts } = createRecorder();
   const phase = { kind: 'boss', boss: createBoss(kind) } as const;
   drawScene(context, { kind: 'playing', run: { ...createRun(1), phase } }, createView());
@@ -642,6 +642,48 @@ describe('a ram', () => {
   });
 });
 
+describe('a reaper', () => {
+  const reaper = createBoss('reaper');
+  /** The upper shoulder and the lower one. */
+  const SHOULDERS = [[-4, -30], [2, 38]];
+
+  function record<T>(boss: Reaper, take: (recorder: ReturnType<typeof createRecorder>) => T, seconds = 0): T {
+    const recorder = createRecorder();
+    const run: Run = { ...createRun(1), phase: { kind: 'boss', boss } };
+    drawScene(recorder.context, { kind: 'playing', run }, { ...createView(), seconds });
+    return take(recorder);
+  }
+
+  const shouldersOf = (upper: number, lower: number): (readonly number[])[] =>
+    record({ ...reaper, armHealth: { upper, lower } }, ({ takeShifts }) => takeShifts()).filter((shift) =>
+      SHOULDERS.some((place) => String(place) === String(shift)),
+    );
+
+  it('draws an arm at each shoulder until it breaks', () => {
+    expect(shouldersOf(25, 25)).toEqual(SHOULDERS);
+    expect(shouldersOf(0, 25)).toEqual(SHOULDERS.slice(1));
+    expect(shouldersOf(1, 0)).toEqual(SHOULDERS.slice(0, 1));
+    expect(shouldersOf(0, 0)).toEqual([]);
+  });
+
+  it('raises only the arm that is about to slash, and the lower one upside down', () => {
+    const isRaised = (side: ArmSide, activeArm: ArmSide): boolean => {
+      const armHealth = { upper: 0, lower: 0, [side]: 25 };
+      const boss: Reaper = { ...reaper, armHealth, activeArm, act: { step: 'raising', seconds: 0.5 } };
+      return record(boss, ({ takeRotations }) => takeRotations()).includes(0.75);
+    };
+    expect([isRaised('upper', 'upper'), isRaised('lower', 'upper')]).toEqual([true, false]);
+    expect([isRaised('upper', 'lower'), isRaised('lower', 'lower')]).toEqual([false, true]);
+    const scales = record(reaper, ({ takeScales }) => takeScales());
+    expect(scales.filter(([, down]) => down === -1)).toHaveLength(1);
+  });
+
+  it('cracks at half health', () => {
+    expect(cracksIn({ ...reaper, health: 76 }, 'M4 -40 L14')).toBe(0);
+    expect(cracksIn({ ...reaper, health: 75 }, 'M4 -40 L14')).toBe(2);
+  });
+});
+
 /** How long the coral part of the health meter is, at its upper edge. */
 function meterWidthPx(boss: Boss): number {
   const { context, takeFilledPolygons } = createRecorder();
@@ -777,6 +819,7 @@ describe('the level on screen', () => {
     ['queen', 'QUEEN'],
     ['stinger', 'STINGER'],
     ['ram', 'RAM'],
+    ['reaper', 'REAPER'],
   ] as const)('names a %s beside its health, and in the strip that announces it', (kind, name) => {
     const boss = createBoss(kind);
     const run: Run = { ...createRun(1), phase: { kind: 'boss', boss } };

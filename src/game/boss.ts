@@ -1,14 +1,28 @@
 import { updateCarrier } from './carrier';
 import { overlaps } from './collisions';
-import { BEAM, BOSSES, CARRIER, FIELD, PLAYER, QUEEN, RAM, STEP_SECONDS, WEAPONS } from './config';
+import {
+  BEAM,
+  BOSSES,
+  CARRIER,
+  FIELD,
+  PLAYER,
+  QUEEN,
+  RAM,
+  REAPER,
+  STEP_SECONDS,
+  WEAPONS,
+} from './config';
 import type { PartBox, SizePx } from './config';
 import type { BossAttack } from './levels';
 import { canBeHurt } from './player';
 import { isPlayerShot, projectileSize } from './projectiles';
 import { updateQueen } from './queen';
 import { isWingCaseOpen, ramHull, updateRam } from './ram';
+import { damageArm, isGuarding, reaperHull, updateReaper, wholeArms } from './reaper';
 import { areClawsOpen, stingerHull, updateStinger } from './stinger';
 import type {
+  ArmSide,
+  Beam,
   Boss,
   BossKind,
   Bullet,
@@ -20,7 +34,9 @@ import type {
   Projectile,
   Queen,
   Ram,
+  Reaper,
   Shell,
+  Shot,
   Stinger,
 } from './types';
 
@@ -28,6 +44,7 @@ export function createBoss(kind: 'carrier'): Carrier;
 export function createBoss(kind: 'queen'): Queen;
 export function createBoss(kind: 'stinger'): Stinger;
 export function createBoss(kind: 'ram'): Ram;
+export function createBoss(kind: 'reaper'): Reaper;
 export function createBoss(kind: BossKind): Boss;
 export function createBoss(kind: BossKind): Boss {
   const { spawnXPx: x, health } = BOSSES[kind];
@@ -47,6 +64,15 @@ export function createBoss(kind: BossKind): Boss {
     case 'ram':
       // Lining up starts with the wing cases coming down. These are down already.
       return { ...start, kind, act: { step: 'lining', seconds: RAM.closingSeconds } };
+    case 'reaper':
+      return {
+        ...start,
+        kind,
+        direction: 1,
+        armHealth: { upper: REAPER.armHealth, lower: REAPER.armHealth },
+        activeArm: 'upper',
+        act: { step: 'raising', seconds: 0 },
+      };
   }
 }
 
@@ -78,10 +104,29 @@ function isCoreOpen(boss: Boss): boolean {
       return areClawsOpen(boss);
     case 'ram':
       return isWingCaseOpen(boss);
+    case 'reaper':
+      return !isGuarding(boss);
   }
 }
 
-/** Everything that stops shots without taking damage. */
+interface Arm {
+  readonly side: ArmSide;
+  readonly part: BossPart;
+}
+
+/** The arms that are still whole. Only a reaper has any. */
+function armsOf(boss: Boss): readonly Arm[] {
+  if (boss.kind !== 'reaper') return [];
+  return wholeArms(boss).map((side) => ({ side, part: partOf(boss, REAPER.arms[side]) }));
+}
+
+/** What is worth a shot now: the core while it can be hurt, or else the parts that guard it. */
+export function bossTargets(boss: Boss): readonly BossPart[] {
+  const core = bossCore(boss);
+  return core === undefined ? armsOf(boss).map(({ part }) => part) : [core];
+}
+
+/** Everything but an open core that stops shots. The arms of a reaper also take damage. */
 export function bossHull(boss: Boss): readonly BossPart[] {
   return hullBoxes(boss).map((box) => partOf(boss, box));
 }
@@ -96,6 +141,8 @@ function hullBoxes(boss: Boss): readonly PartBox[] {
       return stingerHull(boss);
     case 'ram':
       return ramHull(boss);
+    case 'reaper':
+      return reaperHull(boss);
   }
 }
 
@@ -137,6 +184,8 @@ export function updateBoss(boss: Boss, player: Point, attack: BossAttack): BossU
       return updateStinger(boss, scene);
     case 'ram':
       return updateRam(boss, scene);
+    case 'reaper':
+      return updateReaper(boss, scene);
   }
 }
 
@@ -146,32 +195,52 @@ export interface BossHits {
   readonly events: readonly GameEvent[];
 }
 
-/** Stops shots and beams at the boss. Only the ones that reach an open core do damage. */
-export function hitBoss(boss: Boss, startingProjectiles: readonly Projectile[]): BossHits {
-  const core = bossCore(boss);
-  const hull = bossHull(boss);
-  let health = boss.health;
+/** Stops shots and beams at the boss. Only an open core and the arms of a reaper take damage. */
+export function hitBoss(startingBoss: Boss, startingProjectiles: readonly Projectile[]): BossHits {
+  let boss = startingBoss;
   const events: GameEvent[] = [];
   const projectiles = startingProjectiles.filter((projectile) => {
     if (!isPlayerShot(projectile)) return true;
-    const size = projectileSize(projectile);
-    const noseX = projectile.x + size.widthPx / 2;
-    if (core !== undefined && overlaps(projectile, size, core, core.size)) {
-      health -= projectile.kind === 'beam' ? BEAM.damage : WEAPONS[projectile.weapon].damage;
-      events.push({ kind: 'coreHit', x: noseX, y: projectile.y, by: projectile.kind });
-      return false;
-    }
-    if (!hull.some((part) => overlaps(projectile, size, part, part.size))) return true;
-    // Only a boss that hides its core needs to say that now is the wrong moment.
-    if (core === undefined) events.push({ kind: 'shotBlocked', x: noseX, y: projectile.y });
+    const hit = hitWith(projectile, boss);
+    if (hit === undefined) return true;
+    boss = hit.boss;
+    events.push(...hit.events);
     return false;
   });
-  const damaged: Boss = { ...boss, health: Math.max(0, health) };
-  if (!isBossAngry(boss) && isBossAngry(damaged) && damaged.health > 0) {
+  if (!isBossAngry(startingBoss) && isBossAngry(boss) && boss.health > 0) {
     const { x, y } = corePlace(boss);
     events.push({ kind: 'bossAngered', x, y });
   }
-  return { boss: damaged, projectiles, events };
+  return { boss, projectiles, events };
+}
+
+/** What one shot or beam does to the boss, or nothing if it flies on. */
+function hitWith(
+  projectile: Shot | Beam,
+  boss: Boss,
+): { readonly boss: Boss; readonly events: readonly GameEvent[] } | undefined {
+  const size = projectileSize(projectile);
+  const nose = { x: projectile.x + size.widthPx / 2, y: projectile.y };
+  const damage = projectile.kind === 'beam' ? BEAM.damage : WEAPONS[projectile.weapon].damage;
+  const touches = (part: BossPart): boolean => overlaps(projectile, size, part, part.size);
+
+  const core = bossCore(boss);
+  if (core !== undefined && touches(core)) {
+    return {
+      boss: { ...boss, health: Math.max(0, boss.health - damage) },
+      events: [{ kind: 'coreHit', ...nose, by: projectile.kind }],
+    };
+  }
+  const arm = armsOf(boss).find(({ part }) => touches(part));
+  if (boss.kind === 'reaper' && arm !== undefined) {
+    const damaged = damageArm(boss, arm.side, damage);
+    if (damaged.armHealth[arm.side] > 0) return { boss: damaged, events: [{ kind: 'hit', ...nose }] };
+    const { x, y } = arm.part;
+    return { boss: damaged, events: [{ kind: 'bossPartBroken', x, y }] };
+  }
+  if (!bossHull(boss).some(touches)) return undefined;
+  // Only a boss that hides its core needs to say that now is the wrong moment.
+  return { boss, events: core === undefined ? [{ kind: 'shotBlocked', ...nose }] : [] };
 }
 
 export function isPlayerTouchingBoss(player: Player, boss: Boss): boolean {

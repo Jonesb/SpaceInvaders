@@ -100,6 +100,10 @@ const targets: readonly { boss: Boss; aimAbovePx: number }[] = [
   },
   // Its head is in the way of the largest shots, unless they come in a little above the middle.
   { boss: { ...atItsPlace(createBoss('ram')), act: { step: 'resting', seconds: 1 } }, aimAbovePx: 10 },
+  {
+    boss: { ...atItsPlace(createBoss('reaper')), armHealth: { upper: 0, lower: 25 } },
+    aimAbovePx: 0,
+  },
 ];
 
 describe.each(targets.map((target) => ({ ...target, kind: target.boss.kind })))('in a run, a $kind', ({ boss, aimAbovePx }) => {

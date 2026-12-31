@@ -100,6 +100,15 @@ describe('a repaired ship', () => {
   });
 });
 
+describe('a broken part of a boss', () => {
+  it('goes in an explosion where it was', () => {
+    const broken: GameEvent = { kind: 'bossPartBroken', x: 750, y: 240 };
+    const { particles } = advanceEffects(NO_EFFECTS, [broken], STEP_SECONDS);
+    expect(kindsIn({ ...NO_EFFECTS, particles })).toEqual(new Set(['flash', 'ring', 'shard']));
+    expect(particles.every(({ x, y }) => x === 750 && y === 240)).toBe(true);
+  });
+});
+
 describe('collecting a weapon', () => {
   it('is one ring, with no flash', () => {
     const collected: GameEvent = { kind: 'weaponCollected', x: 300, y: 200, weapon: 'arc' };

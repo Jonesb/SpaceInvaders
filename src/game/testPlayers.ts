@@ -1,4 +1,5 @@
-import { bossCore, bossHull, corePlace, isBossAngry } from './boss';
+import { bossCore, bossHull, bossTargets, corePlace, isBossAngry } from './boss';
+import type { BossPart } from './boss';
 import { overlaps } from './collisions';
 import {
   DIVE,
@@ -90,7 +91,7 @@ export const SKILLS = {
 } as const satisfies Record<string, Skill>;
 
 const HOME_X_PX = PLAYER.startXPx;
-/** From the front of an open core to a ship that is close enough for the short-range arc. */
+/** From the front of an open core, or an arm that guards one, to a ship that is close enough for the short-range arc. */
 const ARC_DISTANCE_PX = 144;
 /** Aimed at the middle of a ram's core, the larger shots would hit its head. */
 const RAM_AIM_ABOVE_PX = 10;
@@ -160,7 +161,7 @@ export function createTestPlayer(skill: Skill, startingSeed: number): (run: Run)
       if (target !== undefined) {
         const { speedPxPerSecond } = WEAPONS[run.arsenal.selected];
         const flightSteps = (target.x - player.x) / (speedPxPerSecond * STEP_SECONDS);
-        const movedPx = movementOf(target, previous).y * flightSteps * skill.leadShare;
+        const movedPx = leadOf(target, run, previous).y * flightSteps * skill.leadShare;
         aimY = target.y + movedPx + (random() * 2 - 1) * skill.aimErrorPx;
       }
     }
@@ -204,6 +205,11 @@ export function createTestPlayer(skill: Skill, startingSeed: number): (run: Run)
 
 type Target = Point & { readonly id?: number };
 
+/** The part of a boss that is worth a shot now, if there is one. Of two arms, the upper one. */
+function openPart({ phase }: Run): BossPart | undefined {
+  return phase.kind === 'boss' ? bossTargets(phase.boss)[0] : undefined;
+}
+
 /** The leftmost enemy ahead that a shot can hurt now, or else the leftmost one. Or the place for a boss. */
 function targetOf(run: Run): Target | undefined {
   if (run.phase.kind === 'boss') return placeFor(run.phase.boss, run.player);
@@ -214,12 +220,12 @@ function targetOf(run: Run): Target | undefined {
 }
 
 /**
- * Level with the core of a boss, even while it is shut. A ram is different: in the middle while it
- * lines up, to be able to go either way, and then beside its charge.
+ * Level with whatever part of a boss can be hurt, or with its core while nothing can. A ram is
+ * different: in the middle while it lines up, to be able to go either way, and then beside its charge.
  */
 function placeFor(boss: Boss, player: Point): Target {
   const core = corePlace(boss);
-  if (boss.kind !== 'ram') return core;
+  if (boss.kind !== 'ram') return bossTargets(boss)[0] ?? core;
   switch (boss.act.step) {
     case 'returning':
     case 'resting':
@@ -236,30 +242,34 @@ function placeFor(boss: Boss, player: Point): Target {
   }
 }
 
-function hasOpenTarget({ phase }: Run): boolean {
-  return phase.kind !== 'boss' || bossCore(phase.boss) !== undefined;
+function hasOpenTarget(run: Run): boolean {
+  return run.phase.kind !== 'boss' || openPart(run) !== undefined;
 }
 
-/** Close to an open core, and otherwise back where every weapon but the arc is fired from. */
-function arcXPx({ phase }: Run): number {
-  const core = phase.kind === 'boss' ? bossCore(phase.boss) : undefined;
-  return core === undefined ? HOME_X_PX : core.x - core.size.widthPx / 2 - ARC_DISTANCE_PX;
+/** Close to a part that can be hurt, and otherwise back where every weapon but the arc is fired from. */
+function arcXPx(run: Run): number {
+  const part = openPart(run);
+  return part === undefined ? HOME_X_PX : part.x - part.size.widthPx / 2 - ARC_DISTANCE_PX;
 }
 
-/** A ram stands still while its core shows, so there is nothing to allow for. */
-function coreToLead(boss: Boss): Point | undefined {
-  return boss.kind === 'ram' ? undefined : corePlace(boss);
+/**
+ * The movement to allow for when aiming. A boss moves as one, whichever part is the target. A ram stands
+ * still while its core shows, so there is nothing to allow for.
+ */
+function leadOf(target: Target, { phase }: Run, previous: Run | undefined): Point {
+  if (phase.kind !== 'boss') return movementOf(target, previous);
+  if (phase.boss.kind === 'ram' || previous?.phase.kind !== 'boss') return { x: 0, y: 0 };
+  return between(corePlace(previous.phase.boss), corePlace(phase.boss));
 }
 
-/** How far a target moved in the last step. Enemies are told apart by their id. */
-function movementOf(target: Target, previous: Run | undefined): Point {
-  const before =
-    target.id === undefined
-      ? previous?.phase.kind === 'boss'
-        ? coreToLead(previous.phase.boss)
-        : undefined
-      : previous?.enemies.find((enemy) => enemy.id === target.id);
-  return before === undefined ? { x: 0, y: 0 } : { x: target.x - before.x, y: target.y - before.y };
+/** How far an enemy moved in the last step. Enemies are told apart by their id. */
+function movementOf(enemy: Target, previous: Run | undefined): Point {
+  const before = previous?.enemies.find(({ id }) => id === enemy.id);
+  return before === undefined ? { x: 0, y: 0 } : between(before, enemy);
+}
+
+function between(from: Point, to: Point): Point {
+  return { x: to.x - from.x, y: to.y - from.y };
 }
 
 function preferredWeapon({ phase, arsenal }: Run): WeaponKind {

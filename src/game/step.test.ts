@@ -577,6 +577,7 @@ describe('determinism', () => {
     ['queen', 'enemyWarning'],
     ['stinger', 'shotBlocked'],
     ['ram', 'enemyCharged'],
+    ['reaper', 'hit'],
   ] as const)('holds for a fight with a %s', (kind, itsEvent) => {
     const inputs = randomInputs(1500);
     const phase = { kind: 'boss', boss: arrived(createBoss(kind)) } as const;

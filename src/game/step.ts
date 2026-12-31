@@ -1,5 +1,5 @@
 import { createArsenal, loseSelected, selectNext, selectPrevious } from './arsenal';
-import { bossCore, corePlace, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
+import { bossTargets, corePlace, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
 import { catchWebs, hitEnemies, isPlayerHit } from './collisions';
 import { BOSS_POINTS, INTERMISSION_SECONDS, PLAYER } from './config';
 import { defenceOf } from './defenders';
@@ -204,8 +204,7 @@ function targetsOf(run: Run): readonly Point[] {
   const enemies = run.enemies.filter(
     (enemy) => defenceOf(enemy, run.enemies) === 'open' && !isDisguised(enemy),
   );
-  const core = run.phase.kind === 'boss' ? bossCore(run.phase.boss) : undefined;
-  return core === undefined ? enemies : [...enemies, core];
+  return run.phase.kind === 'boss' ? [...enemies, ...bossTargets(run.phase.boss)] : enemies;
 }
 
 interface PhaseUpdate {

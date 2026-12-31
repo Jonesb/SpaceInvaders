@@ -1,6 +1,6 @@
-import { BOMBARDIER, LAYER, LOBBER, QUEEN, SNIPER, STEP_SECONDS, STINGER } from '../game/config';
+import { BOMBARDIER, LAYER, LOBBER, QUEEN, REAPER, SNIPER, STEP_SECONDS, STINGER } from '../game/config';
 import { turretMuzzle } from '../game/turrets';
-import type { Act, FlightKind, GameState, Point, Queen, Ram } from '../game/types';
+import type { Act, ArmSide, FlightKind, GameState, Point, Queen, Ram, Reaper } from '../game/types';
 
 /** How far one part of a ship is from its resting drawing. */
 export interface PartPose {
@@ -512,6 +512,25 @@ function turnedAround({ x, y }: Point, turnRadians: number): PartPose {
     shiftXPx: x - (x * cos - y * sin),
     shiftYPx: y - (x * sin + y * cos),
   };
+}
+
+/** Even at rest, the arms of a reaper are never quite still. */
+const REAPER_ARM_TURN_RADIANS = [0, 0.03, 0.06, 0.03];
+
+/** How far an arm of a reaper is turned at its shoulder. Above 0 it is raised, away from the middle. */
+export function reaperArmTurn({ act, activeArm }: Reaper, side: ArmSide, frame: number): number {
+  const swing = side === activeArm ? swingAt(act) : 0;
+  return swing + valueAt(REAPER_ARM_TURN_RADIANS, frame);
+}
+
+/** The arm goes up fast, waits, comes down past its place in the slash, and then drifts back to it. */
+function swingAt({ step, seconds }: Reaper['act']): number {
+  const totalSeconds = step === 'raising' ? seconds : REAPER.raisingSeconds + seconds;
+  // The swing takes its poses at the same rate as everything else.
+  const at = poseFrame(totalSeconds) / POSES_PER_SECOND;
+  if (at < 0.9) return 0.75 * Math.min(1, at * 3);
+  if (at < 1.1) return 0.75 - (at - 0.9) * 6;
+  return Math.min(0, (at - 1.1) * 1.2 - 0.4);
 }
 
 function valueAt(cycle: readonly number[], frame: number): number {

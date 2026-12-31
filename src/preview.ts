@@ -163,6 +163,7 @@ function carrierFight(
 const queenFight = { levelIndex: 0, lives: 99 };
 const stingerFight = { levelIndex: 1, lives: 99 };
 const ramFight = { levelIndex: 2, lives: 99 };
+const reaperFight = { levelIndex: 3, lives: 99 };
 
 /** Leaves the band of the ram for its charge, and comes back to fire at its core. */
 function sidestepRam(stepIndex: number): Input {
@@ -175,6 +176,12 @@ function sidestepRam(stepIndex: number): Input {
 function angerRam(stepIndex: number): Input {
   if (stepIndex < 60) return FIRE;
   return stepIndex >= 220 && stepIndex < 245 ? CLIMB : IDLE;
+}
+
+/** Drifts down with the upper arm of a reaper and fires at it, and then goes for the core. */
+function breakArm(stepIndex: number): Input {
+  const isMoving = stepIndex % 8 === 0 || (stepIndex >= 270 && stepIndex < 279);
+  return isMoving ? { ...FIRE, moveY: 1 } : FIRE;
 }
 
 /** A wave with every kind of ship as it starts to march, with a diver about to launch. */
@@ -603,6 +610,31 @@ const moments: readonly Moment[] = [
     inputAt: angerRam,
     stillStep: toSteps(1.4),
     replaySteps: toSteps(9.5),
+  },
+  {
+    name: 'Reaper',
+    start: bossFight({ ...createBoss('reaper'), y: 230 }, { x: 300, y: 184 }, reaperFight),
+    inputAt: breakArm,
+    // The first arm has slashed, and the second one is up.
+    stillStep: toSteps(2.6),
+    replaySteps: toSteps(9),
+  },
+  {
+    name: 'Reaper: half health',
+    start: bossFight(
+      {
+        ...createBoss('reaper'),
+        health: BOSSES.reaper.health / 2 + 1,
+        armHealth: { upper: 0, lower: 25 },
+        activeArm: 'lower',
+      },
+      { y: 335 },
+      reaperFight,
+    ),
+    inputAt: () => FIRE,
+    // Its burst has just followed a slash.
+    stillStep: toSteps(1.75),
+    replaySteps: toSteps(9),
   },
 ];
 

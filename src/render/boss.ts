@@ -3,6 +3,7 @@ import { drawCarrier } from './carrier';
 import { poseFrame } from './poses';
 import { drawQueen } from './queen';
 import { drawRam } from './ram';
+import { drawReaper } from './reaper';
 import { drawStinger } from './stinger';
 
 /** As it appears on screen. */
@@ -29,6 +30,9 @@ export function drawBoss(
       return;
     case 'ram':
       drawRam(context, boss, poseFrame(seconds), { coreGlow, seconds });
+      return;
+    case 'reaper':
+      drawReaper(context, boss, poseFrame(seconds), { coreGlow, seconds });
       return;
   }
 }

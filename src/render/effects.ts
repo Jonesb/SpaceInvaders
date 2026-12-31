@@ -153,6 +153,8 @@ function particlesFor(event: GameEvent): Particle[] {
       ];
     case 'explosion':
       return explosion(event.x, event.y, event.sizePx, [PALETTE.amberLight, PALETTE.violetLight]);
+    case 'bossPartBroken':
+      return explosion(event.x, event.y, 80, [PALETTE.amberLight, PALETTE.violetLight]);
     case 'playerLost':
       return explosion(event.x, event.y, 64, [PALETTE.cyan, PALETTE.coral]);
     case 'bossDefeated':
