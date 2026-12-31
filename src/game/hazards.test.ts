@@ -190,6 +190,11 @@ describe('a web', () => {
     expect(moved?.x).toBeCloseTo(700 - 170 / 60);
   });
 
+  it('costs no life by itself', () => {
+    const player = createPlayer();
+    expect(isPlayerHit(player, [], [webAt(player.x, player.y)])).toBe(false);
+  });
+
   it('flies on through a ship that can not be hurt', () => {
     const player = createPlayer();
     const web = webAt(player.x, player.y);

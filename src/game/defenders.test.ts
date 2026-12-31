@@ -324,6 +324,13 @@ describe('a mender', () => {
     expect(later.events).toHaveLength(2);
   });
 
+  it('gives no ship more than its full health, even when another mender works on it too', () => {
+    const bulwark = bulwarkWith(START, { id: 2, health: 2 });
+    const { enemies, events } = advance([bulwark, menderWith(), menderWith({ id: 8 })], 61);
+    expect(events).toHaveLength(2);
+    expect(healthOf(enemies, 2)).toBe(3);
+  });
+
   it('flies at 150 px/s to the ship with the least health, and starts within 30 px of its place', () => {
     const start = [
       bulwarkWith(START, { id: 2, health: 2, x: 600, y: 100 }),
@@ -344,7 +351,8 @@ describe('a mender', () => {
       bystander,
       menderWith(),
     ];
-    const { enemies, events } = advance(start, 180);
+    // Long enough to reach either of them and to work for a second.
+    const { enemies, events } = advance(start, 400);
     expect([healthOf(enemies, 8), healthOf(enemies, 9)]).toEqual([0.5, 0.5]);
     expect(events).toEqual([]);
   });
