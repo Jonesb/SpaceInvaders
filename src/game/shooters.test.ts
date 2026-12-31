@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isPlayerHit } from './collisions';
+import { LOBBER } from './config';
 import { updateFormation } from './formation';
 import type { FormationScene, FormationUpdate } from './formation';
 import { lobShell } from './hazards';
@@ -127,7 +128,7 @@ describe('a lobber', () => {
     const { hazards, shots, path } = follow(enemyWith({ kind: 'lobber', x: 800, y: 200 }), 162 * 3, player);
     expect(hazards.map(({ stepIndex }) => stepIndex)).toEqual([161, 323, 485]);
     for (const { hazard } of hazards) {
-      expect(hazard).toEqual(lobShell({ x: 788, y: 174 }, player));
+      expect(hazard).toEqual(lobShell({ x: 788, y: 174 }, player, LOBBER.burst));
     }
     expect(shots).toEqual([]);
     // It stays where the formation puts it.
@@ -150,7 +151,7 @@ describe('beating a lobber', () => {
     const run = createRun(1);
     const start: Run = {
       ...run,
-      projectiles: [lobShell({ x: 788, y: 262 }, run.player)],
+      projectiles: [lobShell({ x: 788, y: 262 }, run.player, LOBBER.burst)],
       phase: { kind: 'intermission', secondsLeft: 9, next: { kind: 'boss' } },
     };
     const moved = playSteps(start, input, moveSteps);

@@ -63,10 +63,11 @@ function shellsDue({ x, y }: Point, { act }: Stinger, player: Point): Shell[] {
     .filter(({ atSeconds }) => isDue(atSeconds, act))
     .map(({ offsetXPx, offsetYPx }) => {
       const targetY = player.y + offsetYPx;
-      return lobShell(tail, {
+      const target = {
         x: player.x + offsetXPx,
         y: Math.max(STINGER.minShellYPx, Math.min(STINGER.maxShellYPx, targetY)),
-      });
+      };
+      return lobShell(tail, target, STINGER.burst);
     });
 }
 

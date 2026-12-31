@@ -1,14 +1,14 @@
 import { MINE, SHELL, WEB } from './config';
 import { bulletAtAngle, velocityAtAngle } from './projectiles';
 import { countDown, countUp } from './timers';
-import type { Bullet, GameEvent, Mine, Point, Projectile, Shell, Web } from './types';
+import type { Bullet, GameEvent, Mine, Point, Projectile, Ring, Shell, Web } from './types';
 
 export function layMine({ x, y }: Point): Mine {
   return { kind: 'mine', x, y, ageSeconds: 0, armedSeconds: undefined };
 }
 
 /** Lobs a shell so that it is level with the target, and right beside it, when its fuse runs out. */
-export function lobShell({ x, y }: Point, target: Point): Shell {
+export function lobShell({ x, y }: Point, target: Point, burst: Ring): Shell {
   const { fuseSeconds, fallPxPerSecondSquared, landingOffsetXPx } = SHELL;
   return {
     kind: 'shell',
@@ -17,6 +17,7 @@ export function lobShell({ x, y }: Point, target: Point): Shell {
     velocityXPxPerSecond: (target.x + landingOffsetXPx - x) / fuseSeconds,
     velocityYPxPerSecond: (target.y - y) / fuseSeconds - (fallPxPerSecondSquared * fuseSeconds) / 2,
     fuseSeconds,
+    burst,
   };
 }
 
@@ -52,7 +53,7 @@ export function updateHazards(projectiles: readonly Projectile[], player: Point)
         const fuseSeconds = countDown(projectile.fuseSeconds);
         if (fuseSeconds > 0) return [{ ...projectile, fuseSeconds }];
         events.push({ kind: 'ringBurst', x, y });
-        return burstAt(projectile, SHELL);
+        return burstAt(projectile, projectile.burst);
       }
       default:
         return [projectile];
@@ -71,12 +72,6 @@ function tickMine(mine: Mine, player: Point): Mine | undefined {
   const isNear = Math.hypot(player.x - mine.x, player.y - mine.y) < MINE.triggerDistancePx;
   const isArmed = isNear || ageSeconds === MINE.maxAgeSeconds;
   return { ...mine, ageSeconds, armedSeconds: isArmed ? 0 : undefined };
-}
-
-interface Ring {
-  readonly bulletCount: number;
-  readonly firstAngleRadians: number;
-  readonly bulletSpeedPxPerSecond: number;
 }
 
 export function burstAt(centre: Point, ring: Ring): Bullet[] {

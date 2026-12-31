@@ -251,12 +251,20 @@ export interface Mine extends Point {
   readonly armedSeconds: number | undefined;
 }
 
+/** The bullets that something bursts into, spread evenly all the way round. */
+export interface Ring {
+  readonly bulletCount: number;
+  readonly firstAngleRadians: number;
+  readonly bulletSpeedPxPerSecond: number;
+}
+
 /** Falls in an arc, and bursts into bullets where it lands. */
 export interface Shell extends Point {
   readonly kind: 'shell';
   readonly velocityXPxPerSecond: number;
   readonly velocityYPxPerSecond: number;
   readonly fuseSeconds: number;
+  readonly burst: Ring;
 }
 
 /** Slows the player down, but costs no life. One shot destroys it. */

@@ -379,7 +379,7 @@ function dangerOf(projectile: Bullet | Hazard, waitSteps: number): Danger {
 }
 
 /** The bullets that a shell will burst into, waiting at the place where it comes down. */
-function burstOf({ x, y, velocityXPxPerSecond, velocityYPxPerSecond, fuseSeconds }: Shell): Danger[] {
+function burstOf({ x, y, velocityXPxPerSecond, velocityYPxPerSecond, fuseSeconds, burst }: Shell): Danger[] {
   const landing = {
     x: x + velocityXPxPerSecond * fuseSeconds,
     y:
@@ -388,7 +388,7 @@ function burstOf({ x, y, velocityXPxPerSecond, velocityYPxPerSecond, fuseSeconds
       (SHELL.fallPxPerSecondSquared * fuseSeconds ** 2) / 2,
   };
   const waitSteps = Math.round(fuseSeconds / STEP_SECONDS);
-  return burstAt(landing, SHELL).map((bullet) => dangerOf(bullet, waitSteps));
+  return burstAt(landing, burst).map((bullet) => dangerOf(bullet, waitSteps));
 }
 
 /** The beam that a sniper fires now, or would fire if it locked its aim where it points now. */

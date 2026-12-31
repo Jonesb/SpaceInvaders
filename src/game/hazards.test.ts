@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoss, hitBoss } from './boss';
 import { catchWebs, hitEnemies, isPlayerHit } from './collisions';
+import { LOBBER } from './config';
 import { layMine, lobShell, spitWeb, updateHazards } from './hazards';
 import { createPlayer } from './player';
 import { moveProjectiles } from './projectiles';
@@ -96,7 +97,7 @@ describe('a shell', () => {
 
   /** Follows a shell that is lobbed from here at the ship, until just before it bursts. */
   function lob(from: Point, target: Point): { path: Shell[]; burst: readonly Projectile[] } {
-    let projectiles: readonly Projectile[] = [lobShell(from, target)];
+    let projectiles: readonly Projectile[] = [lobShell(from, target, LOBBER.burst)];
     const path: Shell[] = [];
     for (;;) {
       ({ projectiles } = updateHazards(moveProjectiles(projectiles, []), target));
@@ -128,7 +129,7 @@ describe('a shell', () => {
   });
 
   it('bursts into eight bullets in every direction, at 140 px/s, and announces it', () => {
-    const shell: Shell = { ...lobShell({ x: 300, y: 200 }, FAR), fuseSeconds: 1 / 60 };
+    const shell: Shell = { ...lobShell({ x: 300, y: 200 }, FAR, LOBBER.burst), fuseSeconds: 1 / 60 };
     const { projectiles, events } = updateHazards([shell], FAR);
     expect(events).toEqual([{ kind: 'ringBurst', x: 300, y: 200 }]);
     projectiles.forEach((bullet, i) => {
@@ -139,9 +140,17 @@ describe('a shell', () => {
     });
   });
 
+  it('bursts into the ring that it was lobbed with', () => {
+    const ring = { bulletCount: 3, firstAngleRadians: 0, bulletSpeedPxPerSecond: 90 };
+    const shell: Shell = { ...lobShell({ x: 300, y: 200 }, FAR, ring), fuseSeconds: 1 / 60 };
+    const { projectiles } = updateHazards([shell], FAR);
+    expect(projectiles).toHaveLength(3);
+    expect(projectiles[0]).toMatchObject({ velocityXPxPerSecond: 90, velocityYPxPerSecond: 0 });
+  });
+
   it('costs a life to touch, is cleared with that life, and lets shots through', () => {
     const player = createPlayer();
-    const touching = { ...lobShell({ x: 800, y: 100 }, player), x: player.x, y: player.y };
+    const touching = { ...lobShell({ x: 800, y: 100 }, player, LOBBER.burst), x: player.x, y: player.y };
     expect(isPlayerHit(player, [], [touching])).toBe(true);
     const above = { ...touching, y: 200 };
     const after = runOf(playSteps(runWith([touching, above]), inputWith(), 1).state);

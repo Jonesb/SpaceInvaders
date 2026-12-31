@@ -48,7 +48,7 @@ export function fireLobber(lobber: Enemy, { player, seed }: EnemyScene): EnemyUp
   const muzzle = { x: lobber.x + LOBBER.muzzleOffsetXPx, y: lobber.y + LOBBER.muzzleOffsetYPx };
   return {
     enemy: { ...lobber, act },
-    hazards: isLobbing ? [lobShell(muzzle, player)] : [],
+    hazards: isLobbing ? [lobShell(muzzle, player, LOBBER.burst)] : [],
     seed,
   };
 }

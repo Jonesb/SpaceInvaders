@@ -342,6 +342,8 @@ export const LOBBER = {
   recoilSeconds: 0.25,
   muzzleOffsetXPx: -12,
   muzzleOffsetYPx: -26,
+  /** What its shells burst into. An angle of 0 points right. */
+  burst: { bulletCount: 8, firstAngleRadians: 0.2, bulletSpeedPxPerSecond: 140 },
 } as const;
 
 export const SNIPER = {
@@ -372,10 +374,6 @@ export const SHELL = {
   fallPxPerSecondSquared: 420,
   /** It lands this far to the right of where the player was. */
   landingOffsetXPx: 8,
-  bulletCount: 8,
-  /** An angle of 0 points right. */
-  firstAngleRadians: 0.2,
-  bulletSpeedPxPerSecond: 140,
 } as const;
 
 export const BULWARK = {
@@ -719,6 +717,8 @@ export const STINGER = {
     { atSeconds: 1.05, offsetXPx: 42, offsetYPx: -70 },
     { atSeconds: 1.8, offsetXPx: 62, offsetYPx: 70 },
   ],
+  /** What each shell bursts into. An angle of 0 points right. */
+  burst: { bulletCount: 8, firstAngleRadians: 0.2, bulletSpeedPxPerSecond: 140 },
   minShellYPx: 80,
   maxShellYPx: 500,
   tailOffsetXPx: 16,
