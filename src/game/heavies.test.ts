@@ -312,6 +312,14 @@ describe('a chain', () => {
     expect(shootOut(7)).toEqual(untouched);
   });
 
+  it('goes on the same way as its links leave at the left edge one after another', () => {
+    const steps = watch(groupOf('chain', 200), 60 * 15);
+    const firstLeft = steps.findIndex((links) => links.length === 7);
+    const directions = steps.slice(firstLeft - 1).flatMap((links) => links.map(directionOf));
+    expect(directions.length).toBeGreaterThan(7);
+    expect(new Set(directions).size).toBe(1);
+  });
+
   it('turns only once for each loss', () => {
     const directions = shootOut(0, 20).map((links) => directionOf(withId(links, 1)));
     expect(new Set(directions).size).toBe(1);

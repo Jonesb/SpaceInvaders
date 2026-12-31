@@ -129,9 +129,9 @@ function followLeader(
 }
 
 function lead(link: Enemy, course: CourseOf<'linked'>): Enemy {
-  const isNewHead = course.leaderId !== undefined;
-  // A new head turns the other way.
-  const kept = isNewHead ? oppositeOf(course.direction) : course.direction;
+  // This close to the edge, its leader has left. Anywhere else, it was shot, and the new head turns the other way.
+  const hasLostLeader = course.leaderId !== undefined && link.x > CHAIN.followDistancePx;
+  const kept = hasLostLeader ? oppositeOf(course.direction) : course.direction;
   const { turnRoomPx, turnSharePerSecond, speedPxPerSecond, weaveSpeedPxPerSecond } = CHAIN;
   const direction =
     link.y < SOLO.minYPx + turnRoomPx ? 1 : link.y > SOLO.maxYPx - turnRoomPx ? -1 : kept;
