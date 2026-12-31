@@ -1,5 +1,5 @@
-import { BEAM, BULLET, SHELL, WEAPONS } from '../game/config';
-import type { Projectile } from '../game/types';
+import { BEAM, BULLET, FIELD, SHELL, WEAPONS } from '../game/config';
+import type { Point, Projectile } from '../game/types';
 import { drawWeaponShot } from './arsenal';
 import { PALETTE } from './palette';
 import { poseFrame } from './poses';
@@ -49,6 +49,14 @@ export function drawProjectile(
       drawWeb(context, poseFrame(seconds));
       return;
   }
+}
+
+/** Points up from just under the status bar at a shell that the bar hides, so that its fall is no surprise. */
+export function drawHiddenShellMark(context: CanvasRenderingContext2D, { x, y }: Point): void {
+  if (y + SHELL.size.heightPx / 2 > FIELD.playTopPx) return;
+  const tipY = FIELD.playTopPx + 3;
+  fillPolygon(context, [[x, tipY], [x + 12, tipY + 14], [x - 12, tipY + 14]], PALETTE.outline);
+  fillPolygon(context, [[x, tipY + 4], [x + 7, tipY + 12], [x - 7, tipY + 12]], PALETTE.bulletRing);
 }
 
 /** What every plain bullet looks like, at any size. */

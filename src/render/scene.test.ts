@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBoss } from '../game/boss';
 import { coilLinks } from '../game/coil';
-import { BOSSES, FIELD } from '../game/config';
+import { BOSSES, FIELD, LOBBER } from '../game/config';
+import { lobShell } from '../game/hazards';
 import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { arrived, enemyWith, flyerWith, followBoss, inputWith, turretWith } from '../game/testHelpers';
@@ -210,6 +211,26 @@ describe('drawScene', () => {
     expect(jetFor(0.15, 1)).toEqual([]);
     expect(jetFor(0, 1)).toEqual([-20, -38, -20]);
     expect(jetFor(0.1, -1)).toEqual([20, 38, 20]);
+  });
+
+  it('marks where a shell is only while the status bar hides it, just below the bar', () => {
+    const marksFor = (y: number): (readonly (readonly number[])[])[] => {
+      const { context, takeFilledPolygons } = createRecorder();
+      const shell = { ...lobShell({ x: 600, y }, { x: 140, y: 288 }, LOBBER.burst), y };
+      drawScene(context, { kind: 'playing', run: { ...run, projectiles: [shell] } }, createView());
+      return takeFilledPolygons(PALETTE.bulletRing).filter((corners) => corners.length > 0);
+    };
+    expect(marksFor(60)).toEqual([]);
+    expect(marksFor(40)).toEqual([]);
+    for (const y of [38, -60]) {
+      const [mark = [], ...others] = marksFor(y);
+      expect(others).toEqual([]);
+      expect(mark.map(([x = NaN]) => x).reduce((sum, x) => sum + x, 0) / mark.length).toBeCloseTo(600);
+      for (const [, markY = NaN] of mark) {
+        expect(markY).toBeGreaterThan(48);
+        expect(markY).toBeLessThan(68);
+      }
+    }
   });
 
   it('hangs a snare on a thread from the top of the play area', () => {

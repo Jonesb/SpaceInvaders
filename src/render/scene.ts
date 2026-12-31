@@ -27,7 +27,7 @@ import { drawShieldBubble, drawShieldPickup } from './shield';
 import { drawEnemyShip, drawPlayerShip } from './ships';
 import { drawSummary } from './summary';
 import { drawWeb } from './tricksters';
-import { drawCharge, drawProjectile } from './weapons';
+import { drawCharge, drawHiddenShellMark, drawProjectile } from './weapons';
 
 /** What the renderer remembers between frames. The game rules never see it. */
 export interface View {
@@ -160,6 +160,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   drawEnemyBeams(context, run.enemies, seconds);
   for (const projectile of run.projectiles) {
     if (isPlayerShot(projectile)) continue;
+    if (projectile.kind === 'shell') drawHiddenShellMark(context, projectile);
     drawAt(context, projectile.x, projectile.y, () => {
       drawProjectile(context, projectile, seconds);
     });

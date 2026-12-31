@@ -106,7 +106,7 @@ The summary after each level adds up to 3,000 points for each of these:
 - **Pinwheels** ignore where you are. Move around one in the direction of its spiral, and attack while it rests.
 - **Mines** blink for 0.7 s when you come near or after 4.5 s, and then burst into 6 bullets. One hit destroys a mine before it bursts, for no points.
 - **Phantoms** leave a faint shimmer while they are hidden. Follow it, and be level with one when it returns. A hidden phantom can't hurt you, and a Seeker ignores it.
-- **Lobbers** aim at where you are when they throw, so keep moving. A shell can't be shot.
+- **Lobbers** aim at where you are when they throw, so keep moving. A shell can't be shot. While the bar at the top hides one, an arrow under the bar shows where it is.
 - **Dodgers** can't jump again for 1.2 s. Fire once, and then again at the place where one lands.
 - **Webs** cost no life, but halve your speed for 2 s. One hit destroys a web, for no points. They pass through you while a shield is active.
 - **Snipers** can't turn once their line gets thicker and blinks. Leave the line then.
