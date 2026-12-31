@@ -2,7 +2,7 @@ import { BOMBARDIER, ENEMIES, LAYER, LOBBER, PINWHEEL, SNIPER, SOLO, STEP_SECOND
 import { driftVertically, hold } from './courses';
 import type { CourseOf } from './courses';
 import { layMine, lobShell } from './hazards';
-import { bulletAtAngle } from './projectiles';
+import { bulletAtAngle, fanOfBullets } from './projectiles';
 import { nextRandom } from './rng';
 import type { EnemyScene, EnemyUpdate } from './solos';
 import { countUp, intervalsIn, tickAct } from './timers';
@@ -19,9 +19,7 @@ export function fireBombardier(bombardier: Enemy, { seed }: EnemyScene): EnemyUp
       return { enemy, events: [{ kind: 'enemyWarning', x, y }], seed };
     case 'resting': {
       const muzzle = { x: x + BOMBARDIER.muzzleOffsetXPx, y };
-      const bullets = BOMBARDIER.fanAnglesDegrees.map((degrees) =>
-        bulletAtAngle(muzzle, Math.PI + (degrees * Math.PI) / 180, BOMBARDIER.bulletSpeedPxPerSecond),
-      );
+      const bullets = fanOfBullets(muzzle, BOMBARDIER.fanAnglesDegrees, BOMBARDIER.bulletSpeedPxPerSecond);
       return { enemy, bullets, seed };
     }
     default:
