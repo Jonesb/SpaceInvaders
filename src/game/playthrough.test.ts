@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { bossCore } from './boss';
+import { STEP_SECONDS } from './config';
 import { LEVELS } from './levels';
 import { createRun, step } from './step';
 import { inputWith } from './testHelpers';
 import { createTestPlayer, SKILLS } from './testPlayers';
+import type { Skill } from './testPlayers';
 import type { GameState, Input, Point, Run } from './types';
 
 const TIMEOUT_MS = 120_000;
@@ -70,3 +72,35 @@ describe('a whole game', () => {
     expect(state.kind).toBe('gameOver');
   });
 });
+
+/** How often a formation ends the game at the defence line, in games that start at one wave. */
+function breachCount(skill: Skill, levelIndex: number, waveIndex: number, gameCount: number): number {
+  const isBreached = (seed: number): boolean => {
+    const chooseInput = createTestPlayer(skill, seed + 1000);
+    const next = { kind: 'wave', waveIndex } as const;
+    let state: GameState = {
+      kind: 'playing',
+      run: {
+        ...createRun(seed, levelIndex),
+        // Enough that only the defence line can end the game.
+        lives: 999,
+        phase: { kind: 'intermission', secondsLeft: STEP_SECONDS, next },
+      },
+    };
+    state = step(state, inputWith()).state;
+    while (state.kind === 'playing' && state.run.phase.kind === 'wave') {
+      state = step(state, chooseInput(state.run)).state;
+    }
+    return state.kind === 'gameOver';
+  };
+  return Array.from({ length: gameCount }, (_, i) => isBreached(i + 1)).filter(Boolean).length;
+}
+
+it(
+  'the mirrors of level 4, wave 3 rarely reach the defence line',
+  () => {
+    expect(breachCount(SKILLS.average, 3, 2, 60)).toBeLessThanOrEqual(1);
+    expect(breachCount(SKILLS.weak, 3, 2, 60)).toBeLessThanOrEqual(6);
+  },
+  TIMEOUT_MS,
+);

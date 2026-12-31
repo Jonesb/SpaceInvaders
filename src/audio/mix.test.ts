@@ -170,7 +170,7 @@ describe('the whole mix never clips', () => {
     // Webs rarely catch a player and menders rarely live to do their work, so these seeds are chosen.
     const games = [
       measure({ kind: 'wave', waveIndex: 2 }, 'arc', SKILLS.average, 2, 2),
-      measure({ kind: 'wave', waveIndex: 2 }, 'trident', SKILLS.strong, 3, 3),
+      measure({ kind: 'wave', waveIndex: 2 }, 'trident', SKILLS.average, 2, 3),
       measure({ kind: 'wave', waveIndex: 3 }, 'pulse', SKILLS.strong, 1, 3),
     ];
     const heard = games.flatMap((game) => [...game.heard]);

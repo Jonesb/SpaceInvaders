@@ -269,12 +269,14 @@ export const LEVELS: readonly Level[] = [
         fireIntervalSeconds: 1,
       },
       {
+        // The mirrors are often the last ones left. Near the back and in rows close together, they
+        // need longer to reach the defence line.
         rows: [
-          [R, D, V, _],
-          [_, G, D, V],
-          [G, D, V, _],
-          [_, G, D, V],
-          [R, D, V, _],
+          [G, D, V, _, _],
+          [_, _, D, V, R],
+          [G, D, V, _, _],
+          [_, _, D, V, R],
+          [G, D, V, _, _],
         ],
         flights: [],
         turretDelaysSeconds: [1, 3, 5, 7],
