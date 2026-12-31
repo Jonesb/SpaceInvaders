@@ -4,7 +4,7 @@ import { enemyCountAt, LEVELS } from './game/levels';
 import type { Level } from './game/levels';
 import { createPlayer } from './game/player';
 import { createRun, createTitle, pause, step } from './game/step';
-import type { GameState, Input, NextPhase, Player, Run, WeaponKind } from './game/types';
+import type { Boss, GameState, Input, NextPhase, Player, Run, WeaponKind } from './game/types';
 import { createWave } from './game/waves';
 import type { Wave } from './game/waves';
 import { startLoop } from './loop';
@@ -136,22 +136,45 @@ const shielded = runBefore(
   { player: { ...createPlayer(), shieldSeconds: SHIELD.activeSeconds } },
 );
 
-/** A boss fight with the player in line with the core, so that the first shot or beam hits it. */
-function bossFight(
-  health: number,
-  player: Partial<Player> = {},
-  changes: Partial<Run> = {},
-): GameState {
+/** A fight with a boss that is in its place already. */
+function bossFight(boss: Boss, player: Partial<Player>, changes: Partial<Run> = {}): GameState {
   const run = createRun(7);
   return {
     kind: 'playing',
     run: {
       ...run,
-      player: { ...run.player, x: 400, y: 288, ...player },
-      phase: { kind: 'boss', boss: { ...createBoss('carrier'), x: BOSSES.carrier.holdXPx, y: 258, health } },
+      player: { ...run.player, ...player },
+      phase: { kind: 'boss', boss: { ...boss, x: BOSSES[boss.kind].holdXPx } },
       ...changes,
     },
   };
+}
+
+/** A carrier with the player in line with its core, so that the first shot or beam hits it. */
+function carrierFight(
+  health: number,
+  player: Partial<Player> = {},
+  changes: Partial<Run> = {},
+): GameState {
+  return bossFight({ ...createBoss('carrier'), y: 258, health }, { x: 400, y: 288, ...player }, changes);
+}
+
+/** Spare lives keep a fight going, because nobody is dodging. */
+const queenFight = { levelIndex: 0, lives: 99 };
+const stingerFight = { levelIndex: 1, lives: 99 };
+const ramFight = { levelIndex: 2, lives: 99 };
+
+/** Leaves the band of the ram for its charge, and comes back to fire at its core. */
+function sidestepRam(stepIndex: number): Input {
+  if (stepIndex >= 70 && stepIndex < 95) return CLIMB;
+  if (stepIndex >= 270 && stepIndex < 286) return DIVE;
+  return stepIndex >= 300 ? FIRE : IDLE;
+}
+
+/** Fires at the core of a ram that is resting, and leaves the band before the charge that follows. */
+function angerRam(stepIndex: number): Input {
+  if (stepIndex < 60) return FIRE;
+  return stepIndex >= 220 && stepIndex < 245 ? CLIMB : IDLE;
 }
 
 /** A wave with every kind of ship as it starts to march, with a diver about to launch. */
@@ -200,7 +223,13 @@ function screensOfLevel(level: Level, levelIndex: number): Screen[] {
         secondsToShow(wave),
       ),
     ),
-    playFrom(`${name}, carrier`, runBefore({ kind: 'boss' }, { levelIndex }), FIRE, 4.6),
+    playFrom(
+      `${name}, ${level.boss}`,
+      runBefore({ kind: 'boss' }, { levelIndex }),
+      FIRE,
+      // A ram shows its band then. Later it would be on top of the ship.
+      level.boss === 'ram' ? 3 : 4.6,
+    ),
   ];
 }
 
@@ -314,22 +343,22 @@ const screens: readonly Screen[] = [
 
 const moments: readonly Moment[] = [
   { name: 'Ships in motion', start: marchingFormation(), inputAt: showManoeuvres, stillStep: 40 },
-  { name: 'Core: rapid fire', start: bossFight(BOSSES.carrier.health), inputAt: () => FIRE, stillStep: 53 },
+  { name: 'Core: rapid fire', start: carrierFight(BOSSES.carrier.health), inputAt: () => FIRE, stillStep: 53 },
   {
     name: 'Core: beam',
-    start: bossFight(BOSSES.carrier.health, { chargedSeconds: 1 }),
+    start: carrierFight(BOSSES.carrier.health, { chargedSeconds: 1 }),
     inputAt: () => IDLE,
     stillStep: 12,
   },
   {
     name: 'Core: half health',
-    start: bossFight(BOSSES.carrier.health / 2 + 1),
+    start: carrierFight(BOSSES.carrier.health / 2 + 1),
     inputAt: () => FIRE,
     stillStep: 29,
   },
   {
     name: 'Core: final hit',
-    start: bossFight(1, {}, typicalResults(0)),
+    start: carrierFight(1, {}, typicalResults(3)),
     inputAt: () => FIRE,
     stillStep: 48,
   },
@@ -513,6 +542,67 @@ const moments: readonly Moment[] = [
     inputAt: (stepIndex) => (stepIndex < 150 ? IDLE : FIRE),
     stillStep: toSteps(2.4),
     replaySteps: toSteps(10),
+  },
+  {
+    name: 'Queen',
+    start: bossFight(createBoss('queen'), { y: 340 }, queenFight),
+    inputAt: () => FIRE,
+    // She has laid all three mites, and her second fan is still in flight.
+    stillStep: toSteps(4),
+    replaySteps: toSteps(9),
+  },
+  {
+    name: 'Queen: half health',
+    start: bossFight({ ...createBoss('queen'), health: BOSSES.queen.health / 2 + 1 }, { x: 400 }, queenFight),
+    inputAt: () => FIRE,
+    stillStep: toSteps(2.2),
+    replaySteps: toSteps(8),
+  },
+  {
+    name: 'Stinger',
+    start: bossFight(createBoss('stinger'), { y: 330 }, stingerFight),
+    inputAt: () => FIRE,
+    // Its claws have just opened, and its last shell is about to come down.
+    stillStep: toSteps(3),
+    replaySteps: toSteps(9),
+  },
+  {
+    name: 'Stinger: half health',
+    start: bossFight(
+      {
+        ...createBoss('stinger'),
+        health: BOSSES.stinger.health / 2 + 1,
+        act: { step: 'waiting', seconds: 2.4 },
+      },
+      { y: 330 },
+      stingerFight,
+    ),
+    inputAt: () => FIRE,
+    // At the end of its lunge.
+    stillStep: toSteps(2),
+    replaySteps: toSteps(9),
+  },
+  {
+    name: 'Ram',
+    start: bossFight(createBoss('ram'), { y: 288 }, ramFight),
+    inputAt: sidestepRam,
+    stillStep: toSteps(1.4),
+    replaySteps: toSteps(9.5),
+  },
+  {
+    name: 'Ram: half health',
+    start: bossFight(
+      {
+        ...createBoss('ram'),
+        health: BOSSES.ram.health / 2 + 1,
+        act: { step: 'resting', seconds: 0.5 },
+      },
+      { y: 234 },
+      ramFight,
+    ),
+    inputAt: angerRam,
+    stillStep: toSteps(1.4),
+    replaySteps: toSteps(9.5),
   },
 ];
 

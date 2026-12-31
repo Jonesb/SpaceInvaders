@@ -755,11 +755,11 @@ describe('the level on screen', () => {
     });
   });
 
-  it('names only the wave or the carrier later in a level', () => {
+  it('names only the wave or the boss later in a level', () => {
     const beforeWave = textsBefore({ kind: 'wave', waveIndex: 2 });
     expect(beforeWave).toContain('WAVE 3');
     expect(beforeWave).not.toContain('MAGENTA NEBULA');
-    expect(textsBefore({ kind: 'boss' })).toContain('CARRIER AHEAD');
+    expect(textsBefore({ kind: 'boss' })).toContain('STINGER AHEAD');
   });
 
   it('is always in the bar at the top, with the wave or the carrier', () => {

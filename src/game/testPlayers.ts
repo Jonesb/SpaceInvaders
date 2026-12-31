@@ -1,12 +1,14 @@
-import { bossCore, bossHull } from './boss';
+import { bossCore, bossHull, corePlace, isBossAngry } from './boss';
 import { overlaps } from './collisions';
 import {
   DIVE,
   ENEMIES,
+  FIELD,
   HOMING_MITE,
   MINE,
   NEEDLE,
   PLAYER,
+  RAM,
   SHELL,
   SNIPER,
   STEP_SECONDS,
@@ -28,6 +30,7 @@ import { steerMite } from './swarm';
 import { inputWith } from './testHelpers';
 import type {
   Act,
+  Boss,
   Bullet,
   Enemy,
   Hazard,
@@ -87,12 +90,18 @@ export const SKILLS = {
 } as const satisfies Record<string, Skill>;
 
 const HOME_X_PX = PLAYER.startXPx;
-/** Close enough to the boss for the short-range arc. */
-const ARC_BOSS_X_PX = 560;
+/** From the front of an open core to a ship that is close enough for the short-range arc. */
+const ARC_DISTANCE_PX = 144;
+/** Aimed at the middle of a ram's core, the larger shots would hit its head. */
+const RAM_AIM_ABOVE_PX = 10;
+/** From the middle of a ram's charge to a place that is safe from it. */
+const BESIDE_CHARGE_PX = 100;
 const CHASE_FROM_X_PX = 520;
 
 const WAVE_WEAPONS: readonly WeaponKind[] = ['trident', 'seeker', 'burst', 'rail', 'pulse'];
 const BOSS_WEAPONS: readonly WeaponKind[] = ['arc', 'rail', 'seeker', 'pulse'];
+/** Without the arc, because a ram that is about to charge is not one to be close to. */
+const RAM_WEAPONS: readonly WeaponKind[] = ['rail', 'seeker', 'pulse'];
 
 const STEP_PX = PLAYER.speedPxPerSecond * STEP_SECONDS;
 /** Stops the ship from shaking around a position that it can't match exactly. */
@@ -164,7 +173,7 @@ export function createTestPlayer(skill: Skill, startingSeed: number): (run: Run)
 
     const weapon = preferredWeapon(run);
     const goal: Point = {
-      x: run.phase.kind === 'boss' && weapon === 'arc' ? ARC_BOSS_X_PX : HOME_X_PX,
+      x: weapon === 'arc' ? arcXPx(run) : HOME_X_PX,
       y: isCatching ? pickup.y : aimY,
     };
 
@@ -186,7 +195,8 @@ export function createTestPlayer(skill: Skill, startingSeed: number): (run: Run)
     return inputWith({
       moveX: direction.x,
       moveY: direction.y,
-      fire: Math.abs(player.y - aimY) <= skill.fireWithinPx,
+      // Shots at a boss that hides its core would only be wasted.
+      fire: hasOpenTarget(run) && Math.abs(player.y - aimY) <= skill.fireWithinPx,
       nextWeapon: run.arsenal.selected !== weapon,
     });
   };
@@ -194,13 +204,51 @@ export function createTestPlayer(skill: Skill, startingSeed: number): (run: Run)
 
 type Target = Point & { readonly id?: number };
 
-/** The leftmost enemy ahead that a shot can hurt now, or else the leftmost one. Or the boss's core. */
+/** The leftmost enemy ahead that a shot can hurt now, or else the leftmost one. Or the place for a boss. */
 function targetOf(run: Run): Target | undefined {
-  if (run.phase.kind === 'boss') return bossCore(run.phase.boss);
+  if (run.phase.kind === 'boss') return placeFor(run.phase.boss, run.player);
   const ahead = run.enemies
     .filter((enemy) => enemy.x > run.player.x)
     .sort((a, b) => a.x - b.x);
   return ahead.find((enemy) => defenceOf(enemy, run.enemies) === 'open') ?? ahead[0];
+}
+
+/**
+ * Level with the core of a boss, even while it is shut. A ram is different: in the middle while it
+ * lines up, to be able to go either way, and then beside its charge.
+ */
+function placeFor(boss: Boss, player: Point): Target {
+  const core = corePlace(boss);
+  if (boss.kind !== 'ram') return core;
+  switch (boss.act.step) {
+    case 'returning':
+    case 'resting':
+      return { x: core.x, y: core.y - RAM_AIM_ABOVE_PX };
+    case 'lining':
+      return { x: core.x, y: (FIELD.playTopPx + FIELD.playBottomPx) / 2 };
+    case 'warning':
+    case 'charging': {
+      const [nearest = player.y] = [boss.y - BESIDE_CHARGE_PX, boss.y + BESIDE_CHARGE_PX]
+        .filter((y) => y > FIELD.playTopPx && y < FIELD.playBottomPx)
+        .sort((a, b) => Math.abs(a - player.y) - Math.abs(b - player.y));
+      return { x: core.x, y: nearest };
+    }
+  }
+}
+
+function hasOpenTarget({ phase }: Run): boolean {
+  return phase.kind !== 'boss' || bossCore(phase.boss) !== undefined;
+}
+
+/** Close to an open core, and otherwise back where every weapon but the arc is fired from. */
+function arcXPx({ phase }: Run): number {
+  const core = phase.kind === 'boss' ? bossCore(phase.boss) : undefined;
+  return core === undefined ? HOME_X_PX : core.x - core.size.widthPx / 2 - ARC_DISTANCE_PX;
+}
+
+/** A ram stands still while its core shows, so there is nothing to allow for. */
+function coreToLead(boss: Boss): Point | undefined {
+  return boss.kind === 'ram' ? undefined : corePlace(boss);
 }
 
 /** How far a target moved in the last step. Enemies are told apart by their id. */
@@ -208,14 +256,15 @@ function movementOf(target: Target, previous: Run | undefined): Point {
   const before =
     target.id === undefined
       ? previous?.phase.kind === 'boss'
-        ? bossCore(previous.phase.boss)
+        ? coreToLead(previous.phase.boss)
         : undefined
       : previous?.enemies.find((enemy) => enemy.id === target.id);
   return before === undefined ? { x: 0, y: 0 } : { x: target.x - before.x, y: target.y - before.y };
 }
 
 function preferredWeapon({ phase, arsenal }: Run): WeaponKind {
-  const order = phase.kind === 'boss' ? BOSS_WEAPONS : WAVE_WEAPONS;
+  const order =
+    phase.kind !== 'boss' ? WAVE_WEAPONS : phase.boss.kind === 'ram' ? RAM_WEAPONS : BOSS_WEAPONS;
   return order.find((weapon) => arsenal.owned.includes(weapon)) ?? 'pulse';
 }
 
@@ -239,11 +288,42 @@ function dangersIn(run: Run, previous: Run | undefined): Danger[] {
     if (projectile.kind === 'shell') dangers.push(...burstOf(projectile));
   }
   if (run.phase.kind === 'boss') {
-    for (const part of bossHull(run.phase.boss)) {
-      dangers.push({ ...part, xPerStepPx: 0, yPerStepPx: 0, turn: undefined, waitSteps: 0, isHereWhileWaiting: true });
-    }
+    const { boss } = run.phase;
+    dangers.push(...dangersOfBoss(boss, previous?.phase.kind === 'boss' ? previous.phase.boss : boss));
   }
   return dangers;
+}
+
+/** Everything about a boss that costs a life to touch, and the place where a ram will charge. */
+function dangersOfBoss(boss: Boss, before: Boss): Danger[] {
+  const core = bossCore(boss);
+  const parts = core === undefined ? bossHull(boss) : [...bossHull(boss), core];
+  const dangers = parts.map((part) => ({
+    ...part,
+    xPerStepPx: boss.x - before.x,
+    yPerStepPx: boss.y - before.y,
+    turn: undefined,
+    waitSteps: 0,
+    isHereWhileWaiting: true,
+  }));
+  if (boss.kind !== 'ram' || (boss.act.step !== 'warning' && boss.act.step !== 'charging')) {
+    return dangers;
+  }
+  const warningSeconds = isBossAngry(boss) ? RAM.angryWarningSeconds : RAM.calmWarningSeconds;
+  const secondsLeft = boss.act.step === 'warning' ? warningSeconds - boss.act.seconds : 0;
+  return [
+    ...dangers,
+    {
+      x: boss.x / 2,
+      y: boss.y,
+      size: { widthPx: boss.x, heightPx: RAM.bandHeightPx },
+      xPerStepPx: 0,
+      yPerStepPx: 0,
+      turn: undefined,
+      waitSteps: Math.max(0, Math.round(secondsLeft / STEP_SECONDS)),
+      isHereWhileWaiting: false,
+    },
+  ];
 }
 
 /** The twins are nearly level with each other, so a box around the arc is close enough. */

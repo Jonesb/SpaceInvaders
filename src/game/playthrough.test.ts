@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bossCore } from './boss';
+import { corePlace } from './boss';
 import { STEP_SECONDS } from './config';
 import { LEVELS } from './levels';
 import { createRun, step } from './step';
@@ -40,7 +40,7 @@ function aimAndFire(run: Run): Input {
 }
 
 function targetOf(run: Run): Point | undefined {
-  if (run.phase.kind === 'boss') return bossCore(run.phase.boss);
+  if (run.phase.kind === 'boss') return corePlace(run.phase.boss);
   return run.enemies
     .filter((enemy) => enemy.x > run.player.x)
     .sort((a, b) => a.x - b.x)[0];

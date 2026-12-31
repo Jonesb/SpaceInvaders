@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STEP_SECONDS, WEAPON_ORDER } from '../game/config';
+import { levelAt } from '../game/levels';
 import { createRun, step } from '../game/step';
 import { createTestPlayer, SKILLS } from '../game/testPlayers';
 import type { Skill } from '../game/testPlayers';
@@ -195,5 +196,20 @@ describe('the whole mix never clips', () => {
     expect(end.kind).toBe('levelComplete');
     expect([...heard]).toEqual(expect.arrayContaining([weapon, 'beam', 'coreHitBeam', 'bossDefeated']));
     expect(peak).toBeLessThanOrEqual(1);
+  }, TIMEOUT_MS);
+
+  it.each([
+    ['stinger', 1, ['ringBurst', 'shotBlocked', 'enemyCharged']],
+    ['ram', 2, ['enemyWarning', 'shotBlocked', 'enemyCharged']],
+    ['carrier', 3, ['bossAngered']],
+  ] as const)('in the fight with a %s, to its end', (kind, levelIndex, itsEffects) => {
+    expect(levelAt(levelIndex).boss).toBe(kind);
+    // The average player also loses lives.
+    for (const skill of [SKILLS.strong, SKILLS.average]) {
+      const { peak, heard, end } = measure({ kind: 'boss' }, 'seeker', skill, 1, levelIndex);
+      expect(end.kind).toBe('levelComplete');
+      expect([...heard]).toEqual(expect.arrayContaining([...itsEffects, 'bossDefeated']));
+      expect(peak).toBeLessThanOrEqual(1);
+    }
   }, TIMEOUT_MS);
 });

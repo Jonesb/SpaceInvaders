@@ -1,6 +1,6 @@
 # Hoshikaze
 
-A side-scrolling space shooter for desktop browsers. Ragged formations enter from the right, march up and down, and step towards the defence line behind you, while other ships fly past in curves and turrets fire from the ground. There are five levels, each with four waves and the carrier that sent them.
+A side-scrolling space shooter for desktop browsers. Ragged formations enter from the right, march up and down, and step towards the defence line behind you, while other ships fly past in curves and turrets fire from the ground. There are five levels, each with four waves and a boss.
 
 "Hoshikaze" is a working title. All the artwork is original and drawn in code, and all the music and sound is original and made in code.
 
@@ -30,24 +30,24 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 | Music on or off | M |
 | Sound effects on or off | N |
 
-- You have three lives. A bullet, a mine, a shell, a Sniper's beam, the arc between Twins, an enemy or the carrier's hull costs one.
+- You have three lives. A bullet, a mine, a shell, a Sniper's beam, the arc between Twins, an enemy or the hull of a boss costs one.
 - The game is over at once if a ship still in formation reaches the defence line, however many lives you have left. Only ships in formation count, so divers that have left it, and every enemy outside it, can pass.
 - The beam needs a full second of charge and goes through every enemy in its path, though it can't hurt one behind a shut plate or a shield. It works with every weapon selected, but you can't fire a weapon while charging.
-- Only the glowing core on the carrier's left side takes damage.
+- Only the glowing core of a boss takes damage, and some bosses hide it for a while.
 - The game pauses when its window loses focus.
 
 ## Levels
 
-| Level | Place | New enemies | Formations march | The carrier fires |
+| Level | Place | New enemies | Formations march | Boss |
 | :- | :- | :- | :- | :- |
-| 1 | Ringed planet | Drone, Gunner, Diver, Turret, Mite, Skipper, Needle, Bombardier | At normal speed | A fan of 5 bullets |
-| 2 | Magenta nebula | Brood, Pinwheel, Layer, Phantom | 5% faster | A narrow fan of 3 |
-| 3 | Ice belt | Bulwark, Lobber, Dodger, Snare | 10% faster | A wide fan of 7 |
-| 4 | Broken moon | Sniper, Mirror, Warden, Mender | 15% faster | A fan of 4, while it drifts fastest |
-| 5 | Dark star | Mimic, Nest, Chain, Twins | 20% faster | The widest fan, of 6 |
+| 1 | Ringed planet | Drone, Gunner, Diver, Turret, Mite, Skipper, Needle, Bombardier | At normal speed | Queen |
+| 2 | Magenta nebula | Brood, Pinwheel, Layer, Phantom | 5% faster | Stinger |
+| 3 | Ice belt | Bulwark, Lobber, Dodger, Snare | 10% faster | Ram |
+| 4 | Broken moon | Sniper, Mirror, Warden, Mender | 15% faster | Carrier, with a fan of 4 bullets |
+| 5 | Dark star | Mimic, Nest, Chain, Twins | 20% faster | Carrier, with a wider fan of 6 |
 
 - Every level has its own waves. The top of the screen always shows the level and the wave.
-- Destroying a carrier gives 5,000 points and ends the level. A summary shows your bonuses, and Enter starts the next level.
+- Destroying a boss gives 5,000 points and ends the level. A summary shows your bonuses, and Enter starts the next level.
 - You keep your score, your weapons and any pickups still on the field. Lives go back up to three. An active shield ends with the level.
 - After a game over, Enter starts another try at the same level with three lives, no score and only Pulse. After a victory, it starts a new game at level 1.
 
@@ -61,8 +61,8 @@ The summary after each level adds up to 3,000 points for each of these:
 | Accuracy | 30 for each percent of shots that hit | 50%: 1,500. 100%: 3,000 |
 | Enemies destroyed | 3,000 for all of them, then 500 less for each one missed | 2 missed: 2,000. 6 or more missed: 0 |
 
-- Shots at the carrier and between waves don't count towards accuracy. One press counts as one shot, even with Trident.
-- Time includes the carrier, but stops while the game is paused.
+- Shots at a boss and between waves don't count towards accuracy. One press counts as one shot, even with Trident.
+- Time includes the boss, but stops while the game is paused.
 - Enemies that leave without being destroyed count as missed, and so do mites from a Brood and drones from a Nest that get away. Each link of a Chain and each of the Twins counts as one enemy.
 - A shot that a plate, a shell or a shield stops counts as a miss. One that destroys a mine or a web counts as a hit.
 
@@ -120,6 +120,20 @@ The summary after each level adds up to 3,000 points for each of these:
 - A Pinwheel, Phantom, Dodger, Snare, Sniper, Mender or Nest leaves after 24 seconds, and so do the Twins while both are left.
 - A wave ends when everything in it has been destroyed or has left. It doesn't wait for mines, shells or webs.
 
+## Bosses
+
+| Boss | Hits with Pulse | What it does | From half health down |
+| :- | :- | :- | :- |
+| Queen | 120 | Fires two fans of 5 bullets. Then her tail glows, and she lays three mites that follow you | The fans have 7 bullets, and she lays sooner |
+| Stinger | 140 | Throws three shells while its claws are shut over its core. Then it opens them for 3 s and fires three fans of 3 | It also lunges at you as its claws open |
+| Ram | 120 | Matches your height, shows a wide band for a second, and charges through it. Then it rests for 3.4 s with its core showing, and fires three fans of 3 at you | The band shows for only 0.7 s, and it fires a fourth fan |
+| Carrier | 120 | Drifts up and down and fires fans of bullets | It fires faster, and also aims at you |
+
+- **The Queen's** core always shows. Stay level with it, and move up or down only for the fans. Her mites give no points and don't count for any bonus, and they go when she does.
+- **The Stinger's** shells land where you are, above you and below you, so move away from each. Be level with the core when the claws open, and stay well back once it lunges.
+- **The Ram** can't be hurt until it rests. Stay near the middle, so that you can go either way, and leave the band as soon as it shows. The core is on its back, just above its head.
+- A shot that a shut claw or wing case stops makes a spark and a dull sound.
+
 ## Weapons
 
 You start with Pulse. Destroyed enemies sometimes leave one of the other five. You keep what you find from level to level, so a very good player can own them all before the end.
@@ -127,7 +141,7 @@ You start with Pulse. Destroyed enemies sometimes leave one of the other five. Y
 | Weapon | Damage | Strength | Drawback |
 | :- | :- | :- | :- |
 | Pulse | 1 | Fires fastest | None |
-| Trident | 1 per dart | Three darts that spread out | Slow against the carrier |
+| Trident | 1 per dart | Three darts that spread out | Slow against a boss |
 | Rail gun | 7 | Goes through every enemy in its path | Slow to fire, so a miss is costly |
 | Seeker | 2 | Turns towards enemies | Flies slowly |
 | Burst | 4 | Also does 1 damage to enemies near the one it hits | Weak against scattered enemies |
@@ -142,7 +156,7 @@ You start with Pulse. Destroyed enemies sometimes leave one of the other five. Y
 
 Each destroyed enemy has a 4% chance of leaving a shield, however well you shoot. It is a round orb, and you collect it by flying into it before it drifts off the left edge.
 
-- For 6 seconds, bullets, mines, shells, beams, arcs, enemies and the carrier's hull can't cost you a life. You can still fire and charge the beam.
+- For 6 seconds, bullets, mines, shells, beams, arcs, enemies and the hull of a boss can't cost you a life. You can still fire and charge the beam.
 - The bubble around your ship blinks for the last 2 seconds.
 - Enemies pass through you unharmed.
 - The game is still over if a ship in formation reaches the defence line.

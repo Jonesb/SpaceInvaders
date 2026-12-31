@@ -58,7 +58,7 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'ringedPlanet',
     marchSpeedScale: 1,
-    boss: 'carrier',
+    boss: 'queen',
     bossAttack: {
       fanAnglesDegrees: [-30, -15, 0, 15, 30],
       driftSpeedPxPerSecond: 70,
@@ -123,7 +123,7 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'nebula',
     marchSpeedScale: 1.05,
-    boss: 'carrier',
+    boss: 'stinger',
     bossAttack: {
       fanAnglesDegrees: [-20, 0, 20],
       driftSpeedPxPerSecond: 90,
@@ -182,7 +182,7 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'iceBelt',
     marchSpeedScale: 1.1,
-    boss: 'carrier',
+    boss: 'ram',
     bossAttack: {
       fanAnglesDegrees: [-45, -30, -15, 0, 15, 30, 45],
       driftSpeedPxPerSecond: 60,

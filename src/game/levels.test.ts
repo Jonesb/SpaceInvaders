@@ -54,6 +54,10 @@ describe('the bosses', () => {
     expect(BOSSES[kind]).toMatchObject({ health, core: { widthPx: 34, heightPx: 46 } });
   });
 
+  it('end the levels in this order', () => {
+    expect(LEVELS.map(({ boss }) => boss)).toEqual(['queen', 'stinger', 'ram', 'carrier', 'carrier']);
+  });
+
   it('are worth 5,000 points each', () => {
     expect(BOSS_POINTS).toBe(5000);
   });
