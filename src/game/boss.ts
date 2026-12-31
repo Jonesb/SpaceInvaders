@@ -14,7 +14,7 @@ import {
 } from './config';
 import type { PartBox, SizePx } from './config';
 import { canBeHurt } from './player';
-import { isPlayerShot, projectileSize, velocityAtAngle } from './projectiles';
+import { isPlayerShot, noseOf, projectileSize } from './projectiles';
 import { updateQueen } from './queen';
 import { isWingCaseOpen, ramHull, updateRam } from './ram';
 import { damageArm, isGuarding, reaperHull, updateReaper, wholeArms } from './reaper';
@@ -221,52 +221,80 @@ export function hitBoss(startingBoss: Boss, startingProjectiles: readonly Projec
   return { boss, projectiles, events };
 }
 
+interface Obstacle {
+  readonly part: BossPart;
+  readonly role: 'core' | 'hull' | ArmSide;
+}
+
+/** Every box that a shot can meet. The arms are part of the hull too, so they come before it. */
+function obstaclesOf(boss: Boss): readonly Obstacle[] {
+  const core = bossCore(boss);
+  return [
+    ...(core === undefined ? [] : [{ part: core, role: 'core' } as const]),
+    ...armsOf(boss).map(({ side, part }) => ({ part, role: side })),
+    ...bossHull(boss).map((part) => ({ part, role: 'hull' }) as const),
+  ];
+}
+
+/**
+ * The first part that the nose of a shot or a beam met in its last step. A long one starts with its nose
+ * far ahead of the ship, and may be past several parts by then. The one farthest to the left is what
+ * would have stopped it from any distance.
+ */
+function firstMet(projectile: Shot | Beam, boss: Boss): Obstacle | undefined {
+  const { cameFrom, y } = projectile;
+  const lengthPx = noseOf(projectile).x - cameFrom.x;
+  const path = { x: cameFrom.x + lengthPx / 2, y };
+  const pathSize = { widthPx: lengthPx, heightPx: projectileSize(projectile).heightPx };
+  return obstaclesOf(boss)
+    .filter(({ part }) => overlaps(path, pathSize, part, part.size))
+    .sort((a, b) => leftEdgeOf(a.part) - leftEdgeOf(b.part))[0];
+}
+
+function leftEdgeOf({ x, size }: BossPart): number {
+  return x - size.widthPx / 2;
+}
+
 /** What one shot or beam does to the boss, or nothing if it flies on. */
 function hitWith(
   projectile: Shot | Beam,
   boss: Boss,
 ): { readonly boss: Boss; readonly events: readonly GameEvent[] } | undefined {
-  const size = projectileSize(projectile);
-  const nose = { x: projectile.x + size.widthPx / 2, y: projectile.y };
+  const nose = noseOf(projectile);
   const damage = projectile.kind === 'beam' ? BEAM.damage : WEAPONS[projectile.weapon].damage;
-  const touches = (part: BossPart): boolean => overlaps(projectile, size, part, part.size);
 
-  const core = bossCore(boss);
-  if (core !== undefined && touches(core)) {
+  const met = firstMet(projectile, boss);
+  if (boss.kind === 'coil') {
+    const place = placeInRing(projectile, boss, met === undefined ? Infinity : leftEdgeOf(met.part));
+    if (place !== undefined) return { boss, events: [{ kind: 'shotBlocked', ...place }] };
+  }
+  if (met === undefined) return undefined;
+  if (met.role === 'core') {
     return {
       boss: { ...boss, health: Math.max(0, boss.health - damage) },
       events: [{ kind: 'coreHit', ...nose, by: projectile.kind }],
     };
   }
-  const arm = armsOf(boss).find(({ part }) => touches(part));
-  if (boss.kind === 'reaper' && arm !== undefined) {
-    const damaged = damageArm(boss, arm.side, damage);
-    if (damaged.armHealth[arm.side] > 0) return { boss: damaged, events: [{ kind: 'hit', ...nose }] };
-    const { x, y } = arm.part;
+  if (boss.kind === 'reaper' && met.role !== 'hull') {
+    const damaged = damageArm(boss, met.role, damage);
+    if (damaged.armHealth[met.role] > 0) return { boss: damaged, events: [{ kind: 'hit', ...nose }] };
+    const { x, y } = met.part;
     return { boss: damaged, events: [{ kind: 'bossPartBroken', x, y }] };
   }
-  if (boss.kind === 'coil') {
-    if (!isStoppedByRing(projectile, nose, boss)) return undefined;
-    return { boss, events: [{ kind: 'shotBlocked', ...nose }] };
-  }
-  if (!bossHull(boss).some(touches)) return undefined;
   // Only a boss that hides its core needs to say that now is the wrong moment.
-  return { boss, events: core === undefined ? [{ kind: 'shotBlocked', ...nose }] : [] };
+  return { boss, events: bossCore(boss) === undefined ? [{ kind: 'shotBlocked', ...nose }] : [] };
 }
 
-/**
- * Looks at the nose of a shot, and at the place half a step behind it, because a rail shot flies as far
- * in one step as the ring is wide.
- */
-function isStoppedByRing(projectile: Shot | Beam, nose: Point, coil: Coil): boolean {
-  const { velocityXPxPerSecond, velocityYPxPerSecond } =
-    projectile.kind === 'beam' ? velocityAtAngle(0, BEAM.speedPxPerSecond) : projectile;
-  const halfStepSeconds = STEP_SECONDS / 2;
-  const behind = {
-    x: nose.x - velocityXPxPerSecond * halfStepSeconds,
-    y: nose.y - velocityYPxPerSecond * halfStepSeconds,
-  };
-  return isInRing(coil, nose) || isInRing(coil, behind);
+/** Where the nose of a shot or a beam met the ring in its last step, if it did so left of a limit. */
+function placeInRing(projectile: Shot | Beam, coil: Coil, limitXPx: number): Point | undefined {
+  const { cameFrom } = projectile;
+  const nose = noseOf(projectile);
+  const distancePx = Math.hypot(nose.x - cameFrom.x, nose.y - cameFrom.y);
+  const checkCount = Math.max(1, Math.ceil(distancePx / COIL.shotCheckSpacingPx));
+  return Array.from({ length: checkCount + 1 }, (_, i) => ({
+    x: cameFrom.x + ((nose.x - cameFrom.x) * i) / checkCount,
+    y: cameFrom.y + ((nose.y - cameFrom.y) * i) / checkCount,
+  })).find((place) => place.x < limitXPx && isInRing(coil, place));
 }
 
 /** The ring is wider than the ship is long, so its centre and its corners are enough to look at. */

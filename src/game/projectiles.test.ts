@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isPlayerShot, moveProjectiles } from './projectiles';
-import { bulletAt, shotWith } from './testHelpers';
+import { beamAt, bulletAt, shotWith } from './testHelpers';
 import type { Point, Projectile, Shot } from './types';
 
 function flight(shot: Shot, targets: readonly Point[], steps: number): Shot[] {
@@ -77,7 +77,13 @@ describe('the field', () => {
   });
 });
 
+it('a shot and a beam know where their nose was a step ago', () => {
+  const [shot, beam] = moveProjectiles([shotWith({ weapon: 'rail', x: 200, y: 288 }), beamAt(200, 288)], []);
+  expect(shot).toMatchObject({ x: 240, cameFrom: { x: 260, y: 288 } });
+  expect(beam).toMatchObject({ x: 218, cameFrom: { x: 270, y: 288 } });
+});
+
 it('only shots and beams belong to the player', () => {
-  const beam: Projectile = { kind: 'beam', volleyId: 0, x: 0, y: 0, hitEnemyIds: [] };
+  const beam: Projectile = beamAt(0, 0);
   expect([shotWith(), beam, bulletAt(0, 0)].map(isPlayerShot)).toEqual([true, true, false]);
 });

@@ -19,6 +19,11 @@ export function projectileSize(projectile: Projectile): SizePx {
   }
 }
 
+/** The end of a shot or a beam that gets to things first. */
+export function noseOf(projectile: Shot | Beam): Point {
+  return { x: projectile.x + projectileSize(projectile).widthPx / 2, y: projectile.y };
+}
+
 /** False for everything that enemies fire or leave behind. */
 export function isPlayerShot(projectile: Projectile): projectile is Shot | Beam {
   return projectile.kind === 'shot' || projectile.kind === 'beam';
@@ -43,7 +48,11 @@ function moveProjectile(projectile: Projectile, targets: readonly Point[]): Proj
     case 'shot':
       return moveShot(turnShot(projectile, targets));
     case 'beam':
-      return { ...projectile, x: projectile.x + BEAM.speedPxPerSecond * STEP_SECONDS };
+      return {
+        ...projectile,
+        x: projectile.x + BEAM.speedPxPerSecond * STEP_SECONDS,
+        cameFrom: noseOf(projectile),
+      };
     case 'bullet':
     case 'web':
       return {
@@ -95,6 +104,7 @@ function moveShot(shot: Shot): Shot {
     ...shot,
     x: shot.x + xPx,
     y: shot.y + yPx,
+    cameFrom: noseOf(shot),
     rangeLeftPx: shot.rangeLeftPx - Math.hypot(xPx, yPx),
   };
 }

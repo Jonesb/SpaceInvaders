@@ -7,8 +7,8 @@ import { createPlayer } from './player';
 import { createRun } from './step';
 import { updateByKind } from './solos';
 import { summariseLevel } from './summary';
-import { enemySceneWith, enemyWith, follow, inputWith, playSteps, runOf, shotWith } from './testHelpers';
-import type { Beam, Enemy, Projectile, Run } from './types';
+import { beamAt, enemySceneWith, enemyWith, follow, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import type { Enemy, Projectile, Run } from './types';
 import { createWave } from './waves';
 
 /** A wave with nothing in it but these enemies. */
@@ -27,10 +27,6 @@ function waveWith(enemies: readonly Enemy[], projectiles: readonly Projectile[] 
     nextEnemyId: 40,
     phase: { kind: 'wave', waveIndex: 0, formation, waiting: [] },
   };
-}
-
-function beamAt(x: number, y: number): Beam {
-  return { kind: 'beam', volleyId: 0, x, y, hitEnemyIds: [] };
 }
 
 describe('a nest', () => {

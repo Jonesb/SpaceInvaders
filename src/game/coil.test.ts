@@ -3,8 +3,8 @@ import { corePlace, createBoss, hitBoss, isPlayerTouchingBoss } from './boss';
 import { coilLinks, isInRing } from './coil';
 import { BEAM, BOSSES, COIL, WEAPON_ORDER, WEAPONS } from './config';
 import { createRun } from './step';
-import { arrived, followBoss, inputWith, playSteps, runOf, shotWith } from './testHelpers';
-import type { Beam, Boss, Coil, Projectile, Run } from './types';
+import { arrived, beamAt, followBoss, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import type { Boss, Coil, Projectile, Run, WeaponKind } from './types';
 
 const coil = arrived(createBoss('coil'));
 const angry: Coil = { ...coil, health: BOSSES.coil.health / 2 };
@@ -81,7 +81,7 @@ describe('a shot at a coil', () => {
   });
 
   it('with the beam does the same', () => {
-    const beam: Beam = { kind: 'beam', volleyId: 0, ...from, hitEnemyIds: [] };
+    const beam = beamAt(from.x, from.y);
     expect(fly(beam, facing)).toEqual({ health: 200 - BEAM.damage, events: ['coreHit'] });
     expect(fly(beam, facingAway)).toEqual({ health: 200, events: ['shotBlocked'] });
   });
@@ -102,12 +102,15 @@ describe('a shot at a coil', () => {
     expect(events).toEqual(Array(80).fill(['shotBlocked']));
   });
 
-  it('with the rail gun is stopped with its nose in the ring or up to half a step past it, and not before', () => {
+  it('with the rail gun is stopped when its nose was in the ring at any time in its last step, and not before', () => {
     const { size } = WEAPONS.rail;
-    const eventsWithNoseAt = (x: number): number =>
-      hitBoss(facingAway, [shotWith({ weapon: 'rail', x: coil.x + x - size.widthPx / 2, y: coil.y })]).events.length;
-    // The ring is between 108 and 68 px from the centre, and half a step is 20 px.
-    expect([-109, -107, -69, -49, -47].map(eventsWithNoseAt)).toEqual([0, 1, 1, 1, 0]);
+    const eventsWithNoseAt = (x: number): number => {
+      const [noseX, y] = [coil.x + x, coil.y];
+      const shot = shotWith({ weapon: 'rail', x: noseX - size.widthPx / 2, y, cameFrom: { x: noseX - 40, y } });
+      return hitBoss(facingAway, [shot]).events.length;
+    };
+    // The ring is between 108 and 68 px from the centre, and a step is 40 px.
+    expect([-109, -107, -69, -29, -27].map(eventsWithNoseAt)).toEqual([0, 1, 1, 1, 0]);
   });
 
   it('is stopped by the far side of the ring when it gets in but misses the core', () => {
@@ -122,6 +125,44 @@ describe('a shot at a coil', () => {
   it('meets the ring where it is now, not where it was at rest', () => {
     const shot = shotWith({ ...from, y: coil.y - 112 });
     expect(fly(shot, { ...facingAway, radiusPx: 112 }).events).toEqual(['shotBlocked']);
+  });
+});
+
+describe('a shot fired from close to a coil', () => {
+  /** What becomes of one shot from a ship that is level with the core, this far to the left of it. */
+  function fireFrom(distancePx: number, weapon: WeaponKind | 'beam', boss: Coil): (readonly [string, number])[] {
+    const start = createRun(1);
+    const run: Run = {
+      ...start,
+      player: { ...start.player, x: boss.x - distancePx, y: boss.y, chargedSeconds: weapon === 'beam' ? 1 : 0 },
+      arsenal: { owned: ['pulse', 'rail'], selected: weapon === 'beam' ? 'pulse' : weapon },
+      phase: { kind: 'boss', boss },
+    };
+    const fired = playSteps(run, inputWith({ fire: weapon !== 'beam' }), 1);
+    const flown = playSteps(runOf(fired.state), inputWith(), 30);
+    const { phase, lives } = runOf(flown.state);
+    // The ship is close, but doesn't touch the ring.
+    expect(lives).toBe(3);
+    const health = phase.kind === 'boss' ? phase.boss.health : NaN;
+    return [...fired.events, ...flown.events].flatMap(({ kind }) =>
+      kind === 'coreHit' || kind === 'shotBlocked' ? [[kind, health] as const] : [],
+    );
+  }
+
+  /** From just outside the ring to where the whole beam starts in front of it. */
+  const distancesFrom = (nearestPx: number): number[] => Array.from({ length: 40 }, (_, i) => nearestPx + i * 4);
+  const wide: Coil = { ...angry, gapRadians: 0, radiusPx: 113 };
+
+  it.each(['pulse', 'rail', 'beam'] as const)('with the %s never skips the ring', (weapon) => {
+    for (const [boss, nearestPx] of [[facingAway, 124], [wide, 150]] as const) {
+      const results = distancesFrom(nearestPx).map((distancePx) => fireFrom(distancePx, weapon, boss));
+      expect(results).toEqual(Array(40).fill([['shotBlocked', boss.health]]));
+    }
+  });
+
+  it.each([['pulse', 1], ['rail', 7], ['beam', 8]] as const)('with the %s still gets in through the gap', (weapon, damage) => {
+    const results = distancesFrom(124).map((distancePx) => fireFrom(distancePx, weapon, facing));
+    expect(results).toEqual(Array(40).fill([['coreHit', 200 - damage]]));
   });
 });
 

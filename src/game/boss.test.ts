@@ -3,7 +3,7 @@ import { bossHull, corePlace, createBoss, hitBoss, isPlayerTouchingBoss } from '
 import { BOSSES, FIELD, QUEEN, WEAPON_ORDER, WEAPONS } from './config';
 import { createPlayer } from './player';
 import { createRun, step } from './step';
-import { arrived as atItsPlace, bulletAt, followBoss, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import { arrived as atItsPlace, beamAt, bulletAt, followBoss, inputWith, playSteps, runOf, shotWith } from './testHelpers';
 import type { Beam, Boss, Run } from './types';
 
 const arrived: Boss = atItsPlace(createBoss('queen'));
@@ -11,7 +11,7 @@ const [, body] = QUEEN.hull;
 const core = corePlace(arrived);
 const coreFrontX = core.x - core.size.widthPx / 2;
 const shotAtCore = shotWith({ x: coreFrontX, y: core.y });
-const beamAtCore: Beam = { kind: 'beam', volleyId: 0, x: coreFrontX, y: core.y, hitEnemyIds: [] };
+const beamAtCore = beamAt(coreFrontX, core.y);
 
 describe('damage', () => {
   it('is 1 for a shot and 8 for a beam that reach the core', () => {
@@ -145,6 +145,47 @@ describe.each(targets.map((target) => ({ ...target, kind: target.boss.kind })))(
     expect((defeat?.core.x ?? NaN) - (defeat?.x ?? NaN)).toBeCloseTo(target.x - boss.x);
     expect((defeat?.core.y ?? NaN) - (defeat?.y ?? NaN)).toBeCloseTo(target.y - boss.y);
   });
+});
+
+/** What is in front of an open core, at a height where a beam touches both. */
+const guards: readonly { guard: string; boss: Boss; offsetYPx: number; nearestPx: number; armHealth?: object }[] = [
+  { guard: 'crown of a queen', boss: arrived, offsetYPx: -30, nearestPx: 116 },
+  {
+    guard: 'open claw of a stinger',
+    boss: { ...atItsPlace(createBoss('stinger')), act: { step: 'attacking', seconds: 1 } },
+    offsetYPx: -20,
+    nearestPx: 132,
+  },
+  {
+    guard: 'head of a ram',
+    boss: { ...atItsPlace(createBoss('ram')), act: { step: 'resting', seconds: 1 } },
+    offsetYPx: -45,
+    nearestPx: 76,
+  },
+  {
+    guard: 'last arm of a reaper',
+    boss: { ...atItsPlace(createBoss('reaper')), armHealth: { upper: 0, lower: 25 } },
+    offsetYPx: 40,
+    nearestPx: 130,
+    armHealth: { upper: 0, lower: 17 },
+  },
+];
+
+it.each(guards)('a beam never skips the $guard, from however close it is fired', ({ boss, offsetYPx, nearestPx, armHealth }) => {
+  const start = createRun(1);
+  const bossAfterBeamFrom = (distancePx: number): Boss | undefined => {
+    const player = { ...start.player, x: boss.x - distancePx, y: boss.y + offsetYPx, chargedSeconds: 1 };
+    const { state } = playSteps({ ...start, player, phase: { kind: 'boss', boss } }, inputWith(), 25);
+    const { phase, lives, projectiles } = runOf(state);
+    expect([lives, projectiles.filter(({ kind }) => kind === 'beam')]).toEqual([3, []]);
+    return phase.kind === 'boss' ? phase.boss : undefined;
+  };
+  for (let distancePx = nearestPx; distancePx < 320; distancePx += 4) {
+    expect(bossAfterBeamFrom(distancePx)).toMatchObject({
+      health: boss.health,
+      ...(armHealth === undefined ? {} : { armHealth }),
+    });
+  }
 });
 
 it.each(targets.map(({ boss }) => boss.kind))('a %s enters from the right without firing, then stops', (kind) => {

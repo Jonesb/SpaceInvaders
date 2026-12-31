@@ -75,6 +75,7 @@ export function updatePlayer(player: Player, input: Input, trigger: Trigger): Pl
           volleyId: trigger.volleyId,
           x: noseX + BEAM.size.widthPx / 2,
           y: moved.y,
+          cameFrom: { x: noseX, y: moved.y },
           hitEnemyIds: [],
         },
       ],
@@ -103,6 +104,7 @@ function fireWeapon({ weapon, volleyId }: Trigger, from: Point): Shot[] {
     y: from.y,
     ...velocityAtAngle((degrees * Math.PI) / 180, speedPxPerSecond),
     rangeLeftPx: rangePx,
+    cameFrom: from,
     hitEnemyIds: [],
   }));
 }

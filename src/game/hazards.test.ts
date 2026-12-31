@@ -6,8 +6,8 @@ import { layMine, lobShell, spitWeb, updateHazards } from './hazards';
 import { createPlayer } from './player';
 import { moveProjectiles } from './projectiles';
 import { createRun } from './step';
-import { arrived, bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
-import type { Beam, Mine, Point, Projectile, Run, Shell, Web } from './types';
+import { arrived, beamAt, bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import type { Mine, Point, Projectile, Run, Shell, Web } from './types';
 
 const FAR = { x: 140, y: 288 };
 const BLINK_STEPS = 42;
@@ -265,7 +265,7 @@ describe('shooting a mine', () => {
   });
 
   it('with a rail gun or the beam goes on to what is behind', () => {
-    const beam: Beam = { kind: 'beam', volleyId: 0, x: 700, y: 288, hitEnemyIds: [] };
+    const beam = beamAt(700, 288);
     for (const shot of [shotWith({ weapon: 'rail', x: 700 }), beam]) {
       const result = hitEnemies([enemyWith({ x: 720 })], [shot, mineWith()]);
       expect(result.enemies).toEqual([]);

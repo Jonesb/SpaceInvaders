@@ -3,11 +3,10 @@ import { hitEnemies, isPlayerHit, overlaps } from './collisions';
 import { PLAYER, WEAPON_ORDER, WEAPONS } from './config';
 import { createPlayer } from './player';
 import { createRun } from './step';
-import { bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
-import type { Act, Beam, Enemy, Run, Shot } from './types';
+import { beamAt, bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import type { Act, Enemy, Run, Shot } from './types';
 
 const shotAt = (x: number, y: number): Shot => shotWith({ x, y });
-const beamAt = (x: number, y: number): Beam => ({ kind: 'beam', volleyId: 0, x, y, hitEnemyIds: [] });
 
 describe('overlaps', () => {
   it('ignores boxes that only share an edge', () => {

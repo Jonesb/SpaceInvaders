@@ -1,11 +1,12 @@
 import { updateBoss } from './boss';
-import { BOSSES, ENEMIES, TURRET, WEAPONS } from './config';
+import { BEAM, BOSSES, ENEMIES, TURRET, WEAPONS } from './config';
 import { flightAt } from './flight';
 import { velocityAtAngle } from './projectiles';
 import { updateByKind } from './solos';
 import type { EnemyScene } from './solos';
 import { step } from './step';
 import type {
+  Beam,
   Boss,
   Bullet,
   Course,
@@ -66,20 +67,34 @@ export function turretWith(fireCooldownSeconds: number, changes: Partial<Enemy> 
   return enemyWith({ kind: 'turret', y: TURRET.yPx, course, ...changes });
 }
 
-/** A shot flying straight right, as its weapon fires it. */
+/** A shot flying straight right, just as its weapon has fired it. */
 export function shotWith(changes: Partial<Shot> = {}): Shot {
   const weapon = changes.weapon ?? 'pulse';
   const { speedPxPerSecond, rangePx } = WEAPONS[weapon];
+  const { x = 600, y = 288 } = changes;
   return {
     kind: 'shot',
     weapon,
     volleyId: 0,
-    x: 600,
-    y: 288,
+    x,
+    y,
     ...velocityAtAngle(0, speedPxPerSecond),
     rangeLeftPx: rangePx,
+    cameFrom: { x, y },
     hitEnemyIds: [],
     ...changes,
+  };
+}
+
+/** A beam just as the ship has fired it, with its middle here. */
+export function beamAt(x: number, y: number): Beam {
+  return {
+    kind: 'beam',
+    volleyId: 0,
+    x,
+    y,
+    cameFrom: { x: x - BEAM.size.widthPx / 2, y },
+    hitEnemyIds: [],
   };
 }
 

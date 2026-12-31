@@ -228,12 +228,16 @@ export interface Shot extends Point {
   readonly velocityXPxPerSecond: number;
   readonly velocityYPxPerSecond: number;
   readonly rangeLeftPx: number;
+  /** Where its nose was a step ago. For a shot that was just fired, the nose of the ship. */
+  readonly cameFrom: Point;
   readonly hitEnemyIds: readonly number[];
 }
 
 export interface Beam extends Point {
   readonly kind: 'beam';
   readonly volleyId: number;
+  /** The same as for a shot. */
+  readonly cameFrom: Point;
   readonly hitEnemyIds: readonly number[];
 }
 

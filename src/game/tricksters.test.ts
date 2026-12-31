@@ -6,6 +6,7 @@ import { createPlayer } from './player';
 import { createRun } from './step';
 import { updateByKind } from './solos';
 import {
+  beamAt,
   enemySceneWith,
   enemyWith,
   follow,
@@ -38,10 +39,6 @@ function phantomWith(changes: Partial<Enemy> = {}): Enemy {
     },
     ...changes,
   });
-}
-
-function beamAt(x: number, y: number): Beam {
-  return { kind: 'beam', volleyId: 0, x, y, hitEnemyIds: [] };
 }
 
 /** A wave with only one enemy. */

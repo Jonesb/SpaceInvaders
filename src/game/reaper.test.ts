@@ -4,6 +4,7 @@ import { BOSSES, REAPER } from './config';
 import { createRun } from './step';
 import {
   arrived,
+  beamAt,
   fanAnglesDegrees,
   followBoss,
   inputWith,
@@ -11,7 +12,7 @@ import {
   runOf,
   shotWith,
 } from './testHelpers';
-import type { ArmSide, Beam, Boss, Reaper, Run } from './types';
+import type { ArmSide, Boss, Reaper, Run } from './types';
 
 const reaper = arrived(createBoss('reaper'));
 const withArms = (upper: number, lower: number): Reaper => ({ ...reaper, armHealth: { upper, lower } });
@@ -101,7 +102,7 @@ describe('the reaper', () => {
   });
 
   it('loses 8 hits of an arm to a beam, and what is left over does nothing to the rest', () => {
-    const beam: Beam = { kind: 'beam', volleyId: 0, ...ARM_CENTRES.upper, hitEnemyIds: [] };
+    const beam = beamAt(ARM_CENTRES.upper.x, ARM_CENTRES.upper.y);
     expect(armHealthOf(hitBoss(reaper, [beam]).boss)).toEqual({ upper: 17, lower: 25 });
     expect(hitBoss(withArms(3, 25), [beam]).boss).toMatchObject({
       health: 150,

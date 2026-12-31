@@ -4,8 +4,8 @@ import { BULWARK, WEAPON_ORDER } from './config';
 import { defenceOf, openness } from './defenders';
 import { updateFormation } from './formation';
 import { createRun } from './step';
-import { enemyWith, follow, inputWith, playSteps, runOf, shotWith, turretWith } from './testHelpers';
-import type { Act, Beam, Enemy, GameEvent, Run } from './types';
+import { beamAt, enemyWith, follow, inputWith, playSteps, runOf, shotWith, turretWith } from './testHelpers';
+import type { Act, Enemy, GameEvent, Run } from './types';
 import { createWave } from './waves';
 
 function bulwarkWith(act: Act, changes: Partial<Enemy> = {}): Enemy {
@@ -164,7 +164,7 @@ describe('a mirror', () => {
 
   it('sends back one bullet for a beam, which flies on to what is behind', () => {
     const behind = enemyWith({ id: 1, kind: 'gunner', x: 740, y: 200 });
-    const beam: Beam = { kind: 'beam', volleyId: 0, x: 700, y: 200, hitEnemyIds: [] };
+    const beam = beamAt(700, 200);
     const result = hitEnemies([mirrorWith(SHUT), behind], [beam]);
     expect(result).toMatchObject({ enemies: [{ kind: 'mirror', health: 3 }], destroyed: [behind] });
     expect(result.projectiles).toMatchObject([

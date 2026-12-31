@@ -807,6 +807,8 @@ export const COIL = {
   ringHalfWidthPx: 20,
   /** A shot gets in on either side of the middle of the gap, up to this angle away. */
   gapHalfRadians: 0.42,
+  /** How far apart the places are at which the path of a shot is checked against the ring. */
+  shotCheckSpacingPx: 4,
   linkCount: 12,
   /** From the middle of the gap to the head. */
   headRadians: 0.55,
