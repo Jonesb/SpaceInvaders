@@ -7,8 +7,8 @@ import type { LevelTally } from './types';
 
 const STEPS_PER_SECOND = 60;
 
-function summaryOf(changes: Partial<LevelTally>): LevelSummary {
-  const run = createRun(1);
+function summaryOf(changes: Partial<LevelTally>, levelIndex = 0): LevelSummary {
+  const run = createRun(1, levelIndex);
   return summariseLevel({ ...run, tally: { ...run.tally, ...changes } });
 }
 
@@ -23,6 +23,20 @@ describe('the time bonus', () => {
     [400, 0],
   ])('for %i s is %i', (seconds, timeBonus) => {
     expect(summaryOf({ stepCount: seconds * STEPS_PER_SECOND })).toMatchObject({ seconds, timeBonus });
+  });
+
+  it.each([
+    [1, 70],
+    [2, 85],
+    [3, 100],
+    [4, 80],
+    [5, 110],
+  ])('is full in level %i up to %i s, and then falls', (levelNumber, fullTimeSeconds) => {
+    const bonuses = [0, 1, 60].map(
+      (lateSeconds) =>
+        summaryOf({ stepCount: (fullTimeSeconds + lateSeconds) * STEPS_PER_SECOND }, levelNumber - 1).timeBonus,
+    );
+    expect(bonuses).toEqual([3000, 2950, 0]);
   });
 
   it('rounds the time down to whole seconds first', () => {

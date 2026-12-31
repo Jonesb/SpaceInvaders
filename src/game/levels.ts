@@ -11,6 +11,11 @@ export interface Level {
   /** Multiplies the speed at which formations march up and down. */
   readonly marchSpeedScale: number;
   readonly boss: BossKind;
+  /**
+   * The slowest time that earns the full bonus for speed. It is about 15 s less than the strong
+   * player in `testPlayers.ts` usually needs, so measure again after a change to the level.
+   */
+  readonly fullTimeSeconds: number;
 }
 
 const D = 'drone';
@@ -51,6 +56,7 @@ export const LEVELS: readonly Level[] = [
     place: 'ringedPlanet',
     marchSpeedScale: 1,
     boss: 'queen',
+    fullTimeSeconds: 70,
     waves: [
       {
         rows: [
@@ -112,6 +118,7 @@ export const LEVELS: readonly Level[] = [
     place: 'nebula',
     marchSpeedScale: 1.05,
     boss: 'stinger',
+    fullTimeSeconds: 85,
     waves: [
       {
         rows: [],
@@ -167,6 +174,7 @@ export const LEVELS: readonly Level[] = [
     place: 'iceBelt',
     marchSpeedScale: 1.1,
     boss: 'ram',
+    fullTimeSeconds: 100,
     waves: [
       {
         rows: [
@@ -224,6 +232,7 @@ export const LEVELS: readonly Level[] = [
     place: 'brokenMoon',
     marchSpeedScale: 1.15,
     boss: 'reaper',
+    fullTimeSeconds: 80,
     waves: [
       {
         rows: [],
@@ -285,6 +294,7 @@ export const LEVELS: readonly Level[] = [
     place: 'darkStar',
     marchSpeedScale: 1.2,
     boss: 'coil',
+    fullTimeSeconds: 110,
     waves: [
       {
         rows: [

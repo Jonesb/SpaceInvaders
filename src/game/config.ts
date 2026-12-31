@@ -838,8 +838,6 @@ export const COIL = {
 export const BONUS = {
   /** For each of the three. */
   maxPoints: 3000,
-  /** The slowest time that earns the full bonus for speed. */
-  fullTimeSeconds: 70,
   pointsLostPerSecond: 50,
   pointsPerAccuracyPercent: 30,
   pointsLostPerMissedEnemy: 500,

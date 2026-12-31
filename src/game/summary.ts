@@ -1,5 +1,5 @@
 import { BONUS, STEP_SECONDS } from './config';
-import { enemyCountAt } from './levels';
+import { enemyCountAt, levelAt } from './levels';
 import type { Run } from './types';
 
 const STEPS_PER_SECOND = Math.round(1 / STEP_SECONDS);
@@ -25,8 +25,9 @@ export function summariseLevel({ levelIndex, tally }: Run): LevelSummary {
   const { destroyedCount, releasedCount } = tally;
   const enemyCount = enemyCountAt(levelIndex) + releasedCount;
 
+  const { fullTimeSeconds } = levelAt(levelIndex);
   const timeBonus = limited(
-    BONUS.maxPoints - (seconds - BONUS.fullTimeSeconds) * BONUS.pointsLostPerSecond,
+    BONUS.maxPoints - (seconds - fullTimeSeconds) * BONUS.pointsLostPerSecond,
   );
   const accuracyBonus = limited(accuracyPercent * BONUS.pointsPerAccuracyPercent);
   const enemyBonus = limited(
