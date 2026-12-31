@@ -1,4 +1,3 @@
-import { BOSS } from '../game/config';
 import type { GameEvent, Point } from '../game/types';
 import { PALETTE } from './palette';
 import { drawAt, fillPolygon, fillStar } from './shapes';
@@ -7,7 +6,7 @@ export const MAX_PARTICLES = 240;
 export const CUT_IN_SECONDS = 1.8;
 /** From the hit that destroys the boss to the summary of the level. */
 export const FINALE_SECONDS = 1.3;
-/** How much of the finale still shows the carrier, before the last explosion covers it. */
+/** How much of the finale still shows the boss, before the last explosion covers it. */
 export const WRECK_SECONDS = 0.5;
 
 const FLASH_SECONDS = 0.14;
@@ -46,7 +45,7 @@ export interface Effects {
   readonly particles: readonly Particle[];
   readonly cutInSecondsLeft: number;
   readonly coreGlowSecondsLeft: number;
-  /** Set while the destroyed boss breaks up, around the centre of its hull. */
+  /** Set while the destroyed boss breaks up, around its centre. */
   readonly finale: (Point & { readonly secondsLeft: number }) | undefined;
 }
 
@@ -210,21 +209,22 @@ function beamCoreHit({ x, y }: Point): Particle[] {
   ];
 }
 
-/** The core bursts, small explosions run along the hull, and then the whole carrier goes. */
-function finalHit({ x, y }: Point): Particle[] {
+type GameEventOf<Kind extends GameEvent['kind']> = Extract<GameEvent, { kind: Kind }>;
+
+/** The core bursts, small explosions run along the hull, and then the whole boss goes. */
+function finalHit({ x, y, core }: GameEventOf<'bossDefeated'>): Particle[] {
   const colours = [PALETTE.amberLight, PALETTE.plumLight] as const;
-  const coreX = x + BOSS.coreOffsetXPx;
   const hullBursts = [[-70, -60, 80], [60, -80, 90], [70, 60, 80], [-50, 80, 90]] as const;
   return [
-    ring(coreX, y, 120, PALETTE.cyan),
-    ...sparks(coreX, y, {
+    ring(core.x, core.y, 120, PALETTE.cyan),
+    ...sparks(core.x, core.y, {
       count: 16,
       spreadRadians: Math.PI * 2,
       lengthPx: 32,
       speedPxPerSecond: 300,
       lifeSeconds: 0.5,
     }),
-    flash(coreX, y, 60, PALETTE.hullLight),
+    flash(core.x, core.y, 60, PALETTE.hullLight),
     ...hullBursts.flatMap(([dx, dy, sizePx], i) =>
       delayed(burst(x + dx, y + dy, sizePx, colours), (i + 1) * 0.1),
     ),

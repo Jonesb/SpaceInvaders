@@ -1,9 +1,15 @@
-import type { EnemyKind, WeaponKind } from './types';
+import type { BossKind, EnemyKind, WeaponKind } from './types';
 
 /** Positions are the centre of the thing they describe. Sizes are full widths and heights. */
 export interface SizePx {
   readonly widthPx: number;
   readonly heightPx: number;
+}
+
+/** A part of something larger. Its centre is given as seen from the centre of the whole. */
+export interface PartBox extends SizePx {
+  readonly offsetXPx: number;
+  readonly offsetYPx: number;
 }
 
 export const STEP_SECONDS = 1 / 60;
@@ -598,21 +604,44 @@ export const TURRET = {
 
 export const INTERMISSION_SECONDS = 2;
 
-export const BOSS = {
-  health: 120,
-  points: 5000,
-  spawnXPx: 1080,
-  arrivalXPx: 820,
-  arrivalSpeedPxPerSecond: 110,
-  hull: { widthPx: 200, heightPx: 240 },
-  core: { widthPx: 40, heightPx: 56 },
-  /** The core sits slightly proud of the hull's left side. */
-  coreOffsetXPx: -86,
+/** For destroying any boss. */
+export const BOSS_POINTS = 5000;
+
+/** What every boss has. The rest is under its own name. */
+export const BOSSES: Record<
+  BossKind,
+  {
+    readonly health: number;
+    readonly spawnXPx: number;
+    /** It flies in to here before it does anything else. */
+    readonly holdXPx: number;
+    readonly arrivalSpeedPxPerSecond: number;
+    /** Between these heights, the whole drawing stays in the play area. */
+    readonly minYPx: number;
+    readonly maxYPx: number;
+    /** The only part that takes damage. */
+    readonly core: PartBox;
+  }
+> = {
+  carrier: {
+    health: 120,
+    spawnXPx: 1080,
+    holdXPx: 820,
+    arrivalSpeedPxPerSecond: 110,
+    minYPx: 168,
+    maxYPx: 408,
+    // Slightly proud of the hull's left side.
+    core: { offsetXPx: -86, offsetYPx: 0, widthPx: 40, heightPx: 56 },
+  },
+};
+
+export const CARRIER = {
+  hull: [{ offsetXPx: 0, offsetYPx: 0, widthPx: 200, heightPx: 240 }],
   calmFireIntervalSeconds: 1.6,
   angryFireIntervalSeconds: 1.1,
 } as const;
 
-/** What a level is worth after its carrier, for speed, accuracy and enemies destroyed. */
+/** What a level is worth after its boss, for speed, accuracy and enemies destroyed. */
 export const BONUS = {
   /** For each of the three. */
   maxPoints: 3000,

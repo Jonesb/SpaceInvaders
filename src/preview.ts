@@ -1,5 +1,5 @@
 import { createBoss } from './game/boss';
-import { BOSS, SHIELD, STEP_SECONDS, WEAPON_ORDER } from './game/config';
+import { BOSSES, SHIELD, STEP_SECONDS, WEAPON_ORDER } from './game/config';
 import { enemyCountAt, LEVELS } from './game/levels';
 import type { Level } from './game/levels';
 import { createPlayer } from './game/player';
@@ -148,7 +148,7 @@ function bossFight(
     run: {
       ...run,
       player: { ...run.player, x: 400, y: 288, ...player },
-      phase: { kind: 'boss', boss: { ...createBoss(), x: BOSS.arrivalXPx, y: 258, health } },
+      phase: { kind: 'boss', boss: { ...createBoss('carrier'), x: BOSSES.carrier.holdXPx, y: 258, health } },
       ...changes,
     },
   };
@@ -314,16 +314,16 @@ const screens: readonly Screen[] = [
 
 const moments: readonly Moment[] = [
   { name: 'Ships in motion', start: marchingFormation(), inputAt: showManoeuvres, stillStep: 40 },
-  { name: 'Core: rapid fire', start: bossFight(BOSS.health), inputAt: () => FIRE, stillStep: 53 },
+  { name: 'Core: rapid fire', start: bossFight(BOSSES.carrier.health), inputAt: () => FIRE, stillStep: 53 },
   {
     name: 'Core: beam',
-    start: bossFight(BOSS.health, { chargedSeconds: 1 }),
+    start: bossFight(BOSSES.carrier.health, { chargedSeconds: 1 }),
     inputAt: () => IDLE,
     stillStep: 12,
   },
   {
     name: 'Core: half health',
-    start: bossFight(BOSS.health / 2 + 1),
+    start: bossFight(BOSSES.carrier.health / 2 + 1),
     inputAt: () => FIRE,
     stillStep: 29,
   },

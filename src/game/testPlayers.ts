@@ -1,7 +1,6 @@
-import { bossCore } from './boss';
+import { bossCore, bossHull } from './boss';
 import { overlaps } from './collisions';
 import {
-  BOSS,
   DIVE,
   ENEMIES,
   HOMING_MITE,
@@ -240,8 +239,9 @@ function dangersIn(run: Run, previous: Run | undefined): Danger[] {
     if (projectile.kind === 'shell') dangers.push(...burstOf(projectile));
   }
   if (run.phase.kind === 'boss') {
-    const { x, y } = run.phase.boss;
-    dangers.push({ x, y, size: BOSS.hull, xPerStepPx: 0, yPerStepPx: 0, turn: undefined, waitSteps: 0, isHereWhileWaiting: true });
+    for (const part of bossHull(run.phase.boss)) {
+      dangers.push({ ...part, xPerStepPx: 0, yPerStepPx: 0, turn: undefined, waitSteps: 0, isHereWhileWaiting: true });
+    }
   }
   return dangers;
 }

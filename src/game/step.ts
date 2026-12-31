@@ -1,7 +1,7 @@
 import { createArsenal, loseSelected, selectNext, selectPrevious } from './arsenal';
-import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
+import { bossCore, corePlace, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
 import { catchWebs, hitEnemies, isPlayerHit } from './collisions';
-import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
+import { BOSS_POINTS, INTERMISSION_SECONDS, PLAYER } from './config';
 import { defenceOf } from './defenders';
 import { updateFormation } from './formation';
 import { updateHazards } from './hazards';
@@ -166,10 +166,11 @@ function stepRun(run: Run, input: Input): StepResult {
   ];
 
   if (next.phase.kind === 'boss' && next.phase.boss.health <= 0) {
-    const { x, y } = next.phase.boss;
-    events.push({ kind: 'bossDefeated', x, y });
+    const { boss } = next.phase;
+    const { x, y } = corePlace(boss);
+    events.push({ kind: 'bossDefeated', x: boss.x, y: boss.y, core: { x, y } });
     return {
-      state: { kind: 'levelComplete', run: { ...next, score: next.score + BOSS.points } },
+      state: { kind: 'levelComplete', run: { ...next, score: next.score + BOSS_POINTS } },
       events,
     };
   }
@@ -195,9 +196,13 @@ function switchWeapon(arsenal: Arsenal, input: Input): Arsenal {
  * would give away.
  */
 function targetsOf(run: Run): readonly Point[] {
-  return run.phase.kind === 'boss'
-    ? [bossCore(run.phase.boss)]
-    : run.enemies.filter((enemy) => defenceOf(enemy, run.enemies) === 'open' && !isDisguised(enemy));
+  if (run.phase.kind === 'boss') {
+    const core = bossCore(run.phase.boss);
+    return core === undefined ? [] : [core];
+  }
+  return run.enemies.filter(
+    (enemy) => defenceOf(enemy, run.enemies) === 'open' && !isDisguised(enemy),
+  );
 }
 
 interface PhaseUpdate {
@@ -270,7 +275,7 @@ function advancePhase(run: Run): PhaseUpdate {
     }
 
     case 'boss': {
-      const { boss, bullets } = updateBoss(phase.boss, run.player, level.bossAttack);
+      const { boss, bullets = [] } = updateBoss(phase.boss, run.player, level.bossAttack);
       return {
         run: {
           ...run,
@@ -298,7 +303,7 @@ function withReleased(run: Run, released: readonly Omit<Enemy, 'id'>[]): Run {
 function startPhase(run: Run, next: NextPhase): { run: Run; events: GameEvent[] } {
   if (next.kind === 'boss') {
     return {
-      run: { ...run, phase: { kind: 'boss', boss: createBoss() } },
+      run: { ...run, phase: { kind: 'boss', boss: createBoss(levelAt(run.levelIndex).boss) } },
       events: [{ kind: 'bossArrived' }],
     };
   }

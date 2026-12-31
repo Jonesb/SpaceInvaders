@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBoss } from '../game/boss';
-import { BOSS } from '../game/config';
+import { BOSSES } from '../game/config';
 import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
@@ -448,17 +448,17 @@ describe('drawScene', () => {
   it('moves the wings and jaws of the carrier, and the damage on its wings', () => {
     const carrierPosesAt = (seconds: number, health: number): Transform[] => {
       const view = { ...createView(), seconds };
-      const phase = { kind: 'boss', boss: { ...createBoss(), health } } as const;
+      const phase = { kind: 'boss', boss: { ...createBoss('carrier'), health } } as const;
       const poses = posesIn({ ...run, phase }, view);
       return poses.slice(0, poses.length - posesIn(run, view).length);
     };
-    const [restingWings, restingJaws] = carrierPosesAt(0, BOSS.health);
-    const [wings, jaws, ...others] = carrierPosesAt(0.5, BOSS.health);
+    const [restingWings, restingJaws] = carrierPosesAt(0, BOSSES.carrier.health);
+    const [wings, jaws, ...others] = carrierPosesAt(0.5, BOSSES.carrier.health);
     expect(wings).not.toEqual(restingWings);
     expect(jaws).not.toEqual(restingJaws);
     expect(others).toEqual([]);
 
-    const [angryWings, angryJaws, ...damage] = carrierPosesAt(0.25, BOSS.health / 2);
+    const [angryWings, angryJaws, ...damage] = carrierPosesAt(0.25, BOSSES.carrier.health / 2);
     expect(angryWings).toEqual(wings);
     expect(angryJaws).toEqual(jaws);
     expect(damage).toEqual([wings]);
@@ -476,7 +476,7 @@ describe('the summary of a level', () => {
       destroyedCount: enemyCountAt(0) - 2,
       releasedCount: 0,
     },
-    phase: { kind: 'boss', boss: { ...createBoss(), health: 0 } },
+    phase: { kind: 'boss', boss: { ...createBoss('carrier'), health: 0 } },
   };
   const { state: summary, events } = step({ kind: 'playing', run }, inputWith());
 
@@ -581,10 +581,19 @@ describe('the level on screen', () => {
     expect(textsBefore({ kind: 'wave', waveIndex: 2 })).toEqual(
       expect.arrayContaining(['LEVEL 2/5', 'WAVE 3/4']),
     );
-    const run: Run = { ...createRun(1, 4), phase: { kind: 'boss', boss: createBoss() } };
+    const run: Run = { ...createRun(1, 4), phase: { kind: 'boss', boss: createBoss('carrier') } };
     for (const kind of ['playing', 'paused'] as const) {
       expect(textsIn({ kind, run })).toEqual(expect.arrayContaining(['LEVEL 5/5', 'BOSS']));
     }
+  });
+
+  it('names the boss beside its health, and in the strip that announces it', () => {
+    const boss = createBoss('carrier');
+    const run: Run = { ...createRun(1), phase: { kind: 'boss', boss } };
+    expect(textsIn({ kind: 'playing', run })).toContain('CARRIER');
+    const start = createView();
+    const arriving = { ...start, effects: { ...start.effects, cutInSecondsLeft: 1 } };
+    expect(textsIn({ kind: 'playing', run }, arriving)).toContain('CARRIER SIGHTED');
   });
 
   it('is on the game-over screen, with the offer of another try', () => {

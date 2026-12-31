@@ -286,11 +286,19 @@ export interface Formation {
   readonly diveCooldownSeconds: number;
 }
 
-export interface Boss extends Point {
+interface BossBase<Kind extends string> extends Point {
+  readonly kind: Kind;
   readonly health: number;
+}
+
+export interface Carrier extends BossBase<'carrier'> {
   readonly direction: VerticalDirection;
   readonly fireCooldownSeconds: number;
 }
+
+/** The end of a level. Each kind also holds what only its own attacks have to remember. */
+export type Boss = Carrier;
+export type BossKind = Boss['kind'];
 
 /** What follows an intermission: a wave of the level, or the boss once every wave is cleared. */
 export type NextPhase =
@@ -335,7 +343,7 @@ export type GameState =
   | { readonly kind: 'title'; readonly seed: number }
   | { readonly kind: 'playing'; readonly run: Run }
   | { readonly kind: 'paused'; readonly run: Run }
-  /** The summary after a carrier. The run's score doesn't include the bonuses yet. */
+  /** The summary after a boss. The run's score doesn't include the bonuses yet. */
   | { readonly kind: 'levelComplete'; readonly run: Run }
   | {
       readonly kind: 'gameOver';
@@ -396,7 +404,13 @@ export type GameEvent =
   | { readonly kind: 'playerLost'; readonly x: number; readonly y: number }
   | { readonly kind: 'waveStarted'; readonly waveIndex: number }
   | { readonly kind: 'bossArrived' }
-  | { readonly kind: 'bossDefeated'; readonly x: number; readonly y: number };
+  | {
+      readonly kind: 'bossDefeated';
+      /** The centre of the boss. */
+      readonly x: number;
+      readonly y: number;
+      readonly core: Point;
+    };
 
 export interface StepResult {
   readonly state: GameState;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoss, hitBoss } from './boss';
 import { catchWebs, hitEnemies, isPlayerHit } from './collisions';
-import { BOSS } from './config';
+import { BOSSES } from './config';
 import { layMine, lobShell, spitWeb, updateHazards } from './hazards';
 import { createPlayer } from './player';
 import { moveProjectiles } from './projectiles';
@@ -278,7 +278,7 @@ describe('shooting a mine', () => {
 });
 
 it('a boss does not use up mines', () => {
-  const boss = { ...createBoss(), x: BOSS.arrivalXPx };
+  const boss = { ...createBoss('carrier'), x: BOSSES.carrier.holdXPx };
   const mine = mineWith({ x: boss.x, y: boss.y });
   expect(hitBoss(boss, [mine]).projectiles).toEqual([mine]);
 });

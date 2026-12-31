@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoss } from './boss';
-import { BOSS, FIELD, PLAYER, SHIELD } from './config';
+import { BOSSES, FIELD, PLAYER, SHIELD } from './config';
 import { waveAt } from './levels';
 import { createRun, step } from './step';
 import { bulletAt, enemyWith, inputWith, playSteps, runOf } from './testHelpers';
@@ -22,8 +22,8 @@ function quietRun(changes: Partial<Run> = {}): Run {
 }
 
 const insideCarrier: Partial<Run> = {
-  player: { ...createRun(1).player, x: BOSS.arrivalXPx, y },
-  phase: { kind: 'boss', boss: { ...createBoss(), x: BOSS.arrivalXPx } },
+  player: { ...createRun(1).player, x: BOSSES.carrier.holdXPx, y },
+  phase: { kind: 'boss', boss: { ...createBoss('carrier'), x: BOSSES.carrier.holdXPx } },
 };
 
 describe('a shield', () => {

@@ -22,7 +22,7 @@ const breakBeforeWave = playing({
   next: { kind: 'wave', waveIndex: 2 },
 });
 const breakBeforeBoss = playing({ kind: 'intermission', secondsLeft: 1, next: { kind: 'boss' } });
-const boss = playing({ kind: 'boss', boss: createBoss() });
+const boss = playing({ kind: 'boss', boss: createBoss('carrier') });
 
 describe('effects', () => {
   it.each(WEAPON_ORDER)('%s has a sound of its own', (weapon) => {
@@ -51,7 +51,7 @@ describe('effects', () => {
     [{ kind: 'enemyBeamFired', ...at }, 'enemyBeamFired'],
     [{ kind: 'bossArrived' }, 'bossArrived'],
     [{ kind: 'bossAngered', ...at }, 'bossAngered'],
-    [{ kind: 'bossDefeated', ...at }, 'bossDefeated'],
+    [{ kind: 'bossDefeated', ...at, core: at }, 'bossDefeated'],
   ] as const satisfies readonly (readonly [GameEvent, string])[])('$0.kind plays %s', (event, effect) => {
     expect(effectsFor([event])).toEqual([effect]);
   });
@@ -60,7 +60,7 @@ describe('effects', () => {
     const events: GameEvent[] = [
       { kind: 'shotFired', ...at, weapon: 'pulse' },
       { kind: 'coreHit', ...at, by: 'beam' },
-      { kind: 'bossDefeated', ...at },
+      { kind: 'bossDefeated', ...at, core: at },
     ];
     expect(effectsFor(events)).toEqual(['pulse', 'bossDefeated']);
   });

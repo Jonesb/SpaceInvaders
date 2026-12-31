@@ -1,11 +1,12 @@
-import type { FlightKind, FlightPathName, SoloKind } from './types';
+import type { BossKind, FlightKind, FlightPathName, SoloKind } from './types';
 import { createWave } from './waves';
 import type { FlightGroup, SoloGroup, Wave } from './waves';
 
 export type Place = 'ringedPlanet' | 'nebula' | 'iceBelt' | 'brokenMoon' | 'darkStar';
 
+/** How a carrier attacks. The other bosses are the same wherever they appear. */
 export interface BossAttack {
-  /** The boss fires one bullet of its fan at each of these angles. An angle of 0 is straight left. */
+  /** The carrier fires one bullet of its fan at each of these angles. An angle of 0 is straight left. */
   readonly fanAnglesDegrees: readonly number[];
   readonly driftSpeedPxPerSecond: number;
 }
@@ -16,6 +17,7 @@ export interface Level {
   readonly waves: readonly Wave[];
   /** Multiplies the speed at which formations march up and down. */
   readonly marchSpeedScale: number;
+  readonly boss: BossKind;
   readonly bossAttack: BossAttack;
 }
 
@@ -56,6 +58,7 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'ringedPlanet',
     marchSpeedScale: 1,
+    boss: 'carrier',
     bossAttack: {
       fanAnglesDegrees: [-30, -15, 0, 15, 30],
       driftSpeedPxPerSecond: 70,
@@ -120,6 +123,7 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'nebula',
     marchSpeedScale: 1.05,
+    boss: 'carrier',
     bossAttack: {
       fanAnglesDegrees: [-20, 0, 20],
       driftSpeedPxPerSecond: 90,
@@ -178,6 +182,7 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'iceBelt',
     marchSpeedScale: 1.1,
+    boss: 'carrier',
     bossAttack: {
       fanAnglesDegrees: [-45, -30, -15, 0, 15, 30, 45],
       driftSpeedPxPerSecond: 60,
@@ -238,6 +243,7 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'brokenMoon',
     marchSpeedScale: 1.15,
+    boss: 'carrier',
     bossAttack: {
       fanAnglesDegrees: [-30, -10, 10, 30],
       driftSpeedPxPerSecond: 100,
@@ -302,6 +308,7 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'darkStar',
     marchSpeedScale: 1.2,
+    boss: 'carrier',
     bossAttack: {
       fanAnglesDegrees: [-50, -30, -10, 10, 30, 50],
       driftSpeedPxPerSecond: 90,

@@ -3,7 +3,7 @@ import type { Jukebox } from './audio/jukebox';
 import { EFFECT_NAMES, TRACK_NAMES } from './audio/library';
 import { createWebAudioOutput } from './audio/webAudio';
 import { createBoss } from './game/boss';
-import { BOSS, STEP_SECONDS } from './game/config';
+import { BOSSES, STEP_SECONDS } from './game/config';
 import { createRun, step } from './game/step';
 import type { GameState, Input } from './game/types';
 import { startLoop } from './loop';
@@ -52,7 +52,7 @@ const scenes: readonly Scene[] = [
       run: {
         ...run,
         player: { ...run.player, x: 400 },
-        phase: { kind: 'boss', boss: { ...createBoss(), x: BOSS.arrivalXPx, y: 258, health: 1 } },
+        phase: { kind: 'boss', boss: { ...createBoss('carrier'), x: BOSSES.carrier.holdXPx, y: 258, health: 1 } },
       },
     },
     // Long enough for the explosion, the whole victory tune and the start of the calm one.

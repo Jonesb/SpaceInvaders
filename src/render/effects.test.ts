@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS, STEP_SECONDS, WEAPONS } from '../game/config';
+import { STEP_SECONDS, WEAPONS } from '../game/config';
 import type { GameEvent } from '../game/types';
 import {
   advanceEffects,
@@ -119,7 +119,7 @@ describe('collecting a shield', () => {
 const shotHit: GameEvent = { kind: 'coreHit', x: 720, y: 290, by: 'shot' };
 const beamHit: GameEvent = { kind: 'coreHit', x: 720, y: 290, by: 'beam' };
 const angered: GameEvent = { kind: 'bossAngered', x: 734, y: 288 };
-const defeated: GameEvent = { kind: 'bossDefeated', x: 820, y: 288 };
+const defeated: GameEvent = { kind: 'bossDefeated', x: 820, y: 288, core: { x: 734, y: 250 } };
 
 function particlesOf(...events: GameEvent[]): readonly Particle[] {
   return advanceEffects(NO_EFFECTS, events, STEP_SECONDS).particles;
@@ -219,7 +219,7 @@ describe('finale', () => {
 
   it('begins at the core', () => {
     const [first] = flashesIn(particlesOf(defeated));
-    expect(first).toMatchObject({ x: 820 + BOSS.coreOffsetXPx, y: 288, ageSeconds: 0 });
+    expect(first).toMatchObject({ x: 734, y: 250, ageSeconds: 0 });
   });
 
   it('leaves nothing behind when it is cut short, and other effects are left alone', () => {

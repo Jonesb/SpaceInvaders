@@ -1,11 +1,10 @@
-import { isBossAngry } from '../game/boss';
 import { BEAM, FIELD, INTERMISSION_SECONDS, PLAYER, STEP_SECONDS } from '../game/config';
 import { levelAt, LEVELS } from '../game/levels';
 import { isPlayerShot } from '../game/projectiles';
-import type { GameEvent, GameState, NextPhase, Player, Run } from '../game/types';
+import type { BossKind, GameEvent, GameState, NextPhase, Player, Run } from '../game/types';
 import { drawPickup, drawWeaponName } from './arsenal';
 import { drawBackground, drawSpeedLines, placeName } from './background';
-import { drawBoss } from './boss';
+import { bossName, drawBoss } from './boss';
 import {
   advanceEffects,
   coreGlow,
@@ -103,7 +102,7 @@ export function drawScene(context: CanvasRenderingContext2D, state: GameState, v
       return;
     case 'levelComplete':
       if (view.effects.finale !== undefined) {
-        drawFinale(context, view.effects.finale, view);
+        drawFinale(context, state.run, view.effects.finale, view);
         return;
       }
       drawParticles(context, view.effects.particles);
@@ -139,7 +138,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
   if (phase.kind === 'boss') {
     const { boss } = phase;
     drawAt(context, boss.x, boss.y, () => {
-      drawBoss(context, isBossAngry(boss), coreGlow(effects), seconds);
+      drawBoss(context, boss, coreGlow(effects), seconds);
     });
   }
   drawLinks(context, run.enemies, seconds);
@@ -169,7 +168,7 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
     drawCard(context, run.levelIndex, phase.next);
   }
   if (phase.kind === 'boss' && effects.cutInSecondsLeft > 0) {
-    drawCutIn(context, 1 - effects.cutInSecondsLeft / CUT_IN_SECONDS);
+    drawCutIn(context, phase.boss.kind, 1 - effects.cutInSecondsLeft / CUT_IN_SECONDS);
   }
   drawHud(context, run);
 }
@@ -177,7 +176,10 @@ function drawRun(context: CanvasRenderingContext2D, run: Run, view: View): void 
 /** Says what comes next. The first wave of a level opens with the level and its place. */
 function drawCard(context: CanvasRenderingContext2D, levelIndex: number, next: NextPhase): void {
   const isOpening = next.kind === 'wave' && next.waveIndex === 0;
-  const waveText = next.kind === 'boss' ? 'CARRIER AHEAD' : `WAVE ${next.waveIndex + 1}`;
+  const waveText =
+    next.kind === 'boss'
+      ? `${bossName(levelAt(levelIndex).boss)} AHEAD`
+      : `WAVE ${next.waveIndex + 1}`;
   const centreX = FIELD.widthPx / 2;
   drawText(context, isOpening ? `LEVEL ${levelIndex + 1}` : waveText, centreX, 200, {
     sizePx: 48,
@@ -195,15 +197,16 @@ function drawCard(context: CanvasRenderingContext2D, levelIndex: number, next: N
   });
 }
 
-/** The destroyed carrier breaking up, before the summary of the level. */
+/** The destroyed boss breaking up, before the summary of the level. */
 function drawFinale(
   context: CanvasRenderingContext2D,
+  { phase }: Run,
   finale: NonNullable<Effects['finale']>,
   { effects, seconds }: View,
 ): void {
-  if (finale.secondsLeft > FINALE_SECONDS - WRECK_SECONDS) {
+  if (phase.kind === 'boss' && finale.secondsLeft > FINALE_SECONDS - WRECK_SECONDS) {
     drawAt(context, finale.x, finale.y, () => {
-      drawBoss(context, true, coreGlow(effects), seconds);
+      drawBoss(context, phase.boss, coreGlow(effects), seconds);
     });
   }
   drawParticles(context, effects.particles);
@@ -250,7 +253,11 @@ function drawPlayer(
 }
 
 /** A diagonal strip with the pilot, which slides in from the left and out to the right. */
-function drawCutIn(context: CanvasRenderingContext2D, progress: number): void {
+function drawCutIn(
+  context: CanvasRenderingContext2D,
+  kind: BossKind,
+  progress: number,
+): void {
   const slideIn = Math.min(1, progress / 0.15);
   const slideOut = Math.max(0, (progress - 0.85) / 0.15);
   context.save();
@@ -282,7 +289,7 @@ function drawCutIn(context: CanvasRenderingContext2D, progress: number): void {
     },
     1.45,
   );
-  drawText(context, 'CARRIER SIGHTED', 440, 150, { sizePx: 38, isItalic: true, outlineWidthPx: 10 });
+  drawText(context, `${bossName(kind)} SIGHTED`, 440, 150, { sizePx: 38, isItalic: true, outlineWidthPx: 10 });
   drawText(context, 'Aim for the core!', 444, 194, { sizePx: 22, isItalic: true, outlineWidthPx: 8 });
   context.restore();
 }

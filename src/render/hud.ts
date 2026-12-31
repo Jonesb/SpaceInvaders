@@ -1,7 +1,8 @@
-import { BEAM, BOSS, FIELD } from '../game/config';
+import { BEAM, BOSSES, FIELD } from '../game/config';
 import { levelAt, LEVELS } from '../game/levels';
 import type { Run } from '../game/types';
 import { drawWeaponSlots } from './arsenal';
+import { bossName } from './boss';
 import { PALETTE } from './palette';
 import { drawAt, drawText, fillPolygon } from './shapes';
 import { drawPlayerShip } from './ships';
@@ -41,8 +42,9 @@ export function drawHud(context: CanvasRenderingContext2D, run: Run): void {
   if (run.phase.kind === 'boss') {
     context.fillStyle = PALETTE.violetShade;
     context.fillRect(762, 13, 2, FIELD.playTopPx - 26);
-    drawLabel(context, 'CARRIER', 776);
-    drawMeter(context, 840, 100, run.phase.boss.health / BOSS.health, PALETTE.coral);
+    const { kind, health } = run.phase.boss;
+    drawLabel(context, bossName(kind), 776);
+    drawMeter(context, 840, 100, health / BOSSES[kind].health, PALETTE.coral);
   }
 }
 
