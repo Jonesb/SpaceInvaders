@@ -26,10 +26,10 @@ describe('the stinger', () => {
     expect([Math.min(...ys), Math.max(...ys)]).toEqual([190, 420]);
   });
 
-  it('lobs three shells while its claws are shut: at the player, above, and below', () => {
+  it('lobs two shells while its claws are shut: above the player, and below', () => {
     const player = { x: 140, y: 300 };
     const { shells } = followBoss(shut, CYCLE_STEPS, player);
-    expect(shells.map(({ stepIndex }) => stepIndex)).toEqual([17, 62, 107]);
+    expect(shells.map(({ stepIndex }) => stepIndex)).toEqual([17, 89]);
     const landings = shells.map(({ shell }) => {
       const { fuseSeconds, velocityXPxPerSecond, velocityYPxPerSecond } = shell;
       const fallPx = (SHELL.fallPxPerSecondSquared * fuseSeconds ** 2) / 2;
@@ -38,7 +38,7 @@ describe('the stinger', () => {
         Math.round(shell.y + velocityYPxPerSecond * fuseSeconds + fallPx - player.y),
       ];
     });
-    expect(landings).toEqual([[30, 0], [50, -70], [70, 70]]);
+    expect(landings).toEqual([[50, -70], [70, 70]]);
   });
 
   it('keeps every shell inside the play area', () => {
@@ -78,20 +78,20 @@ describe('the stinger', () => {
     const { x, y } = corePlace(shut);
     const shot = shotWith({ x: x - 50, y });
     expect(hitBoss(shut, [shot])).toMatchObject({
-      boss: { health: 140 },
+      boss: { health: 120 },
       projectiles: [],
       events: [{ kind: 'shotBlocked', y }],
     });
     // The same shot is still in front of the open claws' core.
     expect(hitBoss(open, [shot])).toMatchObject({ projectiles: [shot], events: [] });
-    expect(hitBoss(open, [{ ...shot, x: x - 25 }]).boss.health).toBe(139);
+    expect(hitBoss(open, [{ ...shot, x: x - 25 }]).boss.health).toBe(119);
   });
 
   it('stops a shot at an open claw without a sign, because its core can be hurt', () => {
     const { x, y } = corePlace(open);
     for (const side of [-1, 1]) {
       const shot = shotWith({ x: x - 30, y: y + side * 42 });
-      expect(hitBoss(open, [shot])).toMatchObject({ boss: { health: 140 }, projectiles: [], events: [] });
+      expect(hitBoss(open, [shot])).toMatchObject({ boss: { health: 120 }, projectiles: [], events: [] });
     }
   });
 
@@ -122,12 +122,18 @@ describe('the stinger', () => {
     expect(new Set(followBoss(calm, CYCLE_STEPS).path.map(({ x }) => x))).toEqual(new Set([810]));
   });
 
-  it('fires shells that burst in a run', () => {
+  it('fires shells that burst into five bullets at 220 px/s in a run', () => {
     const run = { ...createRun(1), phase: { kind: 'boss', boss: shut } } as const;
     const { state } = playSteps(run, inputWith(), 40);
     expect(runOf(state).projectiles).toMatchObject([{ kind: 'shell' }]);
     // 18 steps to the shell and 81 to the burst.
-    expect(runOf(playSteps(run, inputWith(), 102).state).projectiles.filter(({ kind }) => kind === 'bullet')).toHaveLength(8);
+    const bullets = runOf(playSteps(run, inputWith(), 102).state).projectiles.flatMap((projectile) =>
+      projectile.kind === 'bullet' ? [projectile] : [],
+    );
+    expect(bullets).toHaveLength(5);
+    for (const { velocityXPxPerSecond, velocityYPxPerSecond } of bullets) {
+      expect(Math.hypot(velocityXPxPerSecond, velocityYPxPerSecond)).toBeCloseTo(220);
+    }
     expect(step({ kind: 'playing', run }, inputWith()).state).toMatchObject({ run: { projectiles: [] } });
   });
 });

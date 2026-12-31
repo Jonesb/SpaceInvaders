@@ -18,7 +18,7 @@ export function stingerHull(stinger: Stinger): readonly PartBox[] {
 }
 
 /**
- * Lobs three shells while its claws are shut, and then opens them to fire three fans. From half
+ * Lobs two shells while its claws are shut, and then opens them to fire three fans. From half
  * health down it also lunges at the player as they open.
  */
 export function updateStinger(stinger: Stinger, { player, isAngry }: BossScene): BossUpdate {

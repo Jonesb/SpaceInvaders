@@ -629,7 +629,7 @@ export const BOSSES: Record<
     core: { offsetXPx: -22, offsetYPx: -8, widthPx: 34, heightPx: 46 },
   },
   stinger: {
-    health: 140,
+    health: 120,
     spawnXPx: 1110,
     holdXPx: 810,
     arrivalSpeedPxPerSecond: 190,
@@ -711,14 +711,13 @@ export const STINGER = {
   /** From the moment that the claws start to open until they start to close. */
   openSeconds: 3,
   closingSeconds: 0.2,
-  /** Counted from the moment that the claws are shut. Each lands somewhere else around the player. */
+  /** Counted from the moment that the claws are shut. One lands above the player, and one below. */
   shells: [
-    { atSeconds: 0.3, offsetXPx: 22, offsetYPx: 0 },
-    { atSeconds: 1.05, offsetXPx: 42, offsetYPx: -70 },
-    { atSeconds: 1.8, offsetXPx: 62, offsetYPx: 70 },
+    { atSeconds: 0.3, offsetXPx: 42, offsetYPx: -70 },
+    { atSeconds: 1.5, offsetXPx: 62, offsetYPx: 70 },
   ],
   /** What each shell bursts into. An angle of 0 points right. */
-  burst: { bulletCount: 8, firstAngleRadians: 0.2, bulletSpeedPxPerSecond: 140 },
+  burst: { bulletCount: 5, firstAngleRadians: 0.2, bulletSpeedPxPerSecond: 220 },
   minShellYPx: 80,
   maxShellYPx: 500,
   tailOffsetXPx: 16,

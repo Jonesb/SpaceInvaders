@@ -48,7 +48,7 @@ describe('the enemies', () => {
 describe('the bosses', () => {
   it.each([
     ['queen', 120],
-    ['stinger', 140],
+    ['stinger', 120],
     ['ram', 120],
     ['reaper', 150],
     ['coil', 200],

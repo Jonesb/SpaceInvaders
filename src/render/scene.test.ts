@@ -544,8 +544,8 @@ describe('a stinger', () => {
   });
 
   it('cracks at half health', () => {
-    expect(cracksIn({ ...stinger, health: 71 }, 'M10 0 L22')).toBe(0);
-    expect(cracksIn({ ...stinger, health: 70 }, 'M10 0 L22')).toBe(2);
+    expect(cracksIn({ ...stinger, health: 61 }, 'M10 0 L22')).toBe(0);
+    expect(cracksIn({ ...stinger, health: 60 }, 'M10 0 L22')).toBe(2);
   });
 
   function legsIn(boss: Boss, seconds: number): readonly string[] {

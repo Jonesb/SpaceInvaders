@@ -449,7 +449,7 @@ describe('a stinger', () => {
 
   it('bends its tail for 0.25 s after each shell', () => {
     const bendAt = (seconds: number): number => stingerPose({ step: 'waiting', seconds }, 0, 0).sting.shiftYPx;
-    expect([0.29, 0.3, 0.54, 0.56, 1.05, 1.29, 1.31, 1.8, 2.06].map(bendAt)).toEqual([0, 8, 8, 0, 8, 8, 0, 8, 0]);
+    expect([0.29, 0.3, 0.54, 0.56, 1.05, 1.49, 1.5, 1.74, 1.76].map(bendAt)).toEqual([0, 8, 8, 0, 0, 0, 8, 8, 0]);
     expect(stingerPose({ step: 'attacking', seconds: 0.3 }, 1, 0).sting).toEqual(REST);
   });
 });
