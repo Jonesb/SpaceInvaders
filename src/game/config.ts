@@ -236,6 +236,9 @@ export const NEEDLE = {
   warningSeconds: 0.5,
   chargeSpeedPxPerSecond: 640,
   exitXPx: -70,
+  /** It comes back between these, from where it can reach the height of any player in time. */
+  minReturnYPx: 155,
+  maxReturnYPx: 389,
   /** It leaves for good after the last one. */
   chargeCount: 3,
 } as const;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIELD, NEEDLE, SOLO, STEP_SECONDS } from './config';
 import { updateFormation } from './formation';
+import { createPlayer } from './player';
 import { createRun } from './step';
 import { updateByKind } from './solos';
 import { summariseLevel } from './summary';
@@ -70,6 +71,16 @@ describe('a needle', () => {
   it('charges left at 640 px/s', () => {
     const [first, second] = stepsWith(follow(needleWith(), 200).path, 'attacking').slice(1);
     expect((first?.x ?? 0) - (second?.x ?? 0)).toBeCloseTo(640 / 60);
+  });
+
+  it.each([68, 288, 476])('lines up with a player at y = %i before every charge', (y) => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const player = { ...createPlayer(60), y };
+      const { events } = playSteps({ ...aboutToWarn(), enemies: [needleWith()], player, seed }, inputWith(), 1200);
+      const charges = events.filter((event) => event.kind === 'enemyCharged');
+      expect(charges).toHaveLength(3);
+      for (const charge of charges) expect(charge.y).toBeCloseTo(y);
+    }
   });
 
   it('comes back on the right at another height, and leaves after the third charge', () => {

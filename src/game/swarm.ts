@@ -68,11 +68,12 @@ function charge(needle: Enemy, course: CourseOf<'straight'>, seed: number): Enem
   if (x > NEEDLE.exitXPx) return { enemy: { ...needle, x, y }, seed };
   if (course.chargesLeft === 0) return { enemy: undefined, seed };
   const { value, nextSeed } = nextRandom(seed);
+  const { minReturnYPx, maxReturnYPx } = NEEDLE;
   return {
     enemy: {
       ...needle,
       x: SOLO.enterXPx,
-      y: SOLO.minYPx + value * (SOLO.maxYPx - SOLO.minYPx),
+      y: minReturnYPx + value * (maxReturnYPx - minReturnYPx),
       course: { kind: 'lining', chargesLeft: course.chargesLeft },
       act: { step: 'waiting', seconds: 0 },
     },
