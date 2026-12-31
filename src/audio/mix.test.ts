@@ -13,7 +13,8 @@ import type { SoundName } from './library';
 import { samplesIn, SAMPLE_RATE_HZ } from './synth';
 
 const TIMEOUT_MS = 60_000;
-const MAX_STEPS = 90 * 60;
+/** Longer than any fight here. The one with a coil takes nearly two minutes. */
+const MAX_STEPS = 130 * 60;
 /** Lets the longest effect and the victory tune play out. */
 const STEPS_AFTER_END = 6 * 60;
 const STEP_SAMPLES = samplesIn(STEP_SECONDS);
