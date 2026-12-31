@@ -1,4 +1,4 @@
-import { BOMBARDIER, LAYER, LOBBER, QUEEN, SNIPER, STEP_SECONDS } from '../game/config';
+import { BOMBARDIER, LAYER, LOBBER, QUEEN, SNIPER, STEP_SECONDS, STINGER } from '../game/config';
 import { turretMuzzle } from '../game/turrets';
 import type { Act, FlightKind, GameState, Point, Queen } from '../game/types';
 
@@ -437,6 +437,41 @@ export function queenPose({ step, seconds }: Queen['act'], frame: number): Queen
     sting: { ...REST, shiftXPx: step === 'laying' ? valueAt(QUEEN_LAYING_SHIFT_X_PX, frame) : 0 },
     jaws: { ...REST, shiftYPx: isRecoiling ? 4 : valueAt(QUEEN_JAWS_SHIFT_Y_PX, frame) },
   };
+}
+
+const STINGER_TAIL_SHIFT_X_PX = [0, 0, -2, -2, -4, -4, -2, -2];
+const STINGER_LEG_SHIFT_X_PX = [0, 3, 0, -3];
+
+export interface StingerPose {
+  /** Of the upper claw. The lower one is its mirror image. */
+  readonly claw: PartPose;
+  /** Of the upper half of the tail. */
+  readonly tail: PartPose;
+  /** On top of the pose of the tail. */
+  readonly sting: PartPose;
+  /** From 0 to 1, in the steps in which the claws open. */
+  readonly openness: number;
+}
+
+/** The claws swing apart in steps, and the tail bends for a moment after each shell. */
+export function stingerPose({ step, seconds }: Act, openness: number, frame: number): StingerPose {
+  const swing = Math.round(openness * PLATE_STEPS) / PLATE_STEPS;
+  const isRecoiling =
+    step === 'waiting' &&
+    STINGER.shells.some(
+      ({ atSeconds: at }) => seconds >= at && seconds < at + STINGER.recoilSeconds,
+    );
+  return {
+    claw: { ...REST, shiftXPx: swing * 8, shiftYPx: 0 - swing * 24, turnRadians: swing * 0.25 },
+    tail: { ...REST, shiftXPx: valueAt(STINGER_TAIL_SHIFT_X_PX, frame) },
+    sting: isRecoiling ? { ...REST, shiftXPx: -10, shiftYPx: 8 } : REST,
+    openness: swing,
+  };
+}
+
+/** One value for each leg on this side. They step one after another. */
+export function stingerLegShiftsPx(frame: number): readonly number[] {
+  return [0, 1, 2, 3].map((leg) => valueAt(STINGER_LEG_SHIFT_X_PX, frame + leg * 2));
 }
 
 function valueAt(cycle: readonly number[], frame: number): number {

@@ -573,12 +573,15 @@ describe('determinism', () => {
     expect(twinCourses).toEqual(expect.arrayContaining(['paired', 'lining', 'straight']));
   });
 
-  it.each(['queen'] as const)('holds for a fight with a %s', (kind) => {
+  it.each([
+    ['queen', 'enemyWarning'],
+    ['stinger', 'shotBlocked'],
+  ] as const)('holds for a fight with a %s', (kind, itsEvent) => {
     const inputs = randomInputs(1500);
     const phase = { kind: 'boss', boss: arrived(createBoss(kind)) } as const;
     const { states, events } = play({ ...start, phase }, inputs);
     expect(play({ ...start, phase }, inputs)).toEqual({ states, events });
-    expect(events.map(({ kind: eventKind }) => eventKind)).toContain('enemyWarning');
+    expect(events.map(({ kind: eventKind }) => eventKind)).toContain(itsEvent);
   });
 
   it('holds across a summary and into a level with flying ships and turrets', () => {

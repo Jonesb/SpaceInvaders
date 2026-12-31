@@ -8,13 +8,15 @@ export interface CoreLook {
   /** From 0 to 1, for a core that was just hit. */
   readonly coreGlow: number;
   readonly seconds: number;
+  /** How much of its height shows, for a boss that can hide its core. 1 if it is left out. */
+  readonly heightScale?: number;
 }
 
 /** The bright core marks the only place that takes damage. It turns coral at half health. */
 export function drawCore(
   context: CanvasRenderingContext2D,
   boss: Boss,
-  { coreGlow, seconds }: CoreLook,
+  { coreGlow, seconds, heightScale = 1 }: CoreLook,
 ): void {
   const { offsetXPx, offsetYPx, widthPx, heightPx } = BOSSES[boss.kind].core;
   const isAngry = isBossAngry(boss);
@@ -29,6 +31,7 @@ export function drawCore(
   };
   context.save();
   context.translate(offsetXPx, offsetYPx);
+  context.scale(1, heightScale);
   if (coreGlow > 0) ellipse(1.12 + coreGlow * 0.14, isAngry ? PALETTE.coralLight : PALETTE.cyanLight);
   ellipse(1.12, PALETTE.outline);
   ellipse(1, isAngry ? PALETTE.coralShade : PALETTE.cyanShade);

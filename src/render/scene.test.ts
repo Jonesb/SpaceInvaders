@@ -484,7 +484,7 @@ function cracksIn(boss: Boss, cracks: string): number {
   return takeStrokedPaths().filter((path) => path.startsWith(cracks)).length;
 }
 
-it.each(['carrier', 'queen'] as const)('the core of a %s is drawn where the rules have it', (kind) => {
+it.each(['carrier', 'queen', 'stinger'] as const)('the core of a %s is drawn where the rules have it', (kind) => {
   const { context, takeShifts } = createRecorder();
   const phase = { kind: 'boss', boss: createBoss(kind) } as const;
   drawScene(context, { kind: 'playing', run: { ...createRun(1), phase } }, createView());
@@ -532,6 +532,46 @@ describe('a queen', () => {
   it('has a meter that shows her own health', () => {
     expect(meterWidthPx({ ...queen, health: 60 })).toBe(50);
   });
+});
+
+describe('a stinger', () => {
+  const stinger = createBoss('stinger');
+
+  it('shows a slit of its core between its shut claws, and all of it once they are open', () => {
+    const scalesOf = (act: Act): (readonly number[])[] => {
+      const { context, takeScales } = createRecorder();
+      const phase = { kind: 'boss', boss: { ...stinger, act } } as const;
+      drawScene(context, { kind: 'playing', run: { ...createRun(1), phase } }, createView());
+      return takeScales().filter(([across, down]) => across !== down);
+    };
+    expect(scalesOf(stinger.act)).toEqual([[1, 0.35]]);
+    expect(scalesOf({ step: 'attacking', seconds: 1 })).toEqual([]);
+  });
+
+  it('sways the two upper segments of its tail with its sting', () => {
+    const swayed = bossPosesIn(stinger, 4 / 12).filter((pose) => pose[4] === -4);
+    expect(swayed).toHaveLength(3);
+  });
+
+  it('moves its claws, tail and legs', () => {
+    const open: Boss = { ...stinger, act: { step: 'attacking', seconds: 1 } };
+    // The last pose is that of a claw.
+    expect(bossPosesIn(open).at(-1)).not.toEqual(bossPosesIn(stinger).at(-1));
+    expect(bossPosesIn(stinger, 4 / 12)).not.toEqual(bossPosesIn(stinger));
+    expect(legsIn(stinger, 1 / 12)).not.toEqual(legsIn(stinger, 0));
+  });
+
+  it('cracks at half health', () => {
+    expect(cracksIn({ ...stinger, health: 71 }, 'M10 0 L22')).toBe(0);
+    expect(cracksIn({ ...stinger, health: 70 }, 'M10 0 L22')).toBe(2);
+  });
+
+  function legsIn(boss: Boss, seconds: number): readonly string[] {
+    const { context, takeStrokedPaths } = createRecorder();
+    const run: Run = { ...createRun(1), phase: { kind: 'boss', boss } };
+    drawScene(context, { kind: 'playing', run }, { ...createView(), seconds });
+    return takeStrokedPaths().filter((path) => path.startsWith('M-34 38'));
+  }
 });
 
 /** How long the coral part of the health meter is, at its upper edge. */
@@ -667,6 +707,7 @@ describe('the level on screen', () => {
   it.each([
     ['carrier', 'CARRIER'],
     ['queen', 'QUEEN'],
+    ['stinger', 'STINGER'],
   ] as const)('names a %s beside its health, and in the strip that announces it', (kind, name) => {
     const boss = createBoss(kind);
     const run: Run = { ...createRun(1), phase: { kind: 'boss', boss } };

@@ -6,6 +6,7 @@ import type { BossAttack } from './levels';
 import { canBeHurt } from './player';
 import { isPlayerShot, projectileSize } from './projectiles';
 import { updateQueen } from './queen';
+import { areClawsOpen, stingerHull, updateStinger } from './stinger';
 import type {
   Boss,
   BossKind,
@@ -17,10 +18,13 @@ import type {
   Point,
   Projectile,
   Queen,
+  Shell,
+  Stinger,
 } from './types';
 
 export function createBoss(kind: 'carrier'): Carrier;
 export function createBoss(kind: 'queen'): Queen;
+export function createBoss(kind: 'stinger'): Stinger;
 export function createBoss(kind: BossKind): Boss;
 export function createBoss(kind: BossKind): Boss {
   const { spawnXPx: x, health } = BOSSES[kind];
@@ -35,6 +39,8 @@ export function createBoss(kind: BossKind): Boss {
       };
     case 'queen':
       return { ...start, kind, direction: 1, act: { step: 'spitting', seconds: 0 } };
+    case 'stinger':
+      return { ...start, kind, direction: 1, act: { step: 'waiting', seconds: 0 } };
   }
 }
 
@@ -62,6 +68,8 @@ function isCoreOpen(boss: Boss): boolean {
     case 'carrier':
     case 'queen':
       return true;
+    case 'stinger':
+      return areClawsOpen(boss);
   }
 }
 
@@ -76,6 +84,8 @@ function hullBoxes(boss: Boss): readonly PartBox[] {
       return CARRIER.hull;
     case 'queen':
       return QUEEN.hull;
+    case 'stinger':
+      return stingerHull(boss);
   }
 }
 
@@ -94,6 +104,7 @@ export interface BossScene {
 export interface BossUpdate {
   readonly boss: Boss;
   readonly bullets?: readonly Bullet[];
+  readonly shells?: readonly Shell[];
   /** The ships that it let out. `step.ts` gives each its id. */
   readonly released?: readonly Omit<Enemy, 'id'>[];
   readonly events?: readonly GameEvent[];
@@ -112,6 +123,8 @@ export function updateBoss(boss: Boss, player: Point, attack: BossAttack): BossU
       return updateCarrier(boss, scene, attack);
     case 'queen':
       return updateQueen(boss, scene);
+    case 'stinger':
+      return updateStinger(boss, scene);
   }
 }
 
@@ -136,7 +149,10 @@ export function hitBoss(boss: Boss, startingProjectiles: readonly Projectile[]):
       events.push({ kind: 'coreHit', x: noseX, y: projectile.y, by: projectile.kind });
       return false;
     }
-    return !hull.some((part) => overlaps(projectile, size, part, part.size));
+    if (!hull.some((part) => overlaps(projectile, size, part, part.size))) return true;
+    // Only a boss that hides its core needs to say that now is the wrong moment.
+    if (core === undefined) events.push({ kind: 'shotBlocked', x: noseX, y: projectile.y });
+    return false;
   });
   const damaged: Boss = { ...boss, health: Math.max(0, health) };
   if (!isBossAngry(boss) && isBossAngry(damaged) && damaged.health > 0) {

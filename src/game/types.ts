@@ -304,8 +304,14 @@ export interface Queen extends BossBase<'queen'> {
   readonly act: Cycle<'spitting' | 'laying'>;
 }
 
+export interface Stinger extends BossBase<'stinger'> {
+  readonly direction: VerticalDirection;
+  /** Of its claws, which open and shut like a plate. */
+  readonly act: Act;
+}
+
 /** The end of a level. Each kind also holds what only its own attacks have to remember. */
-export type Boss = Carrier | Queen;
+export type Boss = Carrier | Queen | Stinger;
 export type BossKind = Boss['kind'];
 
 /** What follows an intermission: a wave of the level, or the boss once every wave is cleared. */

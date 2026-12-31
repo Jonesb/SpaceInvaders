@@ -288,6 +288,7 @@ function advancePhase(run: Run): PhaseUpdate {
       const {
         boss,
         bullets = [],
+        shells = [],
         released = [],
         events = [],
       } = updateBoss(phase.boss, run.player, level.bossAttack);
@@ -295,7 +296,7 @@ function advancePhase(run: Run): PhaseUpdate {
         ...run,
         seed: escorts.seed,
         enemies: escorts.enemies,
-        projectiles: [...run.projectiles, ...escorts.bullets, ...escorts.hazards, ...bullets],
+        projectiles: [...run.projectiles, ...escorts.bullets, ...escorts.hazards, ...bullets, ...shells],
         phase: { kind: 'boss', boss },
       };
       return {

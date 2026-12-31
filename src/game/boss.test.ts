@@ -91,7 +91,11 @@ describe('half health', () => {
 });
 
 /** Each with its core open. */
-const targets: readonly Boss[] = [arrived, atItsPlace(createBoss('queen'))];
+const targets: readonly Boss[] = [
+  arrived,
+  atItsPlace(createBoss('queen')),
+  { ...atItsPlace(createBoss('stinger')), act: { step: 'attacking', seconds: 0.25 } },
+];
 
 describe.each(targets.map((boss) => ({ kind: boss.kind, boss })))('in a run, a $kind', ({ boss }) => {
   const { health } = BOSSES[boss.kind];
@@ -127,7 +131,7 @@ describe.each(targets.map((boss) => ({ kind: boss.kind, boss })))('in a run, a $
     const { state, events } = step({ kind: 'playing', run }, inputWith());
     expect(state).toMatchObject({ kind: 'levelComplete', run: { score: 5000 } });
     const defeat = events.find((event) => event.kind === 'bossDefeated');
-    expect(defeat).toMatchObject({ x: boss.x, core: { x: target.x } });
+    expect((defeat?.core.x ?? NaN) - (defeat?.x ?? NaN)).toBeCloseTo(target.x - boss.x);
     expect((defeat?.core.y ?? NaN) - (defeat?.y ?? NaN)).toBeCloseTo(target.y - boss.y);
   });
 });

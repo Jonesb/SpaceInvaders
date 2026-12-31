@@ -26,6 +26,8 @@ export function createRecorder(): {
   takePoses: () => Transform[];
   /** How far the origin was moved each time since the last call. */
   takeShifts: () => (readonly number[])[];
+  /** The scales, across and down, that the drawing took on since the last call. */
+  takeScales: () => (readonly number[])[];
   /** The angles that the drawing was rotated by since the last call. */
   takeRotations: () => number[];
   /** The texts written since the last call. */
@@ -69,6 +71,7 @@ export function createRecorder(): {
   const transform = vi.fn<(...values: number[]) => void>();
   const rotate = vi.fn<(radians: number) => void>();
   const translate = vi.fn<(...shift: number[]) => void>();
+  const scale = vi.fn<(...factors: number[]) => void>();
   const fillText = vi.fn<(text: string) => void>();
   let dashedLines: (readonly [readonly number[], readonly number[]])[] = [];
   let lines: (readonly [readonly number[], readonly number[]])[] = [];
@@ -92,7 +95,7 @@ export function createRecorder(): {
   };
   const canvas = { width: 960, height: 540 };
   const context: object = new Proxy(
-    { transform, translate, rotate, fillText, canvas, setLineDash, restore, moveTo, lineTo, beginPath, fill, stroke },
+    { transform, translate, scale, rotate, fillText, canvas, setLineDash, restore, moveTo, lineTo, beginPath, fill, stroke },
     {
       has: () => true,
       get: (target, name): unknown =>
@@ -120,6 +123,11 @@ export function createRecorder(): {
       const shifts = translate.mock.calls.map((shift) => [...shift]);
       translate.mockClear();
       return shifts;
+    },
+    takeScales: () => {
+      const scales = scale.mock.calls.map((factors) => [...factors]);
+      scale.mockClear();
+      return scales;
     },
     takeRotations: () => {
       const rotations = rotate.mock.calls.map(([radians]) => radians);

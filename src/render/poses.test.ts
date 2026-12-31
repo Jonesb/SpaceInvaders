@@ -33,6 +33,7 @@ import {
   queenPose,
   REST,
   skipperPose,
+  stingerPose,
   snareLegShiftsPx,
   sniperPose,
   twinSparkRadiusPx,
@@ -102,6 +103,7 @@ describe('every ship animates in its own body', () => {
     ['calm carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, false).wings],
     ['angry carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, true).wings],
     ['queen wings', 25, { x: 60, y: -118 }, (f: number) => queenPose(SPITTING, f).wings],
+    ['tail of a stinger', 4, { x: 48, y: -104 }, (f: number) => stingerPose(WAITING, 0, f).tail],
     ['bulwark plate', 3, { x: 0, y: -31 }, (f: number) => bulwarkPose(0, f).upperPlate],
     ['mite legs', 5, { x: -6, y: 11 }, (f: number) => mitePose(f).legs],
     ['needle wings', 5, { x: -6, y: -25 }, (f: number) => needlePose(WAITING, f).wings],
@@ -151,6 +153,7 @@ describe('every ship animates in its own body', () => {
     expect(nestPose(0, 0)).toEqual({ horns: REST, upperDoor: REST, hatch: 0 });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
     expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
+    expect(stingerPose(WAITING, 0, 0)).toEqual({ claw: REST, tail: REST, sting: REST, openness: 0 });
     expect(queenPose(SPITTING, 0)).toEqual({ wings: REST, sting: REST, jaws: REST });
   });
 });
@@ -446,5 +449,19 @@ describe('a queen', () => {
   it('drops her jaws for 0.2 s after each fan', () => {
     const jawsAt = (seconds: number): number => queenPose({ step: 'spitting', seconds }, 0).jaws.shiftYPx;
     expect([0.55, 0.6, 0.79, 0.81, 1.65, 1.7, 1.89, 1.91].map(jawsAt)).toEqual([0, 4, 4, 0, 0, 4, 4, 0]);
+  });
+});
+
+describe('a stinger', () => {
+  it('swings its claws apart in three steps, past half exactly when its core opens', () => {
+    const swingAt = (openness: number): number => stingerPose(WAITING, openness, 0).openness;
+    expect([0, 0.16, 0.17, 0.49, 0.51, 0.84, 1].map(swingAt)).toEqual([0, 0, 1 / 3, 1 / 3, 2 / 3, 1, 1]);
+    expect(stingerPose(WAITING, 1, 0).claw).toMatchObject({ shiftXPx: 8, shiftYPx: -24 });
+  });
+
+  it('bends its tail for 0.25 s after each shell', () => {
+    const bendAt = (seconds: number): number => stingerPose({ step: 'waiting', seconds }, 0, 0).sting.shiftYPx;
+    expect([0.29, 0.3, 0.54, 0.56, 1.05, 1.29, 1.31, 1.8, 2.06].map(bendAt)).toEqual([0, 8, 8, 0, 8, 8, 0, 8, 0]);
+    expect(stingerPose({ step: 'attacking', seconds: 0.3 }, 1, 0).sting).toEqual(REST);
   });
 });

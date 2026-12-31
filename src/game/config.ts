@@ -642,6 +642,15 @@ export const BOSSES: Record<
     maxYPx: 410,
     core: { offsetXPx: -22, offsetYPx: -8, widthPx: 34, heightPx: 46 },
   },
+  stinger: {
+    health: 140,
+    spawnXPx: 1110,
+    holdXPx: 810,
+    arrivalSpeedPxPerSecond: 190,
+    minYPx: 190,
+    maxYPx: 420,
+    core: { offsetXPx: -52, offsetYPx: 14, widthPx: 34, heightPx: 46 },
+  },
 };
 
 export const CARRIER = {
@@ -677,6 +686,49 @@ export const QUEEN = {
   tailOffsetYPx: 92,
   miteVelocityXPxPerSecond: -60,
   miteVelocityYPxPerSecond: 60,
+} as const;
+
+export const STINGER = {
+  driftSpeedPxPerSecond: 45,
+  body: { offsetXPx: 10, offsetYPx: 10, widthPx: 130, heightPx: 60 },
+  /** Both claws together, over the core. */
+  shutClaws: { offsetXPx: -70, offsetYPx: 14, widthPx: 90, heightPx: 80 },
+  /** One above the way to the core and one below it. */
+  openClaws: [
+    { offsetXPx: -70, offsetYPx: -28.5, widthPx: 90, heightPx: 25 },
+    { offsetXPx: -70, offsetYPx: 56.5, widthPx: 90, heightPx: 25 },
+  ],
+  /** On top of the time that the claws take to close. */
+  shutSeconds: 2.8,
+  openingSeconds: 0.25,
+  /** From the moment that the claws start to open until they start to close. */
+  openSeconds: 3,
+  closingSeconds: 0.2,
+  /** Counted from the moment that the claws are shut. Each lands somewhere else around the player. */
+  shells: [
+    { atSeconds: 0.3, offsetXPx: 22, offsetYPx: 0 },
+    { atSeconds: 1.05, offsetXPx: 42, offsetYPx: -70 },
+    { atSeconds: 1.8, offsetXPx: 62, offsetYPx: 70 },
+  ],
+  minShellYPx: 80,
+  maxShellYPx: 500,
+  tailOffsetXPx: 16,
+  tailOffsetYPx: -72,
+  /** How long the tail stays bent after each shell. */
+  recoilSeconds: 0.25,
+  /** Counted from the moment that the claws start to open. */
+  fanSeconds: [0.6, 1.4, 2.2],
+  /** An angle of 0 is straight left. */
+  fanAnglesDegrees: [-20, 0, 20],
+  bulletSpeedPxPerSecond: 220,
+  muzzleOffsetXPx: -60,
+  muzzleOffsetYPx: 14,
+  /** From half health down it lunges to this place as its claws open. */
+  lungeXPx: 650,
+  lungeSeconds: 1.6,
+  /** The part of the way left that it covers in a second, so it starts fast and arrives slowly. */
+  openEasePerSecond: 4,
+  shutEasePerSecond: 3,
 } as const;
 
 /** What a level is worth after its boss, for speed, accuracy and enemies destroyed. */

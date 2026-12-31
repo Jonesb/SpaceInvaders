@@ -18,6 +18,7 @@ import type {
   Input,
   Point,
   Run,
+  Shell,
   Shot,
 } from './types';
 
@@ -133,6 +134,7 @@ export interface FollowedBoss {
   readonly events: readonly { readonly stepIndex: number; readonly event: GameEvent }[];
   /** Only the steps in which it fired. */
   readonly volleys: readonly { readonly stepIndex: number; readonly bullets: readonly Bullet[] }[];
+  readonly shells: readonly { readonly stepIndex: number; readonly shell: Shell }[];
   readonly released: readonly { readonly stepIndex: number; readonly enemy: Omit<Enemy, 'id'> }[];
 }
 
@@ -151,6 +153,7 @@ export function followBoss(
   const path: Boss[] = [];
   const events: { stepIndex: number; event: GameEvent }[] = [];
   const volleys: { stepIndex: number; bullets: readonly Bullet[] }[] = [];
+  const shells: { stepIndex: number; shell: Shell }[] = [];
   const released: { stepIndex: number; enemy: Omit<Enemy, 'id'> }[] = [];
   for (let stepIndex = 0; stepIndex < steps; stepIndex++) {
     const update = updateBoss(boss, player, levelAt(0).bossAttack);
@@ -159,9 +162,10 @@ export function followBoss(
     events.push(...(update.events ?? []).map((event) => ({ stepIndex, event })));
     const { bullets = [] } = update;
     if (bullets.length > 0) volleys.push({ stepIndex, bullets });
+    shells.push(...(update.shells ?? []).map((shell) => ({ stepIndex, shell })));
     released.push(...(update.released ?? []).map((enemy) => ({ stepIndex, enemy })));
   }
-  return { path, events, volleys, released };
+  return { path, events, volleys, shells, released };
 }
 
 /** The direction of each bullet, in whole degrees. An angle of 0 is straight left. */
