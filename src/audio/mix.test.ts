@@ -180,6 +180,15 @@ describe('the whole mix never clips', () => {
     for (const { peak } of games) expect(peak).toBeLessThanOrEqual(1);
   }, TIMEOUT_MS);
 
+  it('in the waves with a chain, a nest and twins', () => {
+    const games = [1, 2, 3].map((waveIndex) =>
+      measure({ kind: 'wave', waveIndex }, 'trident', SKILLS.average, 1, 4),
+    );
+    const heard = games.flatMap((game) => [...game.heard]);
+    expect(heard).toEqual(expect.arrayContaining(['enemyWarning', 'enemyCharged', 'explosion']));
+    for (const { peak } of games) expect(peak).toBeLessThanOrEqual(1);
+  }, TIMEOUT_MS);
+
   it.each(WEAPON_ORDER)('in the boss fight, to its end, with %s', (weapon) => {
     // The boss does nothing at random, so other seeds give almost the same fight.
     const { peak, heard, end } = measure({ kind: 'boss' }, weapon, SKILLS.strong, 1);

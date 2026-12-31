@@ -82,6 +82,10 @@ describe('the levels', () => {
     ['mirror', 4],
     ['warden', 4],
     ['mender', 4],
+    ['mimic', 5],
+    ['nest', 5],
+    ['chain', 5],
+    ['twin', 5],
   ] as const)('first show a %s in level %i', (kind, levelNumber) => {
     const isInLevel = LEVELS.map((level) =>
       level.waves.some((wave) => {
@@ -92,10 +96,11 @@ describe('the levels', () => {
     expect(isInLevel.indexOf(true) + 1).toBe(levelNumber);
   });
 
-  it('have the planned number of ships in the waves of levels 3 and 4', () => {
-    expect(LEVELS.slice(2, 4).map((level) => level.waves.map(shipCount))).toEqual([
+  it('have the planned number of ships in the waves of levels 3 to 5', () => {
+    expect(LEVELS.slice(2).map((level) => level.waves.map(shipCount))).toEqual([
       [10, 17, 13, 20],
       [19, 17, 16, 20],
+      [15, 23, 11, 22],
     ]);
   });
 

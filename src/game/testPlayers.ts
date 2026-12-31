@@ -11,13 +11,16 @@ import {
   SHELL,
   SNIPER,
   STEP_SECONDS,
+  TWIN,
   WEAPONS,
 } from './config';
 import type { SizePx } from './config';
 import { defenceOf } from './defenders';
 import { burstAt } from './hazards';
+import { arcOf } from './heavies';
+import type { Arc } from './heavies';
 import { movePlayer } from './player';
-import { isPlayerShot, projectileSize } from './projectiles';
+import { isPlayerShot, projectileSize, velocityAtAngle } from './projectiles';
 import type { Velocity } from './projectiles';
 import { nextRandom } from './rng';
 import { isInBeam, lineOfFire } from './shooters';
@@ -226,7 +229,11 @@ function towards(from: Point, goal: Point): Point {
 function dangersIn(run: Run, previous: Run | undefined): Danger[] {
   const dangers = run.enemies
     .filter((enemy) => defenceOf(enemy, run.enemies) !== 'hidden')
-    .map((enemy) => dangerFrom(enemy, movementOf(enemy, previous)));
+    .map((enemy) => dangerFrom(enemy, movementOf(enemy, previous), run.player));
+  for (const enemy of run.enemies) {
+    const arc = arcOf(enemy, run.enemies);
+    if (arc !== undefined) dangers.push(dangerOfArc(arc, movementOf(enemy, previous)));
+  }
   for (const projectile of run.projectiles) {
     if (isPlayerShot(projectile)) continue;
     dangers.push(dangerOf(projectile, 0));
@@ -237,6 +244,25 @@ function dangersIn(run: Run, previous: Run | undefined): Danger[] {
     dangers.push({ x, y, size: BOSS.hull, xPerStepPx: 0, yPerStepPx: 0, turn: undefined, waitSteps: 0, isHereWhileWaiting: true });
   }
   return dangers;
+}
+
+/** The twins are nearly level with each other, so a box around the arc is close enough. */
+function dangerOfArc({ from, to }: Arc, movement: Point): Danger {
+  const reachPx = 2 * TWIN.arcReachPx;
+  return {
+    x: (from.x + to.x) / 2,
+    y: (from.y + to.y) / 2,
+    // The arc measures from the centre of the ship, and a danger from its edge.
+    size: {
+      widthPx: Math.abs(to.x - from.x) + reachPx - PLAYER.hitbox.widthPx,
+      heightPx: Math.abs(to.y - from.y) + reachPx - PLAYER.hitbox.heightPx,
+    },
+    xPerStepPx: movement.x,
+    yPerStepPx: movement.y,
+    turn: undefined,
+    waitSteps: 0,
+    isHereWhileWaiting: true,
+  };
 }
 
 function dangerOf(projectile: Bullet | Hazard, waitSteps: number): Danger {
@@ -301,7 +327,7 @@ function velocityOf(hazard: Bullet | Hazard): Velocity {
     : hazard;
 }
 
-function dangerFrom(enemy: Enemy, movement: Point): Danger {
+function dangerFrom(enemy: Enemy, movement: Point, player: Point): Danger {
   const { kind, x, y, course, act } = enemy;
   const danger = { x, y, size: ENEMIES[kind].size, waitSteps: 0, isHereWhileWaiting: true };
   if (course.kind === 'homing') {
@@ -319,6 +345,18 @@ function dangerFrom(enemy: Enemy, movement: Point): Danger {
       yPerStepPx: 0,
       turn: undefined,
       waitSteps: Math.round((NEEDLE.warningSeconds - act.seconds) / STEP_SECONDS),
+    };
+  }
+  if (kind === 'twin' && act.step === 'warning') {
+    // It charges at wherever the player is by then, which is not far from here.
+    const angle = Math.atan2(player.y - y, player.x - x);
+    const velocity = velocityAtAngle(angle, TWIN.chargeSpeedPxPerSecond);
+    return {
+      ...danger,
+      xPerStepPx: velocity.velocityXPxPerSecond * STEP_SECONDS,
+      yPerStepPx: velocity.velocityYPxPerSecond * STEP_SECONDS,
+      turn: undefined,
+      waitSteps: Math.round((TWIN.warningSeconds - act.seconds) / STEP_SECONDS),
     };
   }
   return {

@@ -265,6 +265,11 @@ function stepAside(stepIndex: number): Input {
   return stepIndex >= 125 && stepIndex < 140 ? CLIMB : IDLE;
 }
 
+/** Flies towards something that comes in from the right, and then waits for it. */
+function flyAhead(stepIndex: number): Input {
+  return stepIndex < 60 ? { ...IDLE, moveX: 1 } : IDLE;
+}
+
 /** Leaves every ship that has entered with one hit of health, to give a mender some work. */
 function damaged(state: GameState): GameState {
   if (state.kind !== 'playing') return state;
@@ -475,6 +480,38 @@ const moments: readonly Moment[] = [
     ),
     inputAt: () => IDLE,
     stillStep: toSteps(4.4),
+    replaySteps: toSteps(10),
+  },
+  {
+    name: 'Mimic',
+    start: customWave({ solos: [{ kind: 'mimic', delaySeconds: 0, yPx: 260 }] }, 288),
+    inputAt: flyAhead,
+    // It has noticed the ship, and is about to lunge.
+    stillStep: toSteps(3.5),
+    replaySteps: toSteps(6),
+  },
+  {
+    name: 'Nest',
+    start: customWave({ solos: [{ kind: 'nest', delaySeconds: 0, yPx: 240 }] }),
+    inputAt: () => IDLE,
+    // The hatch is open, and all three drones are out.
+    stillStep: toSteps(4),
+    replaySteps: toSteps(10),
+  },
+  {
+    name: 'Chain',
+    start: customWave({ solos: [{ kind: 'chain', delaySeconds: 0, yPx: 200 }] }, 288),
+    // A shot now and then, which can split it.
+    inputAt: (stepIndex) => (stepIndex >= 200 && stepIndex % 40 === 0 ? FIRE : IDLE),
+    stillStep: toSteps(6),
+    replaySteps: toSteps(11),
+  },
+  {
+    name: 'Twins',
+    start: customWave({ solos: [{ kind: 'twin', delaySeconds: 0, yPx: 272 }] }, 338),
+    // It waits for a look at the arc, and then fires until one twin is gone and the other charges.
+    inputAt: (stepIndex) => (stepIndex < 150 ? IDLE : FIRE),
+    stillStep: toSteps(2.4),
     replaySteps: toSteps(10),
   },
 ];

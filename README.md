@@ -30,7 +30,7 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 | Music on or off | M |
 | Sound effects on or off | N |
 
-- You have three lives. A bullet, a mine, a shell, a Sniper's beam, an enemy or the carrier's hull costs one.
+- You have three lives. A bullet, a mine, a shell, a Sniper's beam, the arc between Twins, an enemy or the carrier's hull costs one.
 - The game is over at once if a ship still in formation reaches the defence line, however many lives you have left. Only ships in formation count, so divers that have left it, and every enemy outside it, can pass.
 - The beam needs a full second of charge and goes through every enemy in its path, though it can't hurt one behind a shut plate or a shield. It works with every weapon selected, but you can't fire a weapon while charging.
 - Only the glowing core on the carrier's left side takes damage.
@@ -44,7 +44,7 @@ On Node 20.9.0, `npm ci` warns about the engine version of `eslint-visitor-keys`
 | 2 | Magenta nebula | Brood, Pinwheel, Layer, Phantom | 5% faster | A narrow fan of 3 |
 | 3 | Ice belt | Bulwark, Lobber, Dodger, Snare | 10% faster | A wide fan of 7 |
 | 4 | Broken moon | Sniper, Mirror, Warden, Mender | 15% faster | A fan of 4, while it drifts fastest |
-| 5 | Dark star | None | 20% faster | The widest fan, of 6 |
+| 5 | Dark star | Mimic, Nest, Chain, Twins | 20% faster | The widest fan, of 6 |
 
 - Every level has its own waves. The top of the screen always shows the level and the wave.
 - Destroying a carrier gives 5,000 points and ends the level. A summary shows your bonuses, and Enter starts the next level.
@@ -63,7 +63,7 @@ The summary after each level adds up to 3,000 points for each of these:
 
 - Shots at the carrier and between waves don't count towards accuracy. One press counts as one shot, even with Trident.
 - Time includes the carrier, but stops while the game is paused.
-- Enemies that leave without being destroyed count as missed, and so do mites from a Brood that get away.
+- Enemies that leave without being destroyed count as missed, and so do mites from a Brood and drones from a Nest that get away. Each link of a Chain and each of the Twins counts as one enemy.
 - A shot that a plate, a shell or a shield stops counts as a miss. One that destroys a mine or a web counts as a hit.
 
 ## Enemies
@@ -90,6 +90,10 @@ The summary after each level adds up to 3,000 points for each of these:
 | Mirror | 3 | 400 | Sends your shots back while its shell is shut. Never fires |
 | Warden | 3 | 400 | Shields the four ships nearest to it until it is destroyed. Never fires |
 | Mender | 1 | 300 | Gives a damaged ship one hit back each second. Never fires |
+| Mimic | 2 | 350 | Passes for a weapon capsule until you come close, then opens and lunges at you. Never fires |
+| Nest | 14 | 1,200 | Opens its hatch every 4.7 s and lets out three drones, which fire once each |
+| Chain | 1 for each link | 100 for each link | Weaves across in a line of eight. Shoot out a link, and the ones behind it turn the other way. Never fires |
+| Twins | 4 each | 300 each | Sweep the field with an arc between them. Never fire |
 
 - **Flying groups** follow a curved path in single file, and leave if you don't shoot them. Only gunners fire in flight.
 - **Turrets** move left with the ground. They never fire once they are behind you, or when you are very close.
@@ -109,7 +113,11 @@ The summary after each level adds up to 3,000 points for each of these:
 - **Mirrors** are shut for 2.8 s and open for 1.5 s. Hold your fire while one is shut. Every shot that hits it comes back as one bullet, and so does a beam.
 - **Wardens** have no shield of their own. Shoot one through a gap in the rows, or use the rail gun or the beam, which go through the ships that it shields.
 - **Menders** fly to the ship with the least health. They never repair themselves, each other or turrets, and leave when no other ship is left.
-- A Pinwheel, Phantom, Dodger, Snare, Sniper or Mender leaves after 24 seconds.
+- **Mimics** drift like a capsule, but an eye looks out every 2.5 s, and a Seeker ignores one until it opens. Shoot a capsule that you don't trust, because a real one can't be hit.
+- **Nests** are worth your strongest weapon. The beam takes 8 of its 14 hits at once, and every drone gives points too.
+- **Chains** split where you hit them. Shoot the head or the tail to keep one in a single piece.
+- **Twins** lose their arc as soon as one is destroyed. The other one then charges at you three times, after a pause of 0.7 s, and leaves.
+- A Pinwheel, Phantom, Dodger, Snare, Sniper, Mender or Nest leaves after 24 seconds, and so do the Twins while both are left.
 - A wave ends when everything in it has been destroyed or has left. It doesn't wait for mines, shells or webs.
 
 ## Weapons
@@ -134,7 +142,7 @@ You start with Pulse. Destroyed enemies sometimes leave one of the other five. Y
 
 Each destroyed enemy has a 4% chance of leaving a shield, however well you shoot. It is a round orb, and you collect it by flying into it before it drifts off the left edge.
 
-- For 6 seconds, bullets, mines, shells, beams, enemies and the carrier's hull can't cost you a life. You can still fire and charge the beam.
+- For 6 seconds, bullets, mines, shells, beams, arcs, enemies and the carrier's hull can't cost you a life. You can still fire and charge the beam.
 - The bubble around your ship blinks for the last 2 seconds.
 - Enemies pass through you unharmed.
 - The game is still over if a ship in formation reaches the defence line.
