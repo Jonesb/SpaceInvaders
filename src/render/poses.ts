@@ -1,6 +1,6 @@
-import { BOMBARDIER, LAYER, LOBBER, SNIPER, STEP_SECONDS } from '../game/config';
+import { BOMBARDIER, LAYER, LOBBER, QUEEN, SNIPER, STEP_SECONDS } from '../game/config';
 import { turretMuzzle } from '../game/turrets';
-import type { Act, FlightKind, GameState, Point } from '../game/types';
+import type { Act, FlightKind, GameState, Point, Queen } from '../game/types';
 
 /** How far one part of a ship is from its resting drawing. */
 export interface PartPose {
@@ -409,6 +409,33 @@ export function carrierPose(frame: number, isAngry: boolean): CarrierPose {
   return {
     wings: { ...REST, scaleY: valueAt(CARRIER_WINGS_SCALE_Y, carrierFrame) },
     jaws: { ...REST, scaleY: valueAt(CARRIER_JAWS_SCALE_Y, carrierFrame) },
+  };
+}
+
+const QUEEN_WINGS_SCALE_Y = [1, 0.9, 0.76, 0.9];
+const QUEEN_WINGS_SHIFT_Y_PX = [0, -2, -5, -2];
+const QUEEN_LAYING_SHIFT_X_PX = [0, -3];
+const QUEEN_JAWS_SHIFT_Y_PX = [0, 0, 0, 0, 1, 1, 2, 2];
+
+export interface QueenPose {
+  readonly wings: PartPose;
+  readonly sting: PartPose;
+  readonly jaws: PartPose;
+}
+
+/** Her sting twitches while she lays, and her jaws drop for a moment after each fan. */
+export function queenPose({ step, seconds }: Queen['act'], frame: number): QueenPose {
+  const isRecoiling =
+    step === 'spitting' &&
+    QUEEN.fanSeconds.some((at) => seconds >= at && seconds < at + QUEEN.recoilSeconds);
+  return {
+    wings: {
+      ...REST,
+      scaleY: valueAt(QUEEN_WINGS_SCALE_Y, frame),
+      shiftYPx: valueAt(QUEEN_WINGS_SHIFT_Y_PX, frame),
+    },
+    sting: { ...REST, shiftXPx: step === 'laying' ? valueAt(QUEEN_LAYING_SHIFT_X_PX, frame) : 0 },
+    jaws: { ...REST, shiftYPx: isRecoiling ? 4 : valueAt(QUEEN_JAWS_SHIFT_Y_PX, frame) },
   };
 }
 

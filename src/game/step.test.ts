@@ -8,6 +8,7 @@ import { nextRandom } from './rng';
 import { createRun, createTitle, pause, step } from './step';
 import { summariseLevel } from './summary';
 import {
+  arrived,
   bulletAt,
   deepFreeze,
   enemyWith,
@@ -570,6 +571,14 @@ describe('determinism', () => {
     expect(Math.max(...headCounts)).toBeGreaterThan(3);
     const twinCourses = enemies.flat().flatMap(({ kind, course }) => (kind === 'twin' ? [course.kind] : []));
     expect(twinCourses).toEqual(expect.arrayContaining(['paired', 'lining', 'straight']));
+  });
+
+  it.each(['queen'] as const)('holds for a fight with a %s', (kind) => {
+    const inputs = randomInputs(1500);
+    const phase = { kind: 'boss', boss: arrived(createBoss(kind)) } as const;
+    const { states, events } = play({ ...start, phase }, inputs);
+    expect(play({ ...start, phase }, inputs)).toEqual({ states, events });
+    expect(events.map(({ kind: eventKind }) => eventKind)).toContain('enemyWarning');
   });
 
   it('holds across a summary and into a level with flying ships and turrets', () => {

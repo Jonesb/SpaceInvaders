@@ -1,5 +1,7 @@
 import type { Boss, BossKind } from '../game/types';
 import { drawCarrier } from './carrier';
+import { poseFrame } from './poses';
+import { drawQueen } from './queen';
 
 /** As it appears on screen. */
 export function bossName(kind: BossKind): string {
@@ -13,5 +15,12 @@ export function drawBoss(
   coreGlow: number,
   seconds: number,
 ): void {
-  drawCarrier(context, boss, coreGlow, seconds);
+  switch (boss.kind) {
+    case 'carrier':
+      drawCarrier(context, boss, coreGlow, seconds);
+      return;
+    case 'queen':
+      drawQueen(context, boss, poseFrame(seconds), { coreGlow, seconds });
+      return;
+  }
 }

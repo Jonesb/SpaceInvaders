@@ -11,6 +11,7 @@ import { collectPickups, movePickups, rollForPickup, rollForShield } from './pic
 import { createPlayer, updatePlayer } from './player';
 import { isPlayerShot, moveProjectiles } from './projectiles';
 import { summariseLevel } from './summary';
+import { updateByKind } from './solos';
 import { releasedBy } from './swarm';
 import { countDown } from './timers';
 import { isDisguised } from './tricksters';
@@ -170,7 +171,11 @@ function stepRun(run: Run, input: Input): StepResult {
     const { x, y } = corePlace(boss);
     events.push({ kind: 'bossDefeated', x: boss.x, y: boss.y, core: { x, y } });
     return {
-      state: { kind: 'levelComplete', run: { ...next, score: next.score + BOSS_POINTS } },
+      // Whatever the boss let out goes with it.
+      state: {
+        kind: 'levelComplete',
+        run: { ...next, enemies: [], score: next.score + BOSS_POINTS },
+      },
       events,
     };
   }
@@ -196,13 +201,11 @@ function switchWeapon(arsenal: Arsenal, input: Input): Arsenal {
  * would give away.
  */
 function targetsOf(run: Run): readonly Point[] {
-  if (run.phase.kind === 'boss') {
-    const core = bossCore(run.phase.boss);
-    return core === undefined ? [] : [core];
-  }
-  return run.enemies.filter(
+  const enemies = run.enemies.filter(
     (enemy) => defenceOf(enemy, run.enemies) === 'open' && !isDisguised(enemy),
   );
+  const core = run.phase.kind === 'boss' ? bossCore(run.phase.boss) : undefined;
+  return core === undefined ? enemies : [...enemies, core];
 }
 
 interface PhaseUpdate {
@@ -275,15 +278,31 @@ function advancePhase(run: Run): PhaseUpdate {
     }
 
     case 'boss': {
-      const { boss, bullets = [] } = updateBoss(phase.boss, run.player, level.bossAttack);
+      const escorts = updateByKind(run.enemies, {
+        player: run.player,
+        shots: run.projectiles.filter(isPlayerShot),
+        enemies: run.enemies,
+        waiting: [],
+        seed: run.seed,
+      });
+      const {
+        boss,
+        bullets = [],
+        released = [],
+        events = [],
+      } = updateBoss(phase.boss, run.player, level.bossAttack);
+      const moved: Run = {
+        ...run,
+        seed: escorts.seed,
+        enemies: escorts.enemies,
+        projectiles: [...run.projectiles, ...escorts.bullets, ...escorts.hazards, ...bullets],
+        phase: { kind: 'boss', boss },
+      };
       return {
-        run: {
-          ...run,
-          projectiles: [...run.projectiles, ...bullets],
-          phase: { kind: 'boss', boss },
-        },
-        events: [],
+        run: withReleased(moved, released),
+        events: [...escorts.events, ...events],
         hasBreached: false,
+        // A boss can let out ships for ever, so they don't count for the bonus.
         releasedCount: 0,
       };
     }
@@ -327,10 +346,12 @@ interface HitsUpdate {
 /** Applies the player's fire to whatever this phase puts in front of it. */
 function resolveHits(run: Run): HitsUpdate {
   if (run.phase.kind === 'boss') {
-    const { boss, projectiles, events } = hitBoss(run.phase.boss, run.projectiles);
+    const escorts = hitEnemies(run.enemies, run.projectiles);
+    const { boss, projectiles, events } = hitBoss(run.phase.boss, escorts.projectiles);
     return {
-      run: { ...run, projectiles, phase: { kind: 'boss', boss } },
-      events,
+      run: { ...run, enemies: escorts.enemies, projectiles, phase: { kind: 'boss', boss } },
+      events: [...escorts.events, ...events],
+      // The ships of a boss earn neither points nor pickups, or a player could farm them.
       destroyed: [],
       releasedCount: 0,
       hitVolleyIds: [],

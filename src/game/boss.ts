@@ -1,16 +1,41 @@
 import { updateCarrier } from './carrier';
 import { overlaps } from './collisions';
-import { BEAM, BOSSES, CARRIER, FIELD, PLAYER, STEP_SECONDS, WEAPONS } from './config';
+import { BEAM, BOSSES, CARRIER, FIELD, PLAYER, QUEEN, STEP_SECONDS, WEAPONS } from './config';
 import type { PartBox, SizePx } from './config';
 import type { BossAttack } from './levels';
 import { canBeHurt } from './player';
 import { isPlayerShot, projectileSize } from './projectiles';
-import type { Boss, BossKind, Bullet, GameEvent, Player, Point, Projectile } from './types';
+import { updateQueen } from './queen';
+import type {
+  Boss,
+  BossKind,
+  Bullet,
+  Carrier,
+  Enemy,
+  GameEvent,
+  Player,
+  Point,
+  Projectile,
+  Queen,
+} from './types';
 
+export function createBoss(kind: 'carrier'): Carrier;
+export function createBoss(kind: 'queen'): Queen;
+export function createBoss(kind: BossKind): Boss;
 export function createBoss(kind: BossKind): Boss {
   const { spawnXPx: x, health } = BOSSES[kind];
-  const y = (FIELD.playTopPx + FIELD.playBottomPx) / 2;
-  return { kind, x, y, health, direction: 1, fireCooldownSeconds: CARRIER.calmFireIntervalSeconds };
+  const start = { x, y: (FIELD.playTopPx + FIELD.playBottomPx) / 2, health };
+  switch (kind) {
+    case 'carrier':
+      return {
+        ...start,
+        kind,
+        direction: 1,
+        fireCooldownSeconds: CARRIER.calmFireIntervalSeconds,
+      };
+    case 'queen':
+      return { ...start, kind, direction: 1, act: { step: 'spitting', seconds: 0 } };
+  }
 }
 
 /** A part of a boss, where it is on the field now. */
@@ -29,12 +54,29 @@ export function corePlace(boss: Boss): BossPart {
 
 /** The core, for as long as it can be hurt. */
 export function bossCore(boss: Boss): BossPart | undefined {
-  return corePlace(boss);
+  return isCoreOpen(boss) ? corePlace(boss) : undefined;
+}
+
+function isCoreOpen(boss: Boss): boolean {
+  switch (boss.kind) {
+    case 'carrier':
+    case 'queen':
+      return true;
+  }
 }
 
 /** Everything that stops shots without taking damage. */
 export function bossHull(boss: Boss): readonly BossPart[] {
-  return CARRIER.hull.map((box) => partOf(boss, box));
+  return hullBoxes(boss).map((box) => partOf(boss, box));
+}
+
+function hullBoxes(boss: Boss): readonly PartBox[] {
+  switch (boss.kind) {
+    case 'carrier':
+      return CARRIER.hull;
+    case 'queen':
+      return QUEEN.hull;
+  }
 }
 
 /** The second phase, from half health down. */
@@ -52,6 +94,9 @@ export interface BossScene {
 export interface BossUpdate {
   readonly boss: Boss;
   readonly bullets?: readonly Bullet[];
+  /** The ships that it let out. `step.ts` gives each its id. */
+  readonly released?: readonly Omit<Enemy, 'id'>[];
+  readonly events?: readonly GameEvent[];
 }
 
 /** Brings a boss in from the right. Once it is in place, the rules of its own kind take over. */
@@ -61,7 +106,13 @@ export function updateBoss(boss: Boss, player: Point, attack: BossAttack): BossU
     const x = Math.max(holdXPx, boss.x - arrivalSpeedPxPerSecond * STEP_SECONDS);
     return { boss: { ...boss, x } };
   }
-  return updateCarrier(boss, { player, isAngry: isBossAngry(boss) }, attack);
+  const scene: BossScene = { player, isAngry: isBossAngry(boss) };
+  switch (boss.kind) {
+    case 'carrier':
+      return updateCarrier(boss, scene, attack);
+    case 'queen':
+      return updateQueen(boss, scene);
+  }
 }
 
 export interface BossHits {

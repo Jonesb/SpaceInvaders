@@ -161,12 +161,15 @@ export type Course =
       readonly velocityYPxPerSecond: number;
     };
 
-/** The step of its own cycle that an enemy is in. Kinds without a cycle stay in `waiting`. */
-export interface Act {
-  readonly step: 'waiting' | 'warning' | 'attacking' | 'resting';
-  /** How long this step has lasted. Below 0 while the enemy waits to enter or to take its turn. */
+/** Where something is in a cycle of several steps. */
+export interface Cycle<Step extends string> {
+  readonly step: Step;
+  /** How long this step has lasted. Below 0 while an enemy waits to enter or to take its turn. */
   readonly seconds: number;
 }
+
+/** The step of its own cycle that an enemy is in. Kinds without a cycle stay in `waiting`. */
+export type Act = Cycle<'waiting' | 'warning' | 'attacking' | 'resting'>;
 
 export interface Enemy extends Point {
   readonly id: number;
@@ -296,8 +299,13 @@ export interface Carrier extends BossBase<'carrier'> {
   readonly fireCooldownSeconds: number;
 }
 
+export interface Queen extends BossBase<'queen'> {
+  readonly direction: VerticalDirection;
+  readonly act: Cycle<'spitting' | 'laying'>;
+}
+
 /** The end of a level. Each kind also holds what only its own attacks have to remember. */
-export type Boss = Carrier;
+export type Boss = Carrier | Queen;
 export type BossKind = Boss['kind'];
 
 /** What follows an intermission: a wave of the level, or the boss once every wave is cleared. */

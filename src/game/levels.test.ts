@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMIES, FIELD, FORMATION } from './config';
+import { BOSS_POINTS, BOSSES, ENEMIES, FIELD, FORMATION } from './config';
 import { enemyCountAt, levelAt, LEVELS, waveAt } from './levels';
 import { createWave } from './waves';
 import type { Wave } from './waves';
@@ -42,6 +42,18 @@ describe('the enemies', () => {
     ['twin', 4, 300, 44, 32],
   ] as const)('give a %s %i health, %i points and a hit area of %i x %i px', (kind, health, points, widthPx, heightPx) => {
     expect(ENEMIES[kind]).toEqual({ health, points, size: { widthPx, heightPx } });
+  });
+});
+
+describe('the bosses', () => {
+  it.each([
+    ['queen', 120],
+  ] as const)('give a %s %i health and a core of 34 x 46 px', (kind, health) => {
+    expect(BOSSES[kind]).toMatchObject({ health, core: { widthPx: 34, heightPx: 46 } });
+  });
+
+  it('are worth 5,000 points each', () => {
+    expect(BOSS_POINTS).toBe(5000);
   });
 });
 

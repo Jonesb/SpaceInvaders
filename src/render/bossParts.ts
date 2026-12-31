@@ -2,6 +2,7 @@ import { isBossAngry } from '../game/boss';
 import { BOSSES } from '../game/config';
 import type { Boss } from '../game/types';
 import { PALETTE } from './palette';
+import { drawWire } from './shipParts';
 
 export interface CoreLook {
   /** From 0 to 1, for a core that was just hit. */
@@ -59,4 +60,9 @@ export function drawCore(
 
   ellipse(pulse * (0.45 + coreGlow * 0.2), PALETTE.hullLight);
   context.restore();
+}
+
+/** Battle damage from half health down. */
+export function drawCracks(context: CanvasRenderingContext2D, cracks: Path2D): void {
+  drawWire(context, cracks, PALETTE.coral, 1.6);
 }

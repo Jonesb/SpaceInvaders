@@ -2,7 +2,7 @@ import type { BossScene, BossUpdate } from './boss';
 import { BOSSES, BULLET, CARRIER } from './config';
 import { driftVertically } from './courses';
 import type { BossAttack } from './levels';
-import { aimedBullet, bulletAtAngle } from './projectiles';
+import { aimedBullet, fanOfBullets } from './projectiles';
 import { countDown } from './timers';
 import type { Carrier } from './types';
 
@@ -23,9 +23,7 @@ export function updateCarrier(
   if (fireCooldownSeconds > 0) return { boss: { ...moved, fireCooldownSeconds } };
 
   const muzzle = { x: moved.x + BOSSES.carrier.core.offsetXPx, y: moved.y };
-  const fan = attack.fanAnglesDegrees.map((degrees) =>
-    bulletAtAngle(muzzle, Math.PI + (degrees * Math.PI) / 180, BULLET.bossFanSpeedPxPerSecond),
-  );
+  const fan = fanOfBullets(muzzle, attack.fanAnglesDegrees, BULLET.bossFanSpeedPxPerSecond);
   return {
     boss: {
       ...moved,

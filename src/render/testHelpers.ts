@@ -24,6 +24,8 @@ export function createRecorder(): {
   context: CanvasRenderingContext2D;
   /** The transforms since the last call, one for each posed part. */
   takePoses: () => Transform[];
+  /** How far the origin was moved each time since the last call. */
+  takeShifts: () => (readonly number[])[];
   /** The angles that the drawing was rotated by since the last call. */
   takeRotations: () => number[];
   /** The texts written since the last call. */
@@ -42,13 +44,15 @@ export function createRecorder(): {
   takeStrokedPaths: () => string[];
   /** The heights of the corners of the polygons filled with a colour since the last call. */
   takeFilledTips: (colour: string) => number[];
+  /** The corners of the polygons filled with a colour since the last call. */
+  takeFilledPolygons: (colour: string) => (readonly (readonly number[])[])[];
 } {
   let strokedPaths: string[] = [];
   let strokedLines: { colour: unknown; from: readonly number[] }[] = [];
   let strokeColour: unknown;
   let start: readonly number[] = [];
-  let fills: { colour: unknown; corners: number[] }[] = [];
-  let corners: number[] = [];
+  let fills: { colour: unknown; corners: (readonly number[])[] }[] = [];
+  let corners: (readonly number[])[] = [];
   let fillColour: unknown;
   const beginPath = (): void => {
     corners = [];
@@ -64,6 +68,7 @@ export function createRecorder(): {
   let opacities: unknown[] = [];
   const transform = vi.fn<(...values: number[]) => void>();
   const rotate = vi.fn<(radians: number) => void>();
+  const translate = vi.fn<(...shift: number[]) => void>();
   const fillText = vi.fn<(text: string) => void>();
   let dashedLines: (readonly [readonly number[], readonly number[]])[] = [];
   let lines: (readonly [readonly number[], readonly number[]])[] = [];
@@ -82,12 +87,12 @@ export function createRecorder(): {
   const lineTo = (...point: number[]): void => {
     lines.push([pen, point]);
     if (isDashed) dashedLines.push([pen, point]);
-    corners.push(...point.slice(1));
+    corners.push(point);
     pen = point;
   };
   const canvas = { width: 960, height: 540 };
   const context: object = new Proxy(
-    { transform, rotate, fillText, canvas, setLineDash, restore, moveTo, lineTo, beginPath, fill, stroke },
+    { transform, translate, rotate, fillText, canvas, setLineDash, restore, moveTo, lineTo, beginPath, fill, stroke },
     {
       has: () => true,
       get: (target, name): unknown =>
@@ -110,6 +115,11 @@ export function createRecorder(): {
       const poses = transform.mock.calls.map((values) => [...values]);
       transform.mockClear();
       return poses;
+    },
+    takeShifts: () => {
+      const shifts = translate.mock.calls.map((shift) => [...shift]);
+      translate.mockClear();
+      return shifts;
     },
     takeRotations: () => {
       const rotations = rotate.mock.calls.map(([radians]) => radians);
@@ -154,7 +164,12 @@ export function createRecorder(): {
     takeFilledTips: (colour) => {
       const tips = fills.filter((filled) => filled.colour === colour);
       fills = [];
-      return tips.flatMap((filled) => filled.corners);
+      return tips.flatMap((filled) => filled.corners.flatMap((corner) => corner.slice(1)));
+    },
+    takeFilledPolygons: (colour) => {
+      const taken = fills.filter((filled) => filled.colour === colour);
+      fills = [];
+      return taken.map((filled) => filled.corners);
     },
   };
 }

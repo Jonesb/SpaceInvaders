@@ -30,6 +30,7 @@ import {
   pinwheelPose,
   playerPose,
   poseFrame,
+  queenPose,
   REST,
   skipperPose,
   snareLegShiftsPx,
@@ -85,6 +86,7 @@ function diver(frame: number, isDiving: boolean): PoseOf<'diver'> {
 }
 
 const WAITING: Act = { step: 'waiting', seconds: 0 };
+const SPITTING = { step: 'spitting', seconds: 0 } as const;
 
 describe('every ship animates in its own body', () => {
   // The tips are the outermost points of the outlines in ships.ts and boss.ts.
@@ -99,6 +101,7 @@ describe('every ship animates in its own body', () => {
     ['diver wings in a dive', 1.5, { x: 10, y: -14 }, (f: number) => diver(f, true).wings],
     ['calm carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, false).wings],
     ['angry carrier wing plates', 5, { x: 20, y: -100 }, (f: number) => carrierPose(f, true).wings],
+    ['queen wings', 25, { x: 60, y: -118 }, (f: number) => queenPose(SPITTING, f).wings],
     ['bulwark plate', 3, { x: 0, y: -31 }, (f: number) => bulwarkPose(0, f).upperPlate],
     ['mite legs', 5, { x: -6, y: 11 }, (f: number) => mitePose(f).legs],
     ['needle wings', 5, { x: -6, y: -25 }, (f: number) => needlePose(WAITING, f).wings],
@@ -148,6 +151,7 @@ describe('every ship animates in its own body', () => {
     expect(nestPose(0, 0)).toEqual({ horns: REST, upperDoor: REST, hatch: 0 });
     expect(bombardierPose(WAITING, 0)).toEqual({ legs: REST, body: REST, horn: REST });
     expect(carrierPose(0, false)).toEqual({ wings: REST, jaws: REST });
+    expect(queenPose(SPITTING, 0)).toEqual({ wings: REST, sting: REST, jaws: REST });
   });
 });
 
@@ -435,5 +439,12 @@ describe('the carrier', () => {
     for (const frame of FRAMES) {
       expect(carrierPose(frame, true).jaws.scaleY).toBeGreaterThanOrEqual(1);
     }
+  });
+});
+
+describe('a queen', () => {
+  it('drops her jaws for 0.2 s after each fan', () => {
+    const jawsAt = (seconds: number): number => queenPose({ step: 'spitting', seconds }, 0).jaws.shiftYPx;
+    expect([0.55, 0.6, 0.79, 0.81, 1.65, 1.7, 1.89, 1.91].map(jawsAt)).toEqual([0, 4, 4, 0, 0, 4, 4, 0]);
   });
 });

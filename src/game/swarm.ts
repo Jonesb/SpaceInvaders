@@ -83,23 +83,32 @@ function charge(needle: Enemy, course: CourseOf<'straight'>, seed: number): Enem
 /** What a destroyed enemy lets out. The caller gives each its id. */
 export function releasedBy({ kind, x, y }: Enemy): Omit<Enemy, 'id'>[] {
   if (kind !== 'brood') return [];
-  return BROOD_MITES.offsetsYPx.map((offsetYPx, i) => ({
-    kind: 'mite',
-    x: x + BROOD_MITES.offsetXPx,
-    y: y + offsetYPx,
-    row: 0,
-    health: ENEMIES.mite.health,
-    course: {
-      kind: 'homing',
-      velocityXPxPerSecond: BROOD_MITES.velocityXPxPerSecond,
-      velocityYPxPerSecond: BROOD_MITES.velocitiesYPxPerSecond[i] ?? 0,
-    },
-    act: { step: 'waiting', seconds: 0 },
-    wardenId: undefined,
-  }));
+  return BROOD_MITES.offsetsYPx.map((offsetYPx, i) =>
+    homingMite(
+      { x: x + BROOD_MITES.offsetXPx, y: y + offsetYPx },
+      {
+        velocityXPxPerSecond: BROOD_MITES.velocityXPxPerSecond,
+        velocityYPxPerSecond: BROOD_MITES.velocitiesYPxPerSecond[i] ?? 0,
+      },
+    ),
+  );
 }
 
-/** One from a brood follows the player. One from a cloud circles, and then flies at the player once. */
+/** A mite that follows the player. */
+export function homingMite({ x, y }: Point, velocity: Velocity): Omit<Enemy, 'id'> {
+  return {
+    kind: 'mite',
+    x,
+    y,
+    row: 0,
+    health: ENEMIES.mite.health,
+    course: { kind: 'homing', ...velocity },
+    act: { step: 'waiting', seconds: 0 },
+    wardenId: undefined,
+  };
+}
+
+/** One from a brood or a queen follows the player. One from a cloud circles, and then flies at the player once. */
 export function moveMite(mite: Enemy, scene: EnemyScene): EnemyUpdate {
   switch (mite.course.kind) {
     case 'homing':

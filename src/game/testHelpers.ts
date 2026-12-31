@@ -1,10 +1,13 @@
-import { ENEMIES, TURRET, WEAPONS } from './config';
+import { updateBoss } from './boss';
+import { BOSSES, ENEMIES, TURRET, WEAPONS } from './config';
 import { flightAt } from './flight';
+import { levelAt } from './levels';
 import { velocityAtAngle } from './projectiles';
 import { updateByKind } from './solos';
 import type { EnemyScene } from './solos';
 import { step } from './step';
 import type {
+  Boss,
   Bullet,
   Course,
   Enemy,
@@ -122,6 +125,51 @@ export function follow(
     hazards.push(...update.hazards.map((hazard) => ({ stepIndex, hazard })));
   }
   return { path, events, shots, hazards, seed };
+}
+
+export interface FollowedBoss {
+  /** After each step. */
+  readonly path: readonly Boss[];
+  readonly events: readonly { readonly stepIndex: number; readonly event: GameEvent }[];
+  /** Only the steps in which it fired. */
+  readonly volleys: readonly { readonly stepIndex: number; readonly bullets: readonly Bullet[] }[];
+  readonly released: readonly { readonly stepIndex: number; readonly enemy: Omit<Enemy, 'id'> }[];
+}
+
+/** A boss that has just come to its place, where its own rules take over. */
+export function arrived<Kind extends Boss>(boss: Kind): Kind {
+  return { ...boss, x: BOSSES[boss.kind].holdXPx };
+}
+
+/** Applies only the rules of a boss. The first step has index 0. */
+export function followBoss(
+  start: Boss,
+  steps: number,
+  player: Point = { x: 140, y: 288 },
+): FollowedBoss {
+  let boss = start;
+  const path: Boss[] = [];
+  const events: { stepIndex: number; event: GameEvent }[] = [];
+  const volleys: { stepIndex: number; bullets: readonly Bullet[] }[] = [];
+  const released: { stepIndex: number; enemy: Omit<Enemy, 'id'> }[] = [];
+  for (let stepIndex = 0; stepIndex < steps; stepIndex++) {
+    const update = updateBoss(boss, player, levelAt(0).bossAttack);
+    boss = update.boss;
+    path.push(boss);
+    events.push(...(update.events ?? []).map((event) => ({ stepIndex, event })));
+    const { bullets = [] } = update;
+    if (bullets.length > 0) volleys.push({ stepIndex, bullets });
+    released.push(...(update.released ?? []).map((enemy) => ({ stepIndex, enemy })));
+  }
+  return { path, events, volleys, released };
+}
+
+/** The direction of each bullet, in whole degrees. An angle of 0 is straight left. */
+export function fanAnglesDegrees(bullets: readonly Bullet[]): number[] {
+  return bullets.map(({ velocityXPxPerSecond: x, velocityYPxPerSecond: y }) =>
+    // Adding 0 turns -0 into 0.
+    Math.round((Math.atan2(-y, -x) * 180) / Math.PI) + 0,
+  );
 }
 
 export function runOf(state: GameState): Run {

@@ -633,12 +633,50 @@ export const BOSSES: Record<
     // Slightly proud of the hull's left side.
     core: { offsetXPx: -86, offsetYPx: 0, widthPx: 40, heightPx: 56 },
   },
+  queen: {
+    health: 120,
+    spawnXPx: 1110,
+    holdXPx: 810,
+    arrivalSpeedPxPerSecond: 190,
+    minYPx: 166,
+    maxYPx: 410,
+    core: { offsetXPx: -22, offsetYPx: -8, widthPx: 34, heightPx: 46 },
+  },
 };
 
 export const CARRIER = {
   hull: [{ offsetXPx: 0, offsetYPx: 0, widthPx: 200, heightPx: 240 }],
   calmFireIntervalSeconds: 1.6,
   angryFireIntervalSeconds: 1.1,
+} as const;
+
+export const QUEEN = {
+  driftSpeedPxPerSecond: 60,
+  /** The crown, which leaves the way to the core free, and the body behind the core. */
+  hull: [
+    { offsetXPx: -70, offsetYPx: -40, widthPx: 56, heightPx: 6 },
+    { offsetXPx: 31.5, offsetYPx: 35, widthPx: 107, heightPx: 120 },
+  ],
+  /** From the start of her turn to fire until she lays. */
+  calmSpitSeconds: 2.6,
+  angrySpitSeconds: 2,
+  /** One fan at each of these, counted from the start of her turn to fire. */
+  fanSeconds: [0.6, 1.7],
+  /** An angle of 0 is straight left. */
+  calmFanAnglesDegrees: [-30, -15, 0, 15, 30],
+  angryFanAnglesDegrees: [-45, -30, -15, 0, 15, 30, 45],
+  bulletSpeedPxPerSecond: 220,
+  muzzleOffsetXPx: -100,
+  muzzleOffsetYPx: 8,
+  /** How long her jaws stay open after each fan. */
+  recoilSeconds: 0.2,
+  laySeconds: 1.9,
+  /** One mite at each of these, counted from the moment that her tail starts to glow. */
+  miteSeconds: [0.6, 0.95, 1.3],
+  tailOffsetXPx: -60,
+  tailOffsetYPx: 92,
+  miteVelocityXPxPerSecond: -60,
+  miteVelocityYPxPerSecond: 60,
 } as const;
 
 /** What a level is worth after its boss, for speed, accuracy and enemies destroyed. */

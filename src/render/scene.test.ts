@@ -4,7 +4,7 @@ import { BOSSES } from '../game/config';
 import { enemyCountAt, LEVELS } from '../game/levels';
 import { createRun, pause, step } from '../game/step';
 import { enemyWith, flyerWith, inputWith, turretWith } from '../game/testHelpers';
-import type { Act, Course, Enemy, GameState, Input, NextPhase, Run } from '../game/types';
+import type { Act, Boss, Course, Enemy, GameState, Input, NextPhase, Queen, Run } from '../game/types';
 import { PALETTE } from './palette';
 import type { View } from './scene';
 import { createRecorder, FakePath2D } from './testHelpers';
@@ -465,6 +465,83 @@ describe('drawScene', () => {
   });
 });
 
+/** The poses of a boss, without those of the rest of the scene. */
+function bossPosesIn(boss: Boss, seconds = 0): Transform[] {
+  const { context, takePoses } = createRecorder();
+  const view = { ...createView(), seconds };
+  const run = createRun(1);
+  drawScene(context, { kind: 'playing', run }, view);
+  const others = takePoses().length;
+  drawScene(context, { kind: 'playing', run: { ...run, phase: { kind: 'boss', boss } } }, view);
+  const poses = takePoses();
+  return poses.slice(0, poses.length - others);
+}
+
+/** Of the lines that only a boss has from half health down. */
+function cracksIn(boss: Boss, cracks: string): number {
+  const { context, takeStrokedPaths } = createRecorder();
+  drawScene(context, { kind: 'playing', run: { ...createRun(1), phase: { kind: 'boss', boss } } }, createView());
+  return takeStrokedPaths().filter((path) => path.startsWith(cracks)).length;
+}
+
+it.each(['carrier', 'queen'] as const)('the core of a %s is drawn where the rules have it', (kind) => {
+  const { context, takeShifts } = createRecorder();
+  const phase = { kind: 'boss', boss: createBoss(kind) } as const;
+  drawScene(context, { kind: 'playing', run: { ...createRun(1), phase } }, createView());
+  const { offsetXPx, offsetYPx } = BOSSES[kind].core;
+  expect(takeShifts()).toContainEqual([offsetXPx, offsetYPx]);
+});
+
+describe('a queen', () => {
+  const queen = createBoss('queen');
+  const laying: Queen = { ...queen, act: { step: 'laying', seconds: 0 } };
+
+  it('beats her wings, and moves her sting while she lays', () => {
+    const [wings, sting, jaws] = bossPosesIn(queen);
+    const later = bossPosesIn(queen, 5 / 12);
+    expect(later).toHaveLength(3);
+    expect(later[0]).not.toEqual(wings);
+    expect(later[1]).toEqual(sting);
+    expect(bossPosesIn(laying, 5 / 12)[1]).not.toEqual(sting);
+    const spitting: Queen = { ...queen, act: { step: 'spitting', seconds: 0.7 } };
+    expect(bossPosesIn(spitting)[2]).not.toEqual(jaws);
+  });
+
+  it('has a tail that glows only while she lays', () => {
+    const glowsIn = (boss: Boss): number => {
+      const { context, takeFillColours } = createRecorder();
+      drawScene(context, { kind: 'playing', run: { ...createRun(1), phase: { kind: 'boss', boss } } }, createView());
+      return takeFillColours().filter((colour) => colour === PALETTE.bulletCore).length;
+    };
+    expect(glowsIn(laying)).toBe(glowsIn(queen) + 1);
+  });
+
+  it('cracks at half health', () => {
+    expect(cracksIn(queen, 'M24 -10')).toBe(0);
+    expect(cracksIn({ ...queen, health: 60 }, 'M24 -10')).toBe(2);
+  });
+
+  it('is the wreck of her own finale', () => {
+    const phase = { kind: 'boss', boss: { ...queen, health: 0 } } as const;
+    const { state, events } = step({ kind: 'playing', run: { ...createRun(1), phase } }, inputWith());
+    const { context, takeStrokedPaths } = createRecorder();
+    drawScene(context, state, advanceView(createView(), state, events));
+    expect(takeStrokedPaths().some((path) => path.startsWith('M24 -10'))).toBe(true);
+  });
+
+  it('has a meter that shows her own health', () => {
+    expect(meterWidthPx({ ...queen, health: 60 })).toBe(50);
+  });
+});
+
+/** How long the coral part of the health meter is, at its upper edge. */
+function meterWidthPx(boss: Boss): number {
+  const { context, takeFilledPolygons } = createRecorder();
+  drawScene(context, { kind: 'playing', run: { ...createRun(1), phase: { kind: 'boss', boss } } }, createView());
+  const [meter] = takeFilledPolygons(PALETTE.coral).filter((points) => points[0]?.[0] === 846);
+  return (meter?.[1]?.[0] ?? NaN) - (meter?.[0]?.[0] ?? NaN);
+}
+
 describe('the summary of a level', () => {
   const run: Run = {
     ...createRun(1),
@@ -587,13 +664,16 @@ describe('the level on screen', () => {
     }
   });
 
-  it('names the boss beside its health, and in the strip that announces it', () => {
-    const boss = createBoss('carrier');
+  it.each([
+    ['carrier', 'CARRIER'],
+    ['queen', 'QUEEN'],
+  ] as const)('names a %s beside its health, and in the strip that announces it', (kind, name) => {
+    const boss = createBoss(kind);
     const run: Run = { ...createRun(1), phase: { kind: 'boss', boss } };
-    expect(textsIn({ kind: 'playing', run })).toContain('CARRIER');
+    expect(textsIn({ kind: 'playing', run })).toContain(name);
     const start = createView();
     const arriving = { ...start, effects: { ...start.effects, cutInSecondsLeft: 1 } };
-    expect(textsIn({ kind: 'playing', run }, arriving)).toContain('CARRIER SIGHTED');
+    expect(textsIn({ kind: 'playing', run }, arriving)).toContain(`${name} SIGHTED`);
   });
 
   it('is on the game-over screen, with the offer of another try', () => {

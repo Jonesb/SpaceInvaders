@@ -142,6 +142,18 @@ export function velocityAtAngle(angleRadians: number, speedPxPerSecond: number):
   };
 }
 
+/** One bullet at each angle. An angle of 0 is the middle of the fan, which is straight left by default. */
+export function fanOfBullets(
+  from: Point,
+  anglesDegrees: readonly number[],
+  speedPxPerSecond: number,
+  middleRadians = Math.PI,
+): Bullet[] {
+  return anglesDegrees.map((degrees) =>
+    bulletAtAngle(from, middleRadians + (degrees * Math.PI) / 180, speedPxPerSecond),
+  );
+}
+
 export function bulletAtAngle(from: Point, angleRadians: number, speedPxPerSecond: number): Bullet {
   return {
     kind: 'bullet',
