@@ -67,7 +67,6 @@ const SNIPER_LEGS_SCALE_Y = [1, 0.96, 0.92, 0.96];
 const DODGER_WINGS_SCALE_Y = [1, 0.97, 0.94, 0.97];
 const SNARE_LEGS_SHIFT_PX = [0, 2, 3, 2];
 const BULWARK_PLATE_SHIFT_X_PX = [0, -1.5, -3, -1.5];
-/** The jaws only ever open, because the core between them is the only target. */
 
 /** These two are reactions, so they never pass through the resting drawing. */
 const CHARGING_WINGS_SCALE_Y = [1.2, 1.1];
