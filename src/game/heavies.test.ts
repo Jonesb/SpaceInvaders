@@ -483,6 +483,31 @@ describe('the twins', () => {
     });
   });
 
+  it.each([
+    ['at the start', 140, 288],
+    ['high up on the left', 110, 64],
+    ['low down in the middle', 480, 512],
+    ['near the right edge', 900, 300],
+  ])('the one that is left crosses the field in every charge, past a player %s', (_, x, y) => {
+    for (const seed of [1, 2, 3]) {
+      const start = waveWith([lastTwin()]);
+      let run: Run = { ...start, seed, player: { ...createPlayer(60), x, y } };
+      const nearestPx = new Map<number, number>();
+      for (let i = 0; i < 60 * 30 && run.enemies.length > 0; i++) {
+        run = runOf(playSteps(run, inputWith(), 1).state);
+        const [twin] = run.enemies;
+        if (twin?.course.kind !== 'straight') continue;
+        const { chargesLeft } = twin.course;
+        const distancePx = Math.hypot(twin.x - x, twin.y - y);
+        nearestPx.set(chargesLeft, Math.min(distancePx, nearestPx.get(chargesLeft) ?? Infinity));
+      }
+      expect(run.enemies).toEqual([]);
+      expect([...nearestPx.keys()]).toEqual([2, 1, 0]);
+      // It aims at the player, who stays where they are, so it has to go right through them.
+      for (const distancePx of nearestPx.values()) expect(distancePx).toBeLessThan(6);
+    }
+  });
+
   it('are beaten one after the other', () => {
     const shotsAt = (twin: Enemy, first: number): Projectile[] =>
       [0, 1, 2, 3].map((i) => shotWith({ volleyId: first + i, x: twin.x - 40, y: twin.y }));

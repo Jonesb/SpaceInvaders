@@ -56,14 +56,17 @@ export function chargeAt(
   return { kind: 'straight', ...velocityAtAngle(angle, speedPxPerSecond), chargesLeft };
 }
 
-/** Flies on in a straight line. Returns nothing once the ship has left, which it can do at any edge. */
+/**
+ * Flies on in a straight line. Returns nothing once the ship has left, which it can do at any edge. Ships
+ * enter from beyond the right edge, so one that flies left hasn't left there.
+ */
 export function flyStraight(ship: Enemy, course: CourseOf<'straight'>): Enemy | undefined {
   const { widthPx, heightPx } = ENEMIES[ship.kind].size;
   const x = ship.x + course.velocityXPxPerSecond * STEP_SECONDS;
   const y = ship.y + course.velocityYPxPerSecond * STEP_SECONDS;
   const hasLeft =
     x < -widthPx / 2 ||
-    x > FIELD.widthPx + widthPx / 2 ||
+    (x > FIELD.widthPx + widthPx / 2 && course.velocityXPxPerSecond > 0) ||
     y < FIELD.playTopPx - heightPx / 2 ||
     y > FIELD.heightPx + heightPx / 2;
   return hasLeft ? undefined : { ...ship, x, y };
