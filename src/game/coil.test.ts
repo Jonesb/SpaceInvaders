@@ -177,10 +177,10 @@ describe('the movement of a coil', () => {
 
 describe('the fire of a coil', () => {
   it.each([
-    ['calm', coil, 8, [60, 135, 210]],
-    ['angry', angry, 10, [60, 117, 174]],
+    ['calm', coil, 7, [60, 162, 264]],
+    ['angry', angry, 9, [60, 144, 228]],
   ] as const)('is a ring of bullets from its links, when it is %s', (_, start, count, expected) => {
-    const { volleys, path } = followBoss(start, 220);
+    const { volleys, path } = followBoss(start, 270);
     expect(volleys.map(({ stepIndex }) => stepIndex + 1)).toEqual(expected);
     for (const { stepIndex, bullets } of volleys) {
       const at = coilsIn(path)[stepIndex];

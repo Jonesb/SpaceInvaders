@@ -112,10 +112,13 @@ function survivedCount(skill: Skill, levelIndex: number, gameCount: number): num
   return Array.from({ length: gameCount }, (_, i) => isSurvived(i + 1)).filter(Boolean).length;
 }
 
-it(
-  'an average player usually survives the stinger',
-  () => {
-    expect(survivedCount(SKILLS.average, 1, 40)).toBeGreaterThanOrEqual(25);
+it.each([
+  ['stinger', 1],
+  ['coil', 4],
+])(
+  'an average player usually survives the %s',
+  (_, levelIndex) => {
+    expect(survivedCount(SKILLS.average, levelIndex, 40)).toBeGreaterThanOrEqual(25);
   },
   TIMEOUT_MS,
 );

@@ -825,10 +825,10 @@ export const COIL = {
   /** The part of the way to its wanted size that the ring covers in a second. */
   radiusEasePerSecond: 3,
   firstFireSeconds: 1,
-  calmFireIntervalSeconds: 1.25,
-  angryFireIntervalSeconds: 0.95,
-  calmBulletCount: 8,
-  angryBulletCount: 10,
+  calmFireIntervalSeconds: 1.7,
+  angryFireIntervalSeconds: 1.4,
+  calmBulletCount: 7,
+  angryBulletCount: 9,
   bulletSpeedPxPerSecond: 150,
   /** Outwards from the middle of the ring. */
   muzzleOffsetPx: 14,
