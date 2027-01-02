@@ -1,16 +1,33 @@
 import { BULLET, DIVE, ENEMIES, FIELD, FLIGHT, FORMATION, STEP_SECONDS, TURRET } from './config';
+import { healShips } from './defenders';
 import { flightAt, flightLengthPx } from './flight';
-import { aimedBullet } from './projectiles';
+import { aimedBullet, droneBullet } from './projectiles';
 import { nextRandom } from './rng';
+import { movesAlone, updateByKind, waitToEnter } from './solos';
 import { countDown } from './timers';
 import { fireTurrets, moveTurrets } from './turrets';
-import type { Bullet, Enemy, Formation, Point } from './types';
+import type {
+  Beam,
+  Bullet,
+  Enemy,
+  EnemyKind,
+  Formation,
+  GameEvent,
+  Hazard,
+  Point,
+  Shot,
+} from './types';
 
 export interface FormationUpdate {
   readonly formation: Formation;
   readonly enemies: readonly Enemy[];
   readonly waiting: readonly Enemy[];
   readonly bullets: readonly Bullet[];
+  /** What the enemies left behind in this step. */
+  readonly hazards: readonly Hazard[];
+  /** The ships that others let out in this step. The caller gives each its id. */
+  readonly released: readonly Omit<Enemy, 'id'>[];
+  readonly events: readonly GameEvent[];
   readonly seed: number;
   /** True once a ship still in formation has reached the defence line. */
   readonly hasBreached: boolean;
@@ -21,6 +38,8 @@ export interface FormationScene {
   readonly enemies: readonly Enemy[];
   readonly waiting: readonly Enemy[];
   readonly player: Point;
+  /** The player's shots and beams in flight. */
+  readonly shots: readonly (Shot | Beam)[];
   readonly seed: number;
   readonly fireIntervalSeconds: number;
   readonly marchSpeedScale: number;
@@ -28,7 +47,7 @@ export interface FormationScene {
 
 /** Moves every enemy of a wave by one step, then lets them fire and dive. */
 export function updateFormation(scene: FormationScene): FormationUpdate {
-  const { player, enemies } = scene;
+  const { player, shots, enemies } = scene;
   const { formation, ships } = moveFormation(
     scene.formation,
     enemies.filter((enemy) => enemy.course.kind === 'formation'),
@@ -40,7 +59,11 @@ export function updateFormation(scene: FormationScene): FormationUpdate {
     .filter((diver) => diver.x > -ENEMIES.diver.size.widthPx / 2);
   const flyers = enemies.flatMap(moveFlyer);
   const turretFire = fireTurrets(moveTurrets(enemies), player);
-  const waiting = [...scene.waiting.flatMap(moveFlyer), ...moveTurrets(scene.waiting)];
+  const waiting = [
+    ...scene.waiting.flatMap(moveFlyer),
+    ...moveTurrets(scene.waiting),
+    ...scene.waiting.filter(movesAlone).map(waitToEnter),
+  ];
   const hasArrived = formation.motion.kind !== 'arriving';
 
   const volley = fire(
@@ -54,18 +77,29 @@ export function updateFormation(scene: FormationScene): FormationUpdate {
   const launch = hasArrived
     ? launchDiver(volley.formation, ships, volley.seed)
     : { formation: volley.formation, ships, seed: volley.seed };
+  const seen = { player, shots, enemies, waiting: scene.waiting };
+  // The attacks of a formation wait until it has arrived. Ships on their own wait for nobody.
+  const marchers = updateByKind(hasArrived ? launch.ships : [], { ...seen, seed: launch.seed });
+  const solos = updateByKind(enemies.filter(movesAlone), { ...seen, seed: marchers.seed });
   return {
     formation: launch.formation,
-    enemies: [
-      ...launch.ships,
-      ...divers,
-      ...flyers,
-      ...turretFire.turrets,
-      ...waiting.filter(hasEntered),
-    ],
+    enemies: healShips(
+      [
+        ...(hasArrived ? marchers.enemies : launch.ships),
+        ...divers,
+        ...flyers,
+        ...turretFire.turrets,
+        ...solos.enemies,
+        ...waiting.filter(hasEntered),
+      ],
+      solos.healedIds,
+    ),
     waiting: waiting.filter((enemy) => !hasEntered(enemy)),
-    bullets: [...volley.bullets, ...turretFire.bullets],
-    seed: launch.seed,
+    bullets: [...volley.bullets, ...turretFire.bullets, ...marchers.bullets, ...solos.bullets],
+    hazards: [...marchers.hazards, ...solos.hazards],
+    released: solos.released,
+    events: [...marchers.events, ...solos.events],
+    seed: solos.seed,
     hasBreached: ships.some((ship) => ship.x <= FIELD.defenceLineXPx),
   };
 }
@@ -178,8 +212,15 @@ function moveFlyer(enemy: Enemy): Enemy[] {
   return [{ ...enemy, x, y, course: { ...course, distancePx } }];
 }
 
-function hasEntered({ x, course }: Enemy): boolean {
-  return course.kind === 'flying' ? course.distancePx >= 0 : x <= TURRET.enterXPx;
+function hasEntered({ x, course, act }: Enemy): boolean {
+  switch (course.kind) {
+    case 'flying':
+      return course.distancePx >= 0;
+    case 'ground':
+      return x <= TURRET.enterXPx;
+    default:
+      return act.seconds >= 0;
+  }
 }
 
 /** Only gunners fire in flight, because a drone's bullet would hide on top of the drone. */
@@ -210,11 +251,14 @@ function fire(
   };
 }
 
-/** The leftmost ship of each row. Divers carry no gun, so the ship behind one fires instead. */
+/** The ships that take turns to fire for their row. The ship behind any other kind fires instead. */
+const ROW_GUN_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['drone', 'gunner', 'brood']);
+
+/** The leftmost ship of each row that has a gun for it. */
 function leftmostArmedShips(ships: readonly Enemy[]): Enemy[] {
   const byRow = new Map<number, Enemy>();
   for (const ship of ships) {
-    if (ship.kind === 'diver') continue;
+    if (!ROW_GUN_KINDS.has(ship.kind)) continue;
     const current = byRow.get(ship.row);
     if (current === undefined || ship.x < current.x) byRow.set(ship.row, ship);
   }
@@ -223,13 +267,7 @@ function leftmostArmedShips(ships: readonly Enemy[]): Enemy[] {
 
 function bulletFrom(ship: Enemy, player: Point): Bullet {
   if (ship.kind === 'gunner') return aimedBullet(ship, player, BULLET.gunnerSpeedPxPerSecond);
-  return {
-    kind: 'bullet',
-    x: ship.x,
-    y: ship.y,
-    velocityXPxPerSecond: -BULLET.droneSpeedPxPerSecond,
-    velocityYPxPerSecond: 0,
-  };
+  return droneBullet(ship);
 }
 
 function launchDiver(

@@ -7,27 +7,41 @@ import type { LevelTally } from './types';
 
 const STEPS_PER_SECOND = 60;
 
-function summaryOf(changes: Partial<LevelTally>): LevelSummary {
-  const run = createRun(1);
+function summaryOf(changes: Partial<LevelTally>, levelIndex = 0): LevelSummary {
+  const run = createRun(1, levelIndex);
   return summariseLevel({ ...run, tally: { ...run.tally, ...changes } });
 }
 
 describe('the time bonus', () => {
   it.each([
     [0, 3000],
-    [70, 3000],
-    [71, 2950],
-    [90, 2000],
-    [129, 50],
-    [130, 0],
+    [75, 3000],
+    [76, 2950],
+    [90, 2250],
+    [134, 50],
+    [135, 0],
     [400, 0],
   ])('for %i s is %i', (seconds, timeBonus) => {
     expect(summaryOf({ stepCount: seconds * STEPS_PER_SECOND })).toMatchObject({ seconds, timeBonus });
   });
 
+  it.each([
+    [1, 75],
+    [2, 85],
+    [3, 100],
+    [4, 80],
+    [5, 110],
+  ])('is full in level %i up to %i s, and then falls', (levelNumber, fullTimeSeconds) => {
+    const bonuses = [0, 1, 60].map(
+      (lateSeconds) =>
+        summaryOf({ stepCount: (fullTimeSeconds + lateSeconds) * STEPS_PER_SECOND }, levelNumber - 1).timeBonus,
+    );
+    expect(bonuses).toEqual([3000, 2950, 0]);
+  });
+
   it('rounds the time down to whole seconds first', () => {
     const stepCount = 91 * STEPS_PER_SECOND - 1;
-    expect(summaryOf({ stepCount })).toMatchObject({ seconds: 90, timeBonus: 2000 });
+    expect(summaryOf({ stepCount })).toMatchObject({ seconds: 90, timeBonus: 2250 });
   });
 });
 
@@ -66,6 +80,20 @@ describe('the bonus for enemies destroyed', () => {
   });
 });
 
+describe('enemies that others let out', () => {
+  const enemyCount = enemyCountAt(0) + 3;
+
+  it('count towards the total, so that one that gets away costs 500', () => {
+    const summary = summaryOf({ releasedCount: 3, destroyedCount: enemyCount - 1 });
+    expect(summary).toMatchObject({ enemyCount, enemyBonus: 2500 });
+  });
+
+  it('leave the full bonus in reach', () => {
+    const summary = summaryOf({ releasedCount: 3, destroyedCount: enemyCount });
+    expect(summary.enemyBonus).toBe(3000);
+  });
+});
+
 it('adds the three bonuses up', () => {
   const summary = summaryOf({
     stepCount: 90 * STEPS_PER_SECOND,
@@ -73,5 +101,5 @@ it('adds the three bonuses up', () => {
     missedVolleyCount: 1,
     destroyedCount: enemyCountAt(0) - 1,
   });
-  expect(summary.totalBonus).toBe(2000 + 1500 + 2500);
+  expect(summary.totalBonus).toBe(2250 + 1500 + 2500);
 });

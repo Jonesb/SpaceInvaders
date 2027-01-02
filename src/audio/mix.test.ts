@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STEP_SECONDS, WEAPON_ORDER } from '../game/config';
+import { levelAt } from '../game/levels';
 import { createRun, step } from '../game/step';
 import { createTestPlayer, SKILLS } from '../game/testPlayers';
 import type { Skill } from '../game/testPlayers';
@@ -12,7 +13,8 @@ import type { SoundName } from './library';
 import { samplesIn, SAMPLE_RATE_HZ } from './synth';
 
 const TIMEOUT_MS = 60_000;
-const MAX_STEPS = 90 * 60;
+/** Longer than any fight here. The one with a coil takes nearly two minutes. */
+const MAX_STEPS = 130 * 60;
 /** Lets the longest effect and the victory tune play out. */
 const STEPS_AFTER_END = 6 * 60;
 const STEP_SAMPLES = samplesIn(STEP_SECONDS);
@@ -106,20 +108,29 @@ interface Measurement {
 }
 
 /** Plays with one weapon to the end of the phase, giving the weapon back after every lost life. */
-function measure(next: NextPhase, weapon: WeaponKind, skill: Skill, seed: number): Measurement {
+function measure(
+  next: NextPhase,
+  weapon: WeaponKind,
+  skill: Skill,
+  seed: number,
+  levelIndex = 0,
+): Measurement {
   const meter = createMeter();
   const jukebox = createJukebox(meter.output);
   const chooseInput = createInputs(skill, seed);
   const arsenal = { owned: WEAPON_ORDER, selected: weapon };
-  const start = createRun(seed);
+  const start = createRun(seed, levelIndex);
+  // The arc reaches only a short way, so its ship starts close to the enemies.
+  const player = { ...start.player, x: weapon === 'arc' ? 420 : start.player.x };
   let state: GameState = {
     kind: 'playing',
     run: {
       ...start,
-      // The arc reaches only a short way, so its ship starts close to the enemies.
-      player: { ...start.player, x: weapon === 'arc' ? 420 : start.player.x },
+      player,
       lives: 999,
       arsenal,
+      // A shield never drops for certain, so a wave starts with one just in front of the ship.
+      pickups: next.kind === 'wave' ? [{ kind: 'shield', x: player.x + 60, y: player.y }] : [],
       phase: { kind: 'intermission', secondsLeft: STEP_SECONDS, next },
     },
   };
@@ -151,11 +162,56 @@ describe('the whole mix never clips', () => {
     for (const { peak } of games) expect(peak).toBeLessThanOrEqual(1);
   }, TIMEOUT_MS);
 
+  it('in the wave with mines', () => {
+    const { peak, heard } = measure({ kind: 'wave', waveIndex: 0 }, 'pulse', SKILLS.strong, 1, 1);
+    expect([...heard]).toEqual(expect.arrayContaining(['ringBurst', 'enemyWarning', 'explosion']));
+    expect(peak).toBeLessThanOrEqual(1);
+  }, TIMEOUT_MS);
+
+  it('in the waves with webs, snipers and menders', () => {
+    // Webs rarely catch a player and menders rarely live to do their work, so these seeds are chosen.
+    const games = [
+      measure({ kind: 'wave', waveIndex: 2 }, 'arc', SKILLS.average, 2, 2),
+      measure({ kind: 'wave', waveIndex: 2 }, 'trident', SKILLS.average, 2, 3),
+      measure({ kind: 'wave', waveIndex: 3 }, 'pulse', SKILLS.strong, 1, 3),
+    ];
+    const heard = games.flatMap((game) => [...game.heard]);
+    expect(heard).toEqual(
+      expect.arrayContaining(['webCaught', 'enemyBeamFired', 'enemyMended', 'shotBlocked']),
+    );
+    for (const { peak } of games) expect(peak).toBeLessThanOrEqual(1);
+  }, TIMEOUT_MS);
+
+  it('in the waves with a chain, a nest and twins', () => {
+    const games = [1, 2, 3].map((waveIndex) =>
+      measure({ kind: 'wave', waveIndex }, 'trident', SKILLS.average, 1, 4),
+    );
+    const heard = games.flatMap((game) => [...game.heard]);
+    expect(heard).toEqual(expect.arrayContaining(['enemyWarning', 'enemyCharged', 'explosion']));
+    for (const { peak } of games) expect(peak).toBeLessThanOrEqual(1);
+  }, TIMEOUT_MS);
+
   it.each(WEAPON_ORDER)('in the boss fight, to its end, with %s', (weapon) => {
     // The boss does nothing at random, so other seeds give almost the same fight.
     const { peak, heard, end } = measure({ kind: 'boss' }, weapon, SKILLS.strong, 1);
-    expect(end.kind).toBe('victory');
+    expect(end.kind).toBe('levelComplete');
     expect([...heard]).toEqual(expect.arrayContaining([weapon, 'beam', 'coreHitBeam', 'bossDefeated']));
     expect(peak).toBeLessThanOrEqual(1);
+  }, TIMEOUT_MS);
+
+  it.each([
+    ['stinger', 1, ['ringBurst', 'shotBlocked', 'enemyCharged']],
+    ['ram', 2, ['enemyWarning', 'shotBlocked', 'enemyCharged']],
+    ['reaper', 3, ['enemyWarning', 'enemyCharged', 'hit', 'bossPartBroken', 'bossAngered']],
+    ['coil', 4, ['shotBlocked', 'bossAngered']],
+  ] as const)('in the fight with a %s, to its end', (kind, levelIndex, itsEffects) => {
+    expect(levelAt(levelIndex).boss).toBe(kind);
+    // The average player also loses lives.
+    for (const skill of [SKILLS.strong, SKILLS.average]) {
+      const { peak, heard, end } = measure({ kind: 'boss' }, 'seeker', skill, 1, levelIndex);
+      expect(end.kind).toBe('levelComplete');
+      expect([...heard]).toEqual(expect.arrayContaining([...itsEffects, 'bossDefeated']));
+      expect(peak).toBeLessThanOrEqual(1);
+    }
   }, TIMEOUT_MS);
 });

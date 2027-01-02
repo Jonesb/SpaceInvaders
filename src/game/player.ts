@@ -1,4 +1,4 @@
-import { BEAM, FIELD, PLAYER, STEP_SECONDS, WEAPONS } from './config';
+import { BEAM, FIELD, PLAYER, STEP_SECONDS, WEAPONS, WEB } from './config';
 import { velocityAtAngle } from './projectiles';
 import { countDown, countUp } from './timers';
 import type { Beam, GameEvent, Input, Player, Point, Shot, WeaponKind } from './types';
@@ -18,6 +18,7 @@ export function createPlayer(invulnerableSeconds = 0): Player {
     chargedSeconds: 0,
     invulnerableSeconds,
     shieldSeconds: 0,
+    slowSeconds: 0,
   };
 }
 
@@ -49,6 +50,7 @@ export function updatePlayer(player: Player, input: Input, trigger: Trigger): Pl
     shotCooldownSeconds: countDown(player.shotCooldownSeconds),
     invulnerableSeconds: countDown(player.invulnerableSeconds),
     shieldSeconds: countDown(player.shieldSeconds),
+    slowSeconds: countDown(player.slowSeconds),
   };
   const noseX = moved.x + PLAYER.drawing.widthPx / 2;
 
@@ -73,6 +75,7 @@ export function updatePlayer(player: Player, input: Input, trigger: Trigger): Pl
           volleyId: trigger.volleyId,
           x: noseX + BEAM.size.widthPx / 2,
           y: moved.y,
+          cameFrom: { x: noseX, y: moved.y },
           hitEnemyIds: [],
         },
       ],
@@ -101,13 +104,15 @@ function fireWeapon({ weapon, volleyId }: Trigger, from: Point): Shot[] {
     y: from.y,
     ...velocityAtAngle((degrees * Math.PI) / 180, speedPxPerSecond),
     rangeLeftPx: rangePx,
+    cameFrom: from,
     hitEnemyIds: [],
   }));
 }
 
 export function movePlayer(player: Player, input: Input): Player {
   const length = Math.max(1, Math.hypot(input.moveX, input.moveY));
-  const distancePx = (PLAYER.speedPxPerSecond * STEP_SECONDS) / length;
+  const speedShare = player.slowSeconds > 0 ? WEB.speedShare : 1;
+  const distancePx = (PLAYER.speedPxPerSecond * speedShare * STEP_SECONDS) / length;
   return {
     ...player,
     x: clamp(player.x + input.moveX * distancePx, LIMITS.left, LIMITS.right),

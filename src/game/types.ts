@@ -27,13 +27,67 @@ export interface Player extends Point {
   readonly invulnerableSeconds: number;
   /** Set by collecting a shield. */
   readonly shieldSeconds: number;
+  /** Set by flying into a web, which halves the ship's speed. */
+  readonly slowSeconds: number;
 }
 
-/** The enemies that fly. */
-export type ShipKind = 'drone' | 'gunner' | 'diver';
-export type EnemyKind = ShipKind | 'turret';
+/** The enemies that can fly along a path. */
+export type FlightKind = 'drone' | 'gunner' | 'diver';
+/** The enemies that can have a place in a formation. */
+export type RowKind = FlightKind | 'bombardier' | 'brood' | 'bulwark' | 'lobber' | 'mirror' | 'warden';
+/** The enemies that enter on their own and go their own way. */
+export type SoloKind =
+  | 'needle'
+  | 'mite'
+  | 'skipper'
+  | 'pinwheel'
+  | 'layer'
+  | 'phantom'
+  | 'dodger'
+  | 'snare'
+  | 'sniper'
+  | 'mender'
+  | 'mimic'
+  | 'nest'
+  | 'chain'
+  | 'twin';
+export type EnemyKind = RowKind | SoloKind | 'turret';
 
 export type FlightPathName = 'ribbon' | 'loop' | 'hook' | 'crescent';
+
+/** What only one kind of ship has to remember while it holds its place. */
+export type HoldingExtra =
+  | { readonly kind: 'none' }
+  | {
+      readonly kind: 'spiral';
+      /** The direction of its next bullet. */
+      readonly angleRadians: number;
+    }
+  | {
+      readonly kind: 'jets';
+      /** Since the start of its last jump, up to the time after which it can jump again. */
+      readonly jumpedSeconds: number;
+      readonly direction: VerticalDirection;
+    }
+  | {
+      readonly kind: 'aim';
+      /** Where its barrel points. An angle of 0 points right. */
+      readonly angleRadians: number;
+      /** The way that it drifts between its shots. */
+      readonly direction: VerticalDirection;
+    }
+  | {
+      readonly kind: 'repair';
+      /** It waits for work around this height. */
+      readonly homeYPx: number;
+      /** The ship that it is repairing now. */
+      readonly targetId: number | undefined;
+    }
+  | {
+      readonly kind: 'drift';
+      /** The way that it moves now, up or down. */
+      readonly direction: VerticalDirection;
+    };
 
 /** What an enemy is doing. It can only do one of these at a time. */
 export type Course =
@@ -49,7 +103,73 @@ export type Course =
       readonly distancePx: number;
     }
   /** Stands on the ground and moves with it. */
-  | { readonly kind: 'ground'; readonly fireCooldownSeconds: number };
+  | { readonly kind: 'ground'; readonly fireCooldownSeconds: number }
+  /** Gets into place for a charge, and holds still while it warns of it. */
+  | { readonly kind: 'lining'; readonly chargesLeft: number }
+  /** Flies ahead, and turns for nothing. */
+  | {
+      readonly kind: 'straight';
+      readonly velocityXPxPerSecond: number;
+      readonly velocityYPxPerSecond: number;
+      /** How many more charges follow this one. */
+      readonly chargesLeft: number;
+    }
+  /** Holds its place in a cloud until its turn to leave comes. */
+  | {
+      readonly kind: 'circling';
+      /** Its place around the cloud, and in the order of leaving. The first is 0. */
+      readonly slot: number;
+      readonly cloudYPx: number;
+    }
+  /** Sits where it is, or jumps to this height. */
+  | { readonly kind: 'jumping'; readonly targetYPx: number }
+  /** Weaves across the field to the left. */
+  | { readonly kind: 'crossing'; readonly centreYPx: number }
+  /** Drifts to the left like a pickup, or holds still while it opens. */
+  | { readonly kind: 'drifting' }
+  /** One link of a chain. The first of them weaves, and each of the others follows the one before it. */
+  | {
+      readonly kind: 'linked';
+      /** The link that it follows. Nothing for the head. */
+      readonly leaderId: number | undefined;
+      /** The way that the chain weaves now. */
+      readonly direction: VerticalDirection;
+      /** Of the head. It takes a moment to turn round. */
+      readonly velocityYPxPerSecond: number;
+    }
+  /** Sweeps the field together with a partner. Row 0 is the upper one of the two. */
+  | { readonly kind: 'paired'; readonly partnerId: number; readonly centreYPx: number }
+  /** Has left a nest, and weaves to the left. */
+  | {
+      readonly kind: 'launched';
+      /** Its place among the ships that leave through the same open hatch. The first is 0. */
+      readonly slot: number;
+    }
+  /** Stays near the right edge until its time is up. */
+  | {
+      readonly kind: 'holding';
+      readonly holdPoint: Point;
+      readonly stayedSeconds: number;
+      readonly extra: HoldingExtra;
+    }
+  /** Has stayed for long enough, and flies off to the right. */
+  | { readonly kind: 'leaving' }
+  /** Turns towards the player, until it has passed. */
+  | {
+      readonly kind: 'homing';
+      readonly velocityXPxPerSecond: number;
+      readonly velocityYPxPerSecond: number;
+    };
+
+/** Where something is in a cycle of several steps. */
+export interface Cycle<Step extends string> {
+  readonly step: Step;
+  /** How long this step has lasted. Below 0 while an enemy waits to enter or to take its turn. */
+  readonly seconds: number;
+}
+
+/** The step of its own cycle that an enemy is in. Kinds without a cycle stay in `waiting`. */
+export type Act = Cycle<'waiting' | 'warning' | 'attacking' | 'resting'>;
 
 export interface Enemy extends Point {
   readonly id: number;
@@ -57,6 +177,9 @@ export interface Enemy extends Point {
   readonly row: number;
   readonly health: number;
   readonly course: Course;
+  readonly act: Act;
+  /** The warden that shields this ship for as long as it is there. */
+  readonly wardenId: number | undefined;
 }
 
 export type WeaponKind = 'pulse' | 'trident' | 'rail' | 'seeker' | 'burst' | 'arc';
@@ -93,6 +216,8 @@ export interface LevelTally {
   readonly hitVolleyCount: number;
   readonly missedVolleyCount: number;
   readonly destroyedCount: number;
+  /** Enemies that others let out during the level, on top of the ones in its waves. */
+  readonly releasedCount: number;
 }
 
 export interface Shot extends Point {
@@ -103,12 +228,16 @@ export interface Shot extends Point {
   readonly velocityXPxPerSecond: number;
   readonly velocityYPxPerSecond: number;
   readonly rangeLeftPx: number;
+  /** Where its nose was a step ago. For a shot that was just fired, the nose of the ship. */
+  readonly cameFrom: Point;
   readonly hitEnemyIds: readonly number[];
 }
 
 export interface Beam extends Point {
   readonly kind: 'beam';
   readonly volleyId: number;
+  /** The same as for a shot. */
+  readonly cameFrom: Point;
   readonly hitEnemyIds: readonly number[];
 }
 
@@ -118,7 +247,41 @@ export interface Bullet extends Point {
   readonly velocityYPxPerSecond: number;
 }
 
-export type Projectile = Shot | Beam | Bullet;
+/** Drifts, and bursts into bullets. One shot destroys it. */
+export interface Mine extends Point {
+  readonly kind: 'mine';
+  readonly ageSeconds: number;
+  /** How long it has been blinking. Nothing until it starts to. */
+  readonly armedSeconds: number | undefined;
+}
+
+/** The bullets that something bursts into, spread evenly all the way round. */
+export interface Ring {
+  readonly bulletCount: number;
+  readonly firstAngleRadians: number;
+  readonly bulletSpeedPxPerSecond: number;
+}
+
+/** Falls in an arc, and bursts into bullets where it lands. */
+export interface Shell extends Point {
+  readonly kind: 'shell';
+  readonly velocityXPxPerSecond: number;
+  readonly velocityYPxPerSecond: number;
+  readonly fuseSeconds: number;
+  readonly burst: Ring;
+}
+
+/** Slows the player down, but costs no life. One shot destroys it. */
+export interface Web extends Point {
+  readonly kind: 'web';
+  readonly velocityXPxPerSecond: number;
+  readonly velocityYPxPerSecond: number;
+}
+
+/** Whatever enemies leave behind or throw, apart from plain bullets. */
+export type Hazard = Mine | Shell | Web;
+
+export type Projectile = Shot | Beam | Bullet | Hazard;
 
 export type VerticalDirection = 1 | -1;
 
@@ -138,11 +301,50 @@ export interface Formation {
   readonly diveCooldownSeconds: number;
 }
 
-export interface Boss extends Point {
+interface BossBase<Kind extends string> extends Point {
+  readonly kind: Kind;
   readonly health: number;
+}
+
+export interface Queen extends BossBase<'queen'> {
   readonly direction: VerticalDirection;
+  readonly act: Cycle<'spitting' | 'laying'>;
+}
+
+export interface Stinger extends BossBase<'stinger'> {
+  readonly direction: VerticalDirection;
+  /** Of its claws, which open and shut like a plate. */
+  readonly act: Act;
+}
+
+export interface Ram extends BossBase<'ram'> {
+  readonly act: Cycle<'lining' | 'warning' | 'charging' | 'returning' | 'resting'>;
+}
+
+export type ArmSide = 'upper' | 'lower';
+
+export interface Reaper extends BossBase<'reaper'> {
+  readonly direction: VerticalDirection;
+  /** The hits that each arm can still take. At 0 it is broken. */
+  readonly armHealth: Readonly<Record<ArmSide, number>>;
+  /** The arm whose turn it is to slash. */
+  readonly activeArm: ArmSide;
+  readonly act: Cycle<'raising' | 'recovering'>;
+}
+
+export interface Coil extends BossBase<'coil'> {
+  readonly direction: VerticalDirection;
+  /** The direction of the gap in its ring, from its centre. An angle of 0 points right. */
+  readonly gapRadians: number;
+  readonly radiusPx: number;
+  /** Since it came to its place. */
+  readonly ageSeconds: number;
   readonly fireCooldownSeconds: number;
 }
+
+/** The end of a level. Each kind also holds what only its own attacks have to remember. */
+export type Boss = Queen | Stinger | Ram | Reaper | Coil;
+export type BossKind = Boss['kind'];
 
 /** What follows an intermission: a wave of the level, or the boss once every wave is cleared. */
 export type NextPhase =
@@ -174,6 +376,8 @@ export interface Run {
   readonly enemies: readonly Enemy[];
   readonly projectiles: readonly Projectile[];
   readonly nextVolleyId: number;
+  /** For the next enemy that enters during this wave. Every wave counts from 0 again. */
+  readonly nextEnemyId: number;
   readonly performance: Performance;
   readonly tally: LevelTally;
   readonly pickups: readonly Pickup[];
@@ -185,7 +389,7 @@ export type GameState =
   | { readonly kind: 'title'; readonly seed: number }
   | { readonly kind: 'playing'; readonly run: Run }
   | { readonly kind: 'paused'; readonly run: Run }
-  /** The summary after a carrier. The run's score doesn't include the bonuses yet. */
+  /** The summary after a boss. The run's score doesn't include the bonuses yet. */
   | { readonly kind: 'levelComplete'; readonly run: Run }
   | {
       readonly kind: 'gameOver';
@@ -221,7 +425,22 @@ export type GameEvent =
       readonly y: number;
       readonly by: 'shot' | 'beam';
     }
+  /** An enemy has started the warning before its attack, or a mine has started to blink. */
+  | { readonly kind: 'enemyWarning'; readonly x: number; readonly y: number }
+  | { readonly kind: 'enemyCharged'; readonly x: number; readonly y: number }
+  /** A mender has given a ship one hit back. */
+  | { readonly kind: 'enemyMended'; readonly x: number; readonly y: number }
+  /** A sniper has fired. The beam starts here. */
+  | { readonly kind: 'enemyBeamFired'; readonly x: number; readonly y: number }
+  /** A mine or a shell has burst into its bullets. */
+  | { readonly kind: 'ringBurst'; readonly x: number; readonly y: number }
+  /** The player has flown into a web. */
+  | { readonly kind: 'webCaught'; readonly x: number; readonly y: number }
+  /** A shot or a beam reached an enemy that it can't hurt now. */
+  | { readonly kind: 'shotBlocked'; readonly x: number; readonly y: number }
   | { readonly kind: 'bossAngered'; readonly x: number; readonly y: number }
+  /** A boss has lost a part with health of its own, such as an arm. */
+  | { readonly kind: 'bossPartBroken'; readonly x: number; readonly y: number }
   | { readonly kind: 'explosion'; readonly x: number; readonly y: number; readonly sizePx: number }
   | {
       readonly kind: 'weaponCollected';
@@ -233,7 +452,13 @@ export type GameEvent =
   | { readonly kind: 'playerLost'; readonly x: number; readonly y: number }
   | { readonly kind: 'waveStarted'; readonly waveIndex: number }
   | { readonly kind: 'bossArrived' }
-  | { readonly kind: 'bossDefeated'; readonly x: number; readonly y: number };
+  | {
+      readonly kind: 'bossDefeated';
+      /** The centre of the boss. */
+      readonly x: number;
+      readonly y: number;
+      readonly core: Point;
+    };
 
 export interface StepResult {
   readonly state: GameState;

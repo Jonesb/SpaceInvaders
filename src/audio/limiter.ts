@@ -7,7 +7,12 @@ export const MAX_AT_ONCE = 3;
 const GAP_SECONDS = 0.05;
 /** These come in crowds, because one shot can set off several. */
 const CROWD_GAP_SECONDS = 0.08;
-const CROWD_EFFECTS: ReadonlySet<EffectName> = new Set<EffectName>(['explosion', 'hit', 'shellBurst']);
+const CROWD_EFFECTS: ReadonlySet<EffectName> = new Set<EffectName>([
+  'explosion',
+  'hit',
+  'shellBurst',
+  'shotBlocked',
+]);
 
 /** Repeats of a sound differ slightly in pitch, so that they don't sound mechanical. */
 const PLAYBACK_RATES = [1, 0.96, 1.04] as const;

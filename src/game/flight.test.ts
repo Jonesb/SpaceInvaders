@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ENEMIES, FIELD } from './config';
 import { FLIGHT_PATHS, flightAt, flightLengthPx } from './flight';
 import type { FlightPosition } from './flight';
-import type { FlightPathName } from './types';
+import type { FlightKind, FlightPathName } from './types';
 
 /** Every way that a wave may use a path. The hook is never mirrored. */
 const FLIGHTS = [
@@ -15,8 +15,14 @@ const FLIGHTS = [
   ['crescent', true],
 ] as const;
 
+/** The only ships that a wave can send along a path. */
+const FLIGHT_KINDS = ['drone', 'gunner', 'diver'] as const satisfies readonly FlightKind[];
+
 const HALF_SHIP_PX = Math.max(
-  ...Object.values(ENEMIES).flatMap(({ size }) => [size.widthPx / 2, size.heightPx / 2]),
+  ...FLIGHT_KINDS.map((kind) => ENEMIES[kind].size).flatMap(({ widthPx, heightPx }) => [
+    widthPx / 2,
+    heightPx / 2,
+  ]),
 );
 
 /** The position at every pixel of a path. */

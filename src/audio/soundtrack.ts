@@ -36,8 +36,16 @@ function effectFor(event: GameEvent): EffectName {
     case 'shieldCollected':
     case 'playerLost':
     case 'waveStarted':
+    case 'enemyWarning':
+    case 'enemyCharged':
+    case 'shotBlocked':
+    case 'ringBurst':
+    case 'webCaught':
+    case 'enemyMended':
+    case 'enemyBeamFired':
     case 'bossArrived':
     case 'bossAngered':
+    case 'bossPartBroken':
     case 'bossDefeated':
       return event.kind;
   }
@@ -56,6 +64,8 @@ export function musicFor(state: GameState): Music | undefined {
       if (phase.kind === 'intermission' && phase.next.kind === 'boss') return undefined;
       return looping('waves');
     }
+    // The same tune, so that it carries on when the last summary turns into the victory screen.
+    case 'levelComplete':
     case 'victory':
       return { track: 'victory', delaySeconds: FINALE_SECONDS, followedBy: 'calm' };
     case 'gameOver':

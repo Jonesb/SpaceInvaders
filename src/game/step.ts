@@ -1,15 +1,20 @@
 import { createArsenal, loseSelected, selectNext, selectPrevious } from './arsenal';
-import { bossCore, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
-import { hitEnemies, isPlayerHit } from './collisions';
-import { BOSS, INTERMISSION_SECONDS, PLAYER } from './config';
+import { bossTargets, corePlace, createBoss, hitBoss, isPlayerTouchingBoss, updateBoss } from './boss';
+import { catchWebs, hitEnemies, isPlayerHit } from './collisions';
+import { BOSS_POINTS, INTERMISSION_SECONDS, PLAYER } from './config';
+import { defenceOf } from './defenders';
 import { updateFormation } from './formation';
+import { updateHazards } from './hazards';
 import { levelAt, LEVELS, waveAt } from './levels';
 import { createPerformance, updatePerformance } from './performance';
 import { collectPickups, movePickups, rollForPickup, rollForShield } from './pickups';
 import { createPlayer, updatePlayer } from './player';
-import { moveProjectiles } from './projectiles';
+import { isPlayerShot, moveProjectiles } from './projectiles';
 import { summariseLevel } from './summary';
+import { updateByKind } from './solos';
+import { releasedBy } from './swarm';
 import { countDown } from './timers';
+import { isDisguised } from './tricksters';
 import type { Arsenal, Enemy, GameEvent, GameState, Input, NextPhase, Point, Run, StepResult } from './types';
 import { createWave } from './waves';
 
@@ -28,8 +33,9 @@ export function createRun(seed: number, levelIndex = 0): Run {
     enemies: [],
     projectiles: [],
     nextVolleyId: 0,
+    nextEnemyId: 0,
     performance: createPerformance(),
-    tally: { stepCount: 0, hitVolleyCount: 0, missedVolleyCount: 0, destroyedCount: 0 },
+    tally: { stepCount: 0, hitVolleyCount: 0, missedVolleyCount: 0, destroyedCount: 0, releasedCount: 0 },
     pickups: [],
     phase: {
       kind: 'intermission',
@@ -98,11 +104,12 @@ function stepRun(run: Run, input: Input): StepResult {
     weapon: arsenal.selected,
     volleyId: run.nextVolleyId,
   });
+  const hazards = updateHazards(moveProjectiles(run.projectiles, targetsOf(run)), player);
   const advanced = advancePhase({
     ...run,
     player,
     arsenal,
-    projectiles: [...moveProjectiles(run.projectiles, targetsOf(run)), ...fired],
+    projectiles: [...hazards.projectiles, ...fired],
     nextVolleyId: run.nextVolleyId + (fired.length > 0 ? 1 : 0),
   });
   const resolved = resolveHits(advanced.run);
@@ -111,6 +118,7 @@ function stepRun(run: Run, input: Input): StepResult {
     player,
     arsenal,
   });
+  const webs = catchWebs(collected.player, resolved.run.projectiles);
   const { performance, hitVolleyCount, missedVolleyCount } = updatePerformance(
     resolved.run.performance,
     {
@@ -136,8 +144,10 @@ function stepRun(run: Run, input: Input): StepResult {
       hitVolleyCount: run.tally.hitVolleyCount + hitVolleyCount,
       missedVolleyCount: run.tally.missedVolleyCount + missedVolleyCount,
       destroyedCount: run.tally.destroyedCount + resolved.destroyed.length,
+      releasedCount: run.tally.releasedCount + advanced.releasedCount + resolved.releasedCount,
     },
-    player: collected.player,
+    player: webs.player,
+    projectiles: webs.projectiles,
     arsenal: collected.arsenal,
     ...rollForShield({
       ...weaponRoll,
@@ -149,16 +159,23 @@ function stepRun(run: Run, input: Input): StepResult {
   const events: GameEvent[] = [
     ...(selected === run.arsenal.selected ? [] : [{ kind: 'weaponSwitched', weapon: selected } as const]),
     ...playerEvents,
+    ...hazards.events,
     ...advanced.events,
     ...resolved.events,
     ...collected.events,
+    ...webs.events,
   ];
 
   if (next.phase.kind === 'boss' && next.phase.boss.health <= 0) {
-    const { x, y } = next.phase.boss;
-    events.push({ kind: 'bossDefeated', x, y });
+    const { boss } = next.phase;
+    const { x, y } = corePlace(boss);
+    events.push({ kind: 'bossDefeated', x: boss.x, y: boss.y, core: { x, y } });
     return {
-      state: { kind: 'levelComplete', run: { ...next, score: next.score + BOSS.points } },
+      // Whatever the boss let out goes with it.
+      state: {
+        kind: 'levelComplete',
+        run: { ...next, enemies: [], score: next.score + BOSS_POINTS },
+      },
       events,
     };
   }
@@ -179,15 +196,23 @@ function switchWeapon(arsenal: Arsenal, input: Input): Arsenal {
   return input.previousWeapon ? selectPrevious(forwards) : forwards;
 }
 
-/** What a shot that turns can aim for. */
+/**
+ * What a shot that turns can aim for. It ignores enemies that it couldn't hurt now, and mimics that it
+ * would give away.
+ */
 function targetsOf(run: Run): readonly Point[] {
-  return run.phase.kind === 'boss' ? [bossCore(run.phase.boss)] : run.enemies;
+  const enemies = run.enemies.filter(
+    (enemy) => defenceOf(enemy, run.enemies) === 'open' && !isDisguised(enemy),
+  );
+  return run.phase.kind === 'boss' ? [...enemies, ...bossTargets(run.phase.boss)] : enemies;
 }
 
 interface PhaseUpdate {
   readonly run: Run;
   readonly events: readonly GameEvent[];
   readonly hasBreached: boolean;
+  /** How many enemies others let out in this step. */
+  readonly releasedCount: number;
 }
 
 /** Moves the enemies, and moves on to the next phase when this one is over. */
@@ -198,9 +223,14 @@ function advancePhase(run: Run): PhaseUpdate {
     case 'intermission': {
       const secondsLeft = countDown(phase.secondsLeft);
       if (secondsLeft > 0) {
-        return { run: { ...run, phase: { ...phase, secondsLeft } }, events: [], hasBreached: false };
+        return {
+          run: { ...run, phase: { ...phase, secondsLeft } },
+          events: [],
+          hasBreached: false,
+          releasedCount: 0,
+        };
       }
-      return { ...startPhase(run, phase.next), hasBreached: false };
+      return { ...startPhase(run, phase.next), hasBreached: false, releasedCount: 0 };
     }
 
     case 'wave': {
@@ -217,56 +247,89 @@ function advancePhase(run: Run): PhaseUpdate {
           },
           events: [],
           hasBreached: false,
+          releasedCount: 0,
         };
       }
-      const { formation, enemies, waiting, bullets, seed, hasBreached } = updateFormation({
+      const update = updateFormation({
         formation: phase.formation,
         enemies: run.enemies,
         waiting: phase.waiting,
         player: run.player,
+        shots: run.projectiles.filter(isPlayerShot),
         seed: run.seed,
         fireIntervalSeconds: waveAt(run.levelIndex, phase.waveIndex).fireIntervalSeconds,
         marchSpeedScale: level.marchSpeedScale,
       });
+      const { formation, waiting, bullets, hazards, released, events, seed, hasBreached } = update;
+      const moved: Run = {
+        ...run,
+        seed,
+        enemies: update.enemies,
+        projectiles: [...run.projectiles, ...bullets, ...hazards],
+        phase: { ...phase, formation, waiting },
+      };
       return {
-        run: {
-          ...run,
-          seed,
-          enemies,
-          projectiles: [...run.projectiles, ...bullets],
-          phase: { ...phase, formation, waiting },
-        },
-        events: [],
+        run: withReleased(moved, released),
+        events,
         hasBreached,
+        releasedCount: released.length,
       };
     }
 
     case 'boss': {
-      const { boss, bullets } = updateBoss(phase.boss, run.player, level.bossAttack);
+      const escorts = updateByKind(run.enemies, {
+        player: run.player,
+        shots: run.projectiles.filter(isPlayerShot),
+        enemies: run.enemies,
+        waiting: [],
+        seed: run.seed,
+      });
+      const {
+        boss,
+        bullets = [],
+        shells = [],
+        released = [],
+        events = [],
+      } = updateBoss(phase.boss, run.player);
+      const moved: Run = {
+        ...run,
+        seed: escorts.seed,
+        enemies: escorts.enemies,
+        projectiles: [...run.projectiles, ...escorts.bullets, ...escorts.hazards, ...bullets, ...shells],
+        phase: { kind: 'boss', boss },
+      };
       return {
-        run: {
-          ...run,
-          projectiles: [...run.projectiles, ...bullets],
-          phase: { kind: 'boss', boss },
-        },
-        events: [],
+        run: withReleased(moved, released),
+        events: [...escorts.events, ...events],
         hasBreached: false,
+        // A boss can let out ships for ever, so they don't count for the bonus.
+        releasedCount: 0,
       };
     }
   }
 }
 
+/** Adds the ships that others let out, each with an id that no enemy of the wave has had. */
+function withReleased(run: Run, released: readonly Omit<Enemy, 'id'>[]): Run {
+  const { enemies, nextEnemyId } = run;
+  return {
+    ...run,
+    enemies: [...enemies, ...released.map((enemy, i): Enemy => ({ ...enemy, id: nextEnemyId + i }))],
+    nextEnemyId: nextEnemyId + released.length,
+  };
+}
+
 function startPhase(run: Run, next: NextPhase): { run: Run; events: GameEvent[] } {
   if (next.kind === 'boss') {
     return {
-      run: { ...run, phase: { kind: 'boss', boss: createBoss() } },
+      run: { ...run, phase: { kind: 'boss', boss: createBoss(levelAt(run.levelIndex).boss) } },
       events: [{ kind: 'bossArrived' }],
     };
   }
   const { waveIndex } = next;
-  const { enemies, waiting, formation } = createWave(waveAt(run.levelIndex, waveIndex));
+  const { enemies, waiting, formation, nextEnemyId } = createWave(waveAt(run.levelIndex, waveIndex));
   return {
-    run: { ...run, enemies, phase: { kind: 'wave', waveIndex, formation, waiting } },
+    run: { ...run, enemies, nextEnemyId, phase: { kind: 'wave', waveIndex, formation, waiting } },
     events: [{ kind: 'waveStarted', waveIndex }],
   };
 }
@@ -275,22 +338,33 @@ interface HitsUpdate {
   readonly run: Run;
   readonly events: readonly GameEvent[];
   readonly destroyed: readonly Enemy[];
+  /** How many enemies the destroyed ones let out. */
+  readonly releasedCount: number;
   readonly hitVolleyIds: readonly number[];
 }
 
 /** Applies the player's fire to whatever this phase puts in front of it. */
 function resolveHits(run: Run): HitsUpdate {
   if (run.phase.kind === 'boss') {
-    const { boss, projectiles, events } = hitBoss(run.phase.boss, run.projectiles);
+    const escorts = hitEnemies(run.enemies, run.projectiles);
+    const { boss, projectiles, events } = hitBoss(run.phase.boss, escorts.projectiles);
     return {
-      run: { ...run, projectiles, phase: { kind: 'boss', boss } },
-      events,
+      run: { ...run, enemies: escorts.enemies, projectiles, phase: { kind: 'boss', boss } },
+      events: [...escorts.events, ...events],
+      // The ships of a boss earn neither points nor pickups, or a player could farm them.
       destroyed: [],
+      releasedCount: 0,
       hitVolleyIds: [],
     };
   }
   const { enemies, projectiles, points, ...hits } = hitEnemies(run.enemies, run.projectiles);
-  return { run: { ...run, enemies, projectiles, score: run.score + points }, ...hits };
+  // These join after the hits of this step, so whatever let them out can't hit them too.
+  const released = hits.destroyed.flatMap(releasedBy);
+  return {
+    run: withReleased({ ...run, enemies, projectiles, score: run.score + points }, released),
+    releasedCount: released.length,
+    ...hits,
+  };
 }
 
 function loseLife(run: Run, earlierEvents: readonly GameEvent[]): StepResult {
@@ -308,7 +382,7 @@ function loseLife(run: Run, earlierEvents: readonly GameEvent[]): StepResult {
         lives,
         player: createPlayer(PLAYER.invulnerableSeconds),
         arsenal: loseSelected(run.arsenal),
-        projectiles: run.projectiles.filter((projectile) => projectile.kind !== 'bullet'),
+        projectiles: run.projectiles.filter(isPlayerShot),
       },
     },
     events,

@@ -1,8 +1,11 @@
-import { BEAM, BULLET, WEAPONS } from '../game/config';
-import type { Projectile } from '../game/types';
+import { BEAM, BULLET, FIELD, SHELL, WEAPONS } from '../game/config';
+import type { Point, Projectile } from '../game/types';
 import { drawWeaponShot } from './arsenal';
 import { PALETTE } from './palette';
+import { poseFrame } from './poses';
 import { fillCircle, fillPolygon, fillStar } from './shapes';
+import { drawMine } from './shooters';
+import { drawWeb } from './tricksters';
 
 /** Draws a projectile around its centre. */
 export function drawProjectile(
@@ -33,15 +36,35 @@ export function drawProjectile(
       drawRibbons(context, seconds);
       return;
     }
-    case 'bullet': {
-      const radiusPx = BULLET.size.widthPx / 2;
-      fillCircle(context, 0, 0, radiusPx + 3, PALETTE.outline);
-      fillCircle(context, 0, 0, radiusPx + 1.5, PALETTE.bulletRing);
-      fillCircle(context, 0, 0, radiusPx - 1, PALETTE.bulletCore);
-      fillCircle(context, -1.2, -1.3, 1.2, PALETTE.hullLight);
+    case 'bullet':
+      drawBall(context, BULLET.size.widthPx / 2);
       return;
-    }
+    case 'shell':
+      drawBall(context, SHELL.size.widthPx / 2);
+      return;
+    case 'mine':
+      drawMine(context, projectile, poseFrame(seconds));
+      return;
+    case 'web':
+      drawWeb(context, poseFrame(seconds));
+      return;
   }
+}
+
+/** Points up from just under the status bar at a shell that the bar hides, so that its fall is no surprise. */
+export function drawHiddenShellMark(context: CanvasRenderingContext2D, { x, y }: Point): void {
+  if (y + SHELL.size.heightPx / 2 > FIELD.playTopPx) return;
+  const tipY = FIELD.playTopPx + 3;
+  fillPolygon(context, [[x, tipY], [x + 12, tipY + 14], [x - 12, tipY + 14]], PALETTE.outline);
+  fillPolygon(context, [[x, tipY + 4], [x + 7, tipY + 12], [x - 7, tipY + 12]], PALETTE.bulletRing);
+}
+
+/** What every plain bullet looks like, at any size. */
+function drawBall(context: CanvasRenderingContext2D, radiusPx: number): void {
+  fillCircle(context, 0, 0, radiusPx + 3, PALETTE.outline);
+  fillCircle(context, 0, 0, radiusPx + 1.5, PALETTE.bulletRing);
+  fillCircle(context, 0, 0, radiusPx - 1, PALETTE.bulletCore);
+  fillCircle(context, -radiusPx * 0.24, -radiusPx * 0.26, radiusPx * 0.24, PALETTE.hullLight);
 }
 
 /** Two strands that wind around the beam. */

@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { hitEnemies, isPlayerHit, overlaps } from './collisions';
-import { PLAYER } from './config';
+import { PLAYER, WEAPON_ORDER, WEAPONS } from './config';
 import { createPlayer } from './player';
 import { createRun } from './step';
-import { bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
-import type { Beam, Run, Shot } from './types';
+import { beamAt, bulletAt, enemyWith, inputWith, playSteps, runOf, shotWith } from './testHelpers';
+import type { Act, Enemy, Run, Shot } from './types';
 
 const shotAt = (x: number, y: number): Shot => shotWith({ x, y });
-const beamAt = (x: number, y: number): Beam => ({ kind: 'beam', volleyId: 0, x, y, hitEnemyIds: [] });
 
 describe('overlaps', () => {
   it('ignores boxes that only share an edge', () => {
@@ -133,6 +132,67 @@ describe('beam', () => {
     );
     expect(runOf(state).enemies).toMatchObject([{ health: 12 }]);
     expect(events.filter((event) => event.kind === 'hit')).toHaveLength(1);
+  });
+});
+
+describe('a bulwark', () => {
+  const SHUT: Act = { step: 'waiting', seconds: 1 };
+  const OPEN: Act = { step: 'attacking', seconds: 1 };
+  const bulwarkWith = (act: Act, changes: Partial<Enemy> = {}): Enemy =>
+    enemyWith({ id: 1, kind: 'bulwark', health: 10, act, ...changes });
+  const blocked = { kind: 'shotBlocked', x: 578, y: 280 };
+
+  it.each(WEAPON_ORDER)('takes no damage from %s while it is shut', (weapon) => {
+    const result = hitEnemies([bulwarkWith(SHUT)], [shotWith({ weapon, y: 280, volleyId: 5 })]);
+    expect(result).toMatchObject({ enemies: [{ health: 10 }], destroyed: [], hitVolleyIds: [] });
+    expect(result.events).toContainEqual(blocked);
+    expect(result.projectiles).toHaveLength(WEAPONS[weapon].isPiercing ? 1 : 0);
+  });
+
+  it.each(WEAPON_ORDER)('takes the full damage of %s while it is open', (weapon) => {
+    const result = hitEnemies([bulwarkWith(OPEN)], [shotWith({ weapon, y: 280, volleyId: 5 })]);
+    expect(result.enemies).toMatchObject([{ health: 10 - WEAPONS[weapon].damage }]);
+    expect(result.hitVolleyIds).toEqual([5]);
+    expect(result.events).not.toContainEqual(blocked);
+  });
+
+  it.each([
+    ['shut', SHUT, 10],
+    ['open', OPEN, 2],
+  ] as const)('that is %s lets a beam fly on to what is behind', (_, act, health) => {
+    const behind = enemyWith({ id: 2, x: 640 });
+    const result = hitEnemies([bulwarkWith(act), behind], [{ ...beamAt(600, 280), volleyId: 5 }]);
+    expect(result.enemies).toMatchObject([{ id: 1, health }]);
+    expect(result.destroyed).toMatchObject([{ id: 2 }]);
+    expect(result.projectiles).toMatchObject([{ kind: 'beam', hitEnemyIds: [1, 2] }]);
+    expect(result.hitVolleyIds).toContain(5);
+  });
+
+  it('is judged only once by a piercing shot, even if it opens while the shot goes through', () => {
+    const rail = shotWith({ weapon: 'rail', y: 280 });
+    const { projectiles } = hitEnemies([bulwarkWith(SHUT)], [rail]);
+    const later = hitEnemies([bulwarkWith(OPEN)], projectiles);
+    expect(later).toMatchObject({ enemies: [{ health: 10 }], events: [] });
+  });
+
+  it('that is shut stops a shell, whose splash still reaches unguarded neighbours', () => {
+    const neighbour = enemyWith({ id: 2, y: 344 });
+    const guarded = bulwarkWith(SHUT, { id: 3, y: 232 });
+    const shell = shotWith({ weapon: 'burst', y: 280, volleyId: 5 });
+    const result = hitEnemies([bulwarkWith(SHUT), neighbour, guarded], [shell]);
+    expect(result.enemies).toMatchObject([{ id: 1, health: 10 }, { id: 3, health: 10 }]);
+    expect(result.destroyed).toMatchObject([{ id: 2 }]);
+    // The splash did damage, so the shell counts as a hit after all.
+    expect(result.hitVolleyIds).toEqual([5]);
+    expect(result.events.filter(({ kind }) => kind === 'shotBlocked')).toHaveLength(1);
+  });
+
+  it('costs a life to touch, open or shut', () => {
+    const player = createPlayer();
+    for (const act of [SHUT, OPEN]) {
+      const touching = bulwarkWith(act, { x: player.x, y: player.y });
+      expect(isPlayerHit(player, [touching], [])).toBe(true);
+    }
   });
 });
 

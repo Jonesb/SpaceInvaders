@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS, STEP_SECONDS, WEAPONS } from '../game/config';
+import { STEP_SECONDS, WEAPONS } from '../game/config';
 import type { GameEvent } from '../game/types';
 import {
   advanceEffects,
@@ -65,6 +65,50 @@ describe('a shell burst', () => {
   });
 });
 
+describe('a blocked shot', () => {
+  it('is only a few sparks that fly back, with no flash', () => {
+    const blocked: GameEvent = { kind: 'shotBlocked', x: 600, y: 200 };
+    const { particles } = advanceEffects(NO_EFFECTS, [blocked], STEP_SECONDS);
+    expect(particles).toHaveLength(3);
+    for (const particle of particles) {
+      if (particle.kind !== 'spark') throw new Error(`Expected only sparks, but got a ${particle.kind}`);
+      expect(particle.velocityXPxPerSecond).toBeLessThan(0);
+    }
+  });
+});
+
+describe('the burst of a mine or a shell', () => {
+  it('is a ring and shards, with no flash', () => {
+    const burst: GameEvent = { kind: 'ringBurst', x: 600, y: 200 };
+    expect(kindsIn(advanceEffects(NO_EFFECTS, [burst], STEP_SECONDS))).toEqual(new Set(['ring', 'shard']));
+  });
+});
+
+describe('being caught by a web', () => {
+  it('is one ring, with no flash', () => {
+    const caught: GameEvent = { kind: 'webCaught', x: 300, y: 200 };
+    const { particles } = advanceEffects(NO_EFFECTS, [caught], STEP_SECONDS);
+    expect(particles).toMatchObject([{ kind: 'ring', x: 300, y: 200 }]);
+  });
+});
+
+describe('a repaired ship', () => {
+  it('shows one small ring', () => {
+    const mended: GameEvent = { kind: 'enemyMended', x: 300, y: 200 };
+    const { particles } = advanceEffects(NO_EFFECTS, [mended], STEP_SECONDS);
+    expect(particles).toMatchObject([{ kind: 'ring', x: 300, y: 200 }]);
+  });
+});
+
+describe('a broken part of a boss', () => {
+  it('goes in an explosion where it was', () => {
+    const broken: GameEvent = { kind: 'bossPartBroken', x: 750, y: 240 };
+    const { particles } = advanceEffects(NO_EFFECTS, [broken], STEP_SECONDS);
+    expect(kindsIn({ ...NO_EFFECTS, particles })).toEqual(new Set(['flash', 'ring', 'shard']));
+    expect(particles.every(({ x, y }) => x === 750 && y === 240)).toBe(true);
+  });
+});
+
 describe('collecting a weapon', () => {
   it('is one ring, with no flash', () => {
     const collected: GameEvent = { kind: 'weaponCollected', x: 300, y: 200, weapon: 'arc' };
@@ -84,7 +128,7 @@ describe('collecting a shield', () => {
 const shotHit: GameEvent = { kind: 'coreHit', x: 720, y: 290, by: 'shot' };
 const beamHit: GameEvent = { kind: 'coreHit', x: 720, y: 290, by: 'beam' };
 const angered: GameEvent = { kind: 'bossAngered', x: 734, y: 288 };
-const defeated: GameEvent = { kind: 'bossDefeated', x: 820, y: 288 };
+const defeated: GameEvent = { kind: 'bossDefeated', x: 820, y: 288, core: { x: 734, y: 250 } };
 
 function particlesOf(...events: GameEvent[]): readonly Particle[] {
   return advanceEffects(NO_EFFECTS, events, STEP_SECONDS).particles;
@@ -184,7 +228,7 @@ describe('finale', () => {
 
   it('begins at the core', () => {
     const [first] = flashesIn(particlesOf(defeated));
-    expect(first).toMatchObject({ x: 820 + BOSS.coreOffsetXPx, y: 288, ageSeconds: 0 });
+    expect(first).toMatchObject({ x: 734, y: 250, ageSeconds: 0 });
   });
 
   it('leaves nothing behind when it is cut short, and other effects are left alone', () => {

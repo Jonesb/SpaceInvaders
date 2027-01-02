@@ -62,13 +62,14 @@ function createFakeOutput(): FakeOutput {
 const title = createTitle(1);
 const run = createRun(1);
 const wave: GameState = { kind: 'playing', run };
-const boss: GameState = { kind: 'playing', run: { ...run, phase: { kind: 'boss', boss: createBoss() } } };
+const boss: GameState = { kind: 'playing', run: { ...run, phase: { kind: 'boss', boss: createBoss('queen') } } };
 const beforeBoss: GameState = {
   kind: 'playing',
   run: { ...run, phase: { kind: 'intermission', secondsLeft: 1, next: { kind: 'boss' } } },
 };
+const levelComplete: GameState = { kind: 'levelComplete', run };
 const victory: GameState = { kind: 'victory', score: 1, seed: 1 };
-const gameOver: GameState = { kind: 'gameOver', score: 1, seed: 1 };
+const gameOver: GameState = { kind: 'gameOver', score: 1, seed: 1, levelIndex: 0 };
 const shot: GameEvent = { kind: 'shotFired', x: 0, y: 0, weapon: 'pulse' };
 const explosion: GameEvent = { kind: 'explosion', x: 0, y: 0, sizePx: 36 };
 
@@ -152,6 +153,13 @@ describe('music', () => {
 
   it('for a victory waits until the finale is over', () => {
     const { output, jukebox } = setUpInWave();
+    advance(jukebox, victory, 100);
+    expect(output.calls()).toEqual([`music victory in ${FINALE_SECONDS.toFixed(2)}`]);
+  });
+
+  it('starts at the last summary, and does not start again when that becomes the victory', () => {
+    const { output, jukebox } = setUpInWave();
+    advance(jukebox, levelComplete, 100);
     advance(jukebox, victory, 100);
     expect(output.calls()).toEqual([`music victory in ${FINALE_SECONDS.toFixed(2)}`]);
   });

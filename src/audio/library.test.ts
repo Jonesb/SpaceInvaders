@@ -23,9 +23,17 @@ const EFFECT_LIMITS = {
   weaponCollected: [0.4, 0.25],
   shieldCollected: [0.5, 0.22],
   playerLost: [0.9, 0.36],
+  enemyWarning: [0.1, 0.12],
+  enemyCharged: [0.35, 0.18],
+  shotBlocked: [0.06, 0.06],
+  ringBurst: [0.16, 0.12],
+  webCaught: [0.4, 0.18],
+  enemyMended: [0.3, 0.1],
+  enemyBeamFired: [0.26, 0.22],
   waveStarted: [0.35, 0.2],
   bossArrived: [1.6, 0.28],
   bossAngered: [0.8, 0.32],
+  bossPartBroken: [0.5, 0.3],
   bossDefeated: [2.2, 0.4],
 } as const satisfies Record<keyof typeof EFFECTS, readonly [seconds: number, peak: number]>;
 const MUSIC_PEAK = 0.3;

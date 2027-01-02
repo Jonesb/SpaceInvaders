@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIELD, FORMATION } from './config';
+import { BOSS_POINTS, BOSSES, ENEMIES, FIELD, FORMATION } from './config';
 import { enemyCountAt, levelAt, LEVELS, waveAt } from './levels';
 import { createWave } from './waves';
 import type { Wave } from './waves';
@@ -12,21 +12,69 @@ const waves = LEVELS.flatMap((level, levelIndex) =>
 );
 const [openingWave, ...laterWaves] = waves;
 
-function shipCount({ rows, flights }: Wave): number {
-  const inFormation = rows.flat().filter((cell) => cell !== 'gap').length;
-  return flights.reduce((total, { kinds }) => total + kinds.length, inFormation);
+function shipCount(wave: Wave): number {
+  const { enemies, waiting } = createWave(wave);
+  return [...enemies, ...waiting].filter(({ kind }) => kind !== 'turret').length;
 }
+
+describe('the enemies', () => {
+  // The figures of the design, written out so that tuning one by accident is noticed.
+  it.each([
+    ['mite', 1, 50, 20, 16],
+    ['brood', 3, 200, 44, 36],
+    ['skipper', 1, 120, 36, 32],
+    ['needle', 1, 180, 60, 14],
+    ['bombardier', 3, 250, 46, 36],
+    ['pinwheel', 4, 350, 40, 40],
+    ['layer', 2, 250, 50, 32],
+    ['phantom', 2, 250, 40, 44],
+    ['bulwark', 3, 350, 44, 44],
+    ['lobber', 3, 280, 44, 36],
+    ['dodger', 1, 250, 38, 36],
+    ['snare', 2, 300, 40, 36],
+    ['sniper', 2, 300, 50, 28],
+    ['mirror', 3, 400, 48, 42],
+    ['warden', 3, 400, 46, 44],
+    ['mender', 1, 300, 44, 34],
+    ['mimic', 2, 350, 40, 38],
+    ['nest', 14, 1200, 84, 76],
+    ['chain', 1, 100, 30, 28],
+    ['twin', 4, 300, 44, 32],
+  ] as const)('give a %s %i health, %i points and a hit area of %i x %i px', (kind, health, points, widthPx, heightPx) => {
+    expect(ENEMIES[kind]).toEqual({ health, points, size: { widthPx, heightPx } });
+  });
+});
+
+describe('the bosses', () => {
+  it.each([
+    ['queen', 120],
+    ['stinger', 120],
+    ['ram', 120],
+    ['reaper', 150],
+    ['coil', 200],
+  ] as const)('give a %s %i health and a core of 34 x 46 px', (kind, health) => {
+    expect(BOSSES[kind]).toMatchObject({ health, core: { widthPx: 34, heightPx: 46 } });
+  });
+
+  it('end the levels in this order', () => {
+    expect(LEVELS.map(({ boss }) => boss)).toEqual(['queen', 'stinger', 'ram', 'reaper', 'coil']);
+  });
+
+  it('are worth 5,000 points each', () => {
+    expect(BOSS_POINTS).toBe(5000);
+  });
+});
 
 describe('the levels', () => {
   it('are five, with four waves each', () => {
     expect(LEVELS.map((level) => level.waves.length)).toEqual([4, 4, 4, 4, 4]);
   });
 
-  it('all differ in place, march speed, carrier attack and waves', () => {
+  it('all differ in place, march speed, boss and waves', () => {
     const count = LEVELS.length;
     expect(new Set(LEVELS.map(({ place }) => place)).size).toBe(count);
     expect(new Set(LEVELS.map(({ marchSpeedScale }) => marchSpeedScale)).size).toBe(count);
-    expect(new Set(LEVELS.map(({ bossAttack }) => String(bossAttack.fanAnglesDegrees))).size).toBe(count);
+    expect(new Set(LEVELS.map(({ boss }) => boss)).size).toBe(count);
     expect(new Set(waves.map(({ wave }) => JSON.stringify(wave))).size).toBe(waves.length);
   });
 
@@ -37,8 +85,47 @@ describe('the levels', () => {
     expect(() => waveAt(1, 4)).toThrow('There is no wave 4 in level 1');
   });
 
-  it('count formation ships, flying ships and turrets as enemies', () => {
-    const [ships, turrets] = [20 + 17 + 15 + 18, 5];
+  it.each([
+    ['mite', 1],
+    ['skipper', 1],
+    ['needle', 1],
+    ['bombardier', 1],
+    ['brood', 2],
+    ['pinwheel', 2],
+    ['layer', 2],
+    ['phantom', 2],
+    ['bulwark', 3],
+    ['lobber', 3],
+    ['dodger', 3],
+    ['snare', 3],
+    ['sniper', 4],
+    ['mirror', 4],
+    ['warden', 4],
+    ['mender', 4],
+    ['mimic', 5],
+    ['nest', 5],
+    ['chain', 5],
+    ['twin', 5],
+  ] as const)('first show a %s in level %i', (kind, levelNumber) => {
+    const isInLevel = LEVELS.map((level) =>
+      level.waves.some((wave) => {
+        const { enemies, waiting } = createWave(wave);
+        return [...enemies, ...waiting].some((enemy) => enemy.kind === kind);
+      }),
+    );
+    expect(isInLevel.indexOf(true) + 1).toBe(levelNumber);
+  });
+
+  it('have the planned number of ships in the waves of levels 3 to 5', () => {
+    expect(LEVELS.slice(2).map((level) => level.waves.map(shipCount))).toEqual([
+      [10, 17, 13, 20],
+      [19, 17, 16, 20],
+      [15, 23, 11, 22],
+    ]);
+  });
+
+  it('count formation ships, flying ships, ships on their own and turrets as enemies', () => {
+    const [ships, turrets] = [20 + 22 + 15 + 16, 5];
     expect(enemyCountAt(0)).toBe(ships + turrets);
   });
 });

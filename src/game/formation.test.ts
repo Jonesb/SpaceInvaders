@@ -21,6 +21,7 @@ function sceneWith(changes: Partial<FormationScene> = {}): FormationScene {
     enemies: [enemyWith({ id: 1 }), enemyWith({ id: 2, x: 664 })],
     waiting: [],
     player: PLAYER_POSITION,
+    shots: [],
     seed: 1,
     fireIntervalSeconds: 1,
     marchSpeedScale: 1,

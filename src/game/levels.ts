@@ -1,14 +1,8 @@
-import type { FlightPathName, ShipKind } from './types';
+import type { BossKind, FlightKind, FlightPathName, SoloKind } from './types';
 import { createWave } from './waves';
-import type { FlightGroup, Wave } from './waves';
+import type { FlightGroup, SoloGroup, Wave } from './waves';
 
 export type Place = 'ringedPlanet' | 'nebula' | 'iceBelt' | 'brokenMoon' | 'darkStar';
-
-export interface BossAttack {
-  /** The boss fires one bullet of its fan at each of these angles. An angle of 0 is straight left. */
-  readonly fanAnglesDegrees: readonly number[];
-  readonly driftSpeedPxPerSecond: number;
-}
 
 /** Four waves and then the boss. */
 export interface Level {
@@ -16,22 +10,33 @@ export interface Level {
   readonly waves: readonly Wave[];
   /** Multiplies the speed at which formations march up and down. */
   readonly marchSpeedScale: number;
-  readonly bossAttack: BossAttack;
+  readonly boss: BossKind;
+  /**
+   * The slowest time that earns the full bonus for speed. It is about 15 s less than the strong
+   * player in `testPlayers.ts` usually needs, so measure again after a change to the level.
+   */
+  readonly fullTimeSeconds: number;
 }
 
 const D = 'drone';
 const G = 'gunner';
 const V = 'diver';
+const B = 'bombardier';
+const O = 'brood';
+const K = 'bulwark';
+const L = 'lobber';
+const R = 'mirror';
+const W = 'warden';
 /** An empty place in a formation. */
 const _ = 'gap';
 
-function lineOf(count: number, kind: ShipKind): ShipKind[] {
-  return Array<ShipKind>(count).fill(kind);
+function lineOf(count: number, kind: FlightKind): FlightKind[] {
+  return Array<FlightKind>(count).fill(kind);
 }
 
 function flight(
   path: FlightPathName,
-  kinds: readonly ShipKind[],
+  kinds: readonly FlightKind[],
   delaySeconds: number,
 ): FlightGroup {
   return { path, isMirrored: false, kinds, delaySeconds };
@@ -41,15 +46,17 @@ function mirrored(group: FlightGroup): FlightGroup {
   return { ...group, isMirrored: true };
 }
 
+function solo(kind: SoloKind, delaySeconds: number, yPx: number): SoloGroup {
+  return { kind, delaySeconds, yPx };
+}
+
 /** Within a level, no two waves have the same number of ships. */
 export const LEVELS: readonly Level[] = [
   {
     place: 'ringedPlanet',
     marchSpeedScale: 1,
-    bossAttack: {
-      fanAnglesDegrees: [-30, -15, 0, 15, 30],
-      driftSpeedPxPerSecond: 70,
-    },
+    boss: 'queen',
+    fullTimeSeconds: 75,
     waves: [
       {
         rows: [
@@ -61,28 +68,35 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [],
         turretDelaysSeconds: [],
+        solos: [],
         fireIntervalSeconds: 1.2,
       },
       {
         rows: [],
         flights: [
           flight('ribbon', lineOf(6, D), 0),
-          flight('loop', [D, D, G, D, D], 4),
-          mirrored(flight('ribbon', lineOf(6, D), 9)),
+          flight('loop', [D, D, G, D, D], 5),
         ],
         turretDelaysSeconds: [2],
+        solos: [
+          solo('skipper', 3, 170),
+          solo('skipper', 3.3, 270),
+          solo('skipper', 3.6, 370),
+          solo('mite', 10, 240),
+        ],
         fireIntervalSeconds: 1.1,
       },
       {
         rows: [
           [_, D, D, V],
-          [G, D, D, _],
+          [B, D, D, _],
           [D, D, _, V],
-          [G, D, D, _],
+          [B, D, D, _],
           [_, D, D, V],
         ],
         flights: [],
         turretDelaysSeconds: [1, 6],
+        solos: [],
         fireIntervalSeconds: 1.1,
       },
       {
@@ -93,9 +107,9 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [
           flight('loop', lineOf(5, D), 4),
-          flight('crescent', lineOf(4, V), 9),
         ],
         turretDelaysSeconds: [2, 7],
+        solos: [solo('needle', 3, 150), solo('needle', 9, 400)],
         fireIntervalSeconds: 1,
       },
     ],
@@ -103,31 +117,30 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'nebula',
     marchSpeedScale: 1.05,
-    bossAttack: {
-      fanAnglesDegrees: [-20, 0, 20],
-      driftSpeedPxPerSecond: 90,
-    },
+    boss: 'stinger',
+    fullTimeSeconds: 85,
     waves: [
       {
         rows: [],
         flights: [
           flight('crescent', [D, D, V, D, D], 0),
           mirrored(flight('crescent', [D, D, V, D, D], 3)),
-          flight('loop', lineOf(6, V), 8),
         ],
         turretDelaysSeconds: [1],
+        solos: [solo('layer', 6, 200), solo('layer', 10, 340)],
         fireIntervalSeconds: 1.2,
       },
       {
         rows: [
           [D, D, _, V],
-          [_, D, D, V],
+          [_, D, O, V],
           [D, _, D, V],
-          [_, D, D, V],
+          [_, D, O, V],
           [D, D, _, V],
         ],
         flights: [],
         turretDelaysSeconds: [2, 5],
+        solos: [],
         fireIntervalSeconds: 1.2,
       },
       {
@@ -138,22 +151,21 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [
           flight('ribbon', lineOf(8, D), 3),
-          flight('hook', lineOf(4, V), 8),
         ],
         turretDelaysSeconds: [3],
+        solos: [solo('pinwheel', 6, 200), solo('pinwheel', 12, 380)],
         fireIntervalSeconds: 1.1,
       },
       {
         rows: [
           [D, V, _, D, V],
-          [_, D, G, D, _],
+          [_, D, O, D, _],
           [D, V, _, D, V],
-          [_, D, G, D, _],
+          [_, D, O, D, _],
         ],
-        flights: [
-          mirrored(flight('loop', lineOf(5, D), 6)),
-        ],
+        flights: [],
         turretDelaysSeconds: [2, 4, 9],
+        solos: [solo('phantom', 5, 170), solo('phantom', 6, 370)],
         fireIntervalSeconds: 1.1,
       },
     ],
@@ -161,20 +173,19 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'iceBelt',
     marchSpeedScale: 1.1,
-    bossAttack: {
-      fanAnglesDegrees: [-45, -30, -15, 0, 15, 30, 45],
-      driftSpeedPxPerSecond: 60,
-    },
+    boss: 'ram',
+    fullTimeSeconds: 100,
     waves: [
       {
         rows: [
-          [G, D, _, D],
+          [K, D, _, D],
           [_, D, D, _],
-          [G, D, _, D],
+          [K, D, _, D],
           [_, D, D, _],
         ],
         flights: [],
         turretDelaysSeconds: [1, 4, 8],
+        solos: [],
         fireIntervalSeconds: 1.2,
       },
       {
@@ -183,36 +194,36 @@ export const LEVELS: readonly Level[] = [
           flight('hook', [G, D, D, G], 0),
           flight('ribbon', lineOf(6, D), 3),
           flight('loop', [D, D, G, D, D], 8),
-          flight('hook', [G, D, D, G], 12),
         ],
         turretDelaysSeconds: [2, 6],
+        solos: [solo('dodger', 12, 170), solo('dodger', 13, 370)],
         fireIntervalSeconds: 1.1,
       },
       {
         rows: [
-          [G, _, _, _, V],
+          [G, _, _, _, L],
           [_, D, D, V, _],
           [_, _, G, _, _],
           [_, D, D, V, _],
-          [G, _, _, _, V],
+          [G, _, _, _, L],
         ],
-        flights: [
-          flight('crescent', lineOf(6, D), 5),
-        ],
+        flights: [],
         turretDelaysSeconds: [3, 8],
+        solos: [solo('snare', 4, 150), solo('snare', 9, 350)],
         fireIntervalSeconds: 1.2,
       },
       {
         rows: [
-          [G, D, D, _],
-          [_, G, D, V],
-          [G, D, D, _],
-          [_, G, D, V],
+          [K, D, D, _],
+          [_, G, D, L],
+          [K, D, D, _],
+          [_, G, D, L],
         ],
         flights: [
           mirrored(flight('ribbon', lineOf(6, V), 5)),
         ],
         turretDelaysSeconds: [1, 2, 8],
+        solos: [solo('snare', 8, 200), solo('dodger', 12, 300)],
         fireIntervalSeconds: 1.1,
       },
     ],
@@ -220,59 +231,61 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'brokenMoon',
     marchSpeedScale: 1.15,
-    bossAttack: {
-      fanAnglesDegrees: [-30, -10, 10, 30],
-      driftSpeedPxPerSecond: 100,
-    },
+    boss: 'reaper',
+    fullTimeSeconds: 80,
     waves: [
       {
         rows: [],
         flights: [
           flight('ribbon', lineOf(6, D), 0),
           mirrored(flight('ribbon', lineOf(6, D), 1.5)),
-          flight('crescent', [G, D, G, D, G], 7),
           mirrored(flight('loop', lineOf(5, V), 11)),
         ],
         turretDelaysSeconds: [3, 6],
+        solos: [solo('sniper', 6, 150), solo('sniper', 9, 380)],
         fireIntervalSeconds: 1.1,
       },
       {
         rows: [
-          [V, D, _, D, V],
-          [_, G, D, G, _],
-          [V, D, _, D, V],
+          [G, D, _, D, V],
+          [_, _, _, W, _],
+          [G, D, _, D, V],
         ],
         flights: [
           flight('hook', [D, G, G, D], 4),
           flight('hook', [D, G, G, D], 10),
         ],
         turretDelaysSeconds: [2, 3],
+        solos: [],
         fireIntervalSeconds: 1,
       },
       {
+        // The mirrors are often the last ones left. Near the back and in rows close together, they
+        // need longer to reach the defence line.
         rows: [
-          [G, D, V, _],
-          [_, G, D, V],
-          [G, D, V, _],
-          [_, G, D, V],
-          [G, D, V, _],
+          [G, D, V, _, _],
+          [_, _, D, V, R],
+          [G, D, V, _, _],
+          [_, _, D, V, R],
+          [G, D, V, _, _],
         ],
         flights: [],
         turretDelaysSeconds: [1, 3, 5, 7],
+        solos: [solo('mender', 3, 200)],
         fireIntervalSeconds: 1,
       },
       {
         rows: [
-          [G, _, D, V],
-          [_, G, D, _],
-          [G, _, D, V],
+          [G, D, _, V],
+          [_, _, W, _],
+          [R, D, _, V],
         ],
         flights: [
           flight('loop', lineOf(6, D), 3),
-          mirrored(flight('loop', lineOf(6, D), 6)),
           flight('crescent', lineOf(4, V), 12),
         ],
         turretDelaysSeconds: [2, 8],
+        solos: [solo('mender', 5, 250), solo('sniper', 8, 130), solo('sniper', 10, 400)],
         fireIntervalSeconds: 1,
       },
     ],
@@ -280,10 +293,8 @@ export const LEVELS: readonly Level[] = [
   {
     place: 'darkStar',
     marchSpeedScale: 1.2,
-    bossAttack: {
-      fanAnglesDegrees: [-50, -30, -10, 10, 30, 50],
-      driftSpeedPxPerSecond: 90,
-    },
+    boss: 'coil',
+    fullTimeSeconds: 110,
     waves: [
       {
         rows: [
@@ -294,6 +305,7 @@ export const LEVELS: readonly Level[] = [
         ],
         flights: [],
         turretDelaysSeconds: [1, 2, 6, 7],
+        solos: [solo('mimic', 6, 300)],
         fireIntervalSeconds: 1,
       },
       {
@@ -301,39 +313,35 @@ export const LEVELS: readonly Level[] = [
         flights: [
           flight('loop', [G, D, D, D, G], 0),
           mirrored(flight('loop', [G, D, D, D, G], 2)),
-          flight('hook', lineOf(4, V), 7),
-          flight('ribbon', [D, G, D, G, D, G, D], 9),
           flight('crescent', lineOf(5, V), 14),
         ],
         turretDelaysSeconds: [2, 5, 8],
+        solos: [solo('chain', 5, 200)],
         fireIntervalSeconds: 1,
       },
       {
         rows: [
-          [_, G, D, V, _],
-          [G, D, _, D, V],
-          [_, G, D, V, _],
+          [G, D, V, _],
+          [D, _, D, V],
+          [G, D, V, _],
         ],
-        flights: [
-          flight('ribbon', lineOf(6, D), 4),
-          mirrored(flight('ribbon', lineOf(6, D), 8)),
-        ],
+        flights: [],
         turretDelaysSeconds: [1, 4, 7],
+        solos: [solo('nest', 4, 270), solo('mimic', 9, 400)],
         fireIntervalSeconds: 1,
       },
       {
         rows: [
           [G, _, D, G, V],
           [_, D, G, V, _],
-          [G, D, _, D, V],
-          [_, D, G, V, _],
           [G, _, D, G, V],
         ],
         flights: [
-          flight('hook', [V, G, G, V], 6),
-          flight('crescent', lineOf(5, D), 11),
+          flight('hook', [V, G, G, V], 10),
+          flight('crescent', lineOf(5, D), 14),
         ],
         turretDelaysSeconds: [2, 3, 8, 9],
+        solos: [solo('twin', 4, 272)],
         fireIntervalSeconds: 1,
       },
     ],
@@ -352,7 +360,7 @@ export function waveAt(levelIndex: number, waveIndex: number): Wave {
   return wave;
 }
 
-/** Everything that a player can destroy in a level, apart from the boss. */
+/** Every enemy in the waves of a level. The ones that others let out during play come on top. */
 export function enemyCountAt(levelIndex: number): number {
   return levelAt(levelIndex)
     .waves.map(createWave)

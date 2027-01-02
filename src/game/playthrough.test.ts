@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { bossCore } from './boss';
+import { corePlace } from './boss';
+import { STEP_SECONDS } from './config';
 import { LEVELS } from './levels';
 import { createRun, step } from './step';
 import { inputWith } from './testHelpers';
 import { createTestPlayer, SKILLS } from './testPlayers';
+import type { Skill } from './testPlayers';
 import type { GameState, Input, Point, Run } from './types';
 
 const TIMEOUT_MS = 120_000;
@@ -38,7 +40,7 @@ function aimAndFire(run: Run): Input {
 }
 
 function targetOf(run: Run): Point | undefined {
-  if (run.phase.kind === 'boss') return bossCore(run.phase.boss);
+  if (run.phase.kind === 'boss') return corePlace(run.phase.boss);
   return run.enemies
     .filter((enemy) => enemy.x > run.player.x)
     .sort((a, b) => a.x - b.x)[0];
@@ -70,3 +72,62 @@ describe('a whole game', () => {
     expect(state.kind).toBe('gameOver');
   });
 });
+
+/** How often a formation ends the game at the defence line, in games that start at one wave. */
+function breachCount(skill: Skill, levelIndex: number, waveIndex: number, gameCount: number): number {
+  const isBreached = (seed: number): boolean => {
+    const chooseInput = createTestPlayer(skill, seed + 1000);
+    const next = { kind: 'wave', waveIndex } as const;
+    let state: GameState = {
+      kind: 'playing',
+      run: {
+        ...createRun(seed, levelIndex),
+        // Enough that only the defence line can end the game.
+        lives: 999,
+        phase: { kind: 'intermission', secondsLeft: STEP_SECONDS, next },
+      },
+    };
+    state = step(state, inputWith()).state;
+    while (state.kind === 'playing' && state.run.phase.kind === 'wave') {
+      state = step(state, chooseInput(state.run)).state;
+    }
+    return state.kind === 'gameOver';
+  };
+  return Array.from({ length: gameCount }, (_, i) => isBreached(i + 1)).filter(Boolean).length;
+}
+
+/** In how many fights, each on its own, the player loses fewer lives than a game gives. */
+function survivedCount(skill: Skill, levelIndex: number, gameCount: number): number {
+  const isSurvived = (seed: number): boolean => {
+    const next = { kind: 'boss' } as const;
+    const start: Run = {
+      ...createRun(seed, levelIndex),
+      phase: { kind: 'intermission', secondsLeft: STEP_SECONDS, next },
+    };
+    const chooseInput = createTestPlayer(skill, seed + 1000);
+    let state: GameState = { kind: 'playing', run: start };
+    while (state.kind === 'playing') state = step(state, chooseInput(state.run)).state;
+    return state.kind !== 'gameOver';
+  };
+  return Array.from({ length: gameCount }, (_, i) => isSurvived(i + 1)).filter(Boolean).length;
+}
+
+it.each([
+  ['stinger', 1],
+  ['coil', 4],
+])(
+  'an average player usually survives the %s',
+  (_, levelIndex) => {
+    expect(survivedCount(SKILLS.average, levelIndex, 40)).toBeGreaterThanOrEqual(25);
+  },
+  TIMEOUT_MS,
+);
+
+it(
+  'the mirrors of level 4, wave 3 rarely reach the defence line',
+  () => {
+    expect(breachCount(SKILLS.average, 3, 2, 60)).toBeLessThanOrEqual(1);
+    expect(breachCount(SKILLS.weak, 3, 2, 60)).toBeLessThanOrEqual(6);
+  },
+  TIMEOUT_MS,
+);

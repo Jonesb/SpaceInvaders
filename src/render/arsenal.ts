@@ -4,7 +4,7 @@ import { PALETTE } from './palette';
 import { celShape, drawAt, drawCel, drawText, fillPolygon } from './shapes';
 import type { CelColours, CelShape } from './shapes';
 
-const WHITE: CelColours = { base: PALETTE.hull, shade: PALETTE.hullShade, light: PALETTE.hullLight };
+export const WHITE: CelColours = { base: PALETTE.hull, shade: PALETTE.hullShade, light: PALETTE.hullLight };
 const CYAN: CelColours = { base: PALETTE.cyan, shade: PALETTE.cyanShade, light: PALETTE.cyanLight };
 const CORAL: CelColours = { base: PALETTE.coral, shade: PALETTE.coralShade, light: PALETTE.coralLight };
 
@@ -172,8 +172,13 @@ function drawWeaponIcon(context: CanvasRenderingContext2D, weapon: WeaponKind): 
 export function drawPickup(context: CanvasRenderingContext2D, pickup: WeaponPickup): void {
   drawCel(context, CAPSULE);
   fillPolygon(context, [[16, 0], [8, -14], [-8, -14], [-16, 0], [-8, 14], [8, 14]], PALETTE.cyan);
-  fillPolygon(context, [[14, 0], [7, -12], [-7, -12], [-14, 0], [-7, 12], [7, 12]], PALETTE.outline);
+  drawEmptyWindow(context);
   drawWeaponIcon(context, pickup.weapon);
+}
+
+/** The dark window of a capsule, with nothing behind it. */
+export function drawEmptyWindow(context: CanvasRenderingContext2D): void {
+  fillPolygon(context, [[14, 0], [7, -12], [-7, -12], [-14, 0], [-7, 12], [7, 12]], PALETTE.outline);
 }
 
 const SLOTS = { firstXPx: 592, spacingPx: 28, widthPx: 25, heightPx: 30 } as const;

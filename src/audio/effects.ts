@@ -179,6 +179,75 @@ export const EFFECTS = {
       { kind: 'tone', wave: 'saw', pitchesHz: [600, 80], seconds: 0.9, level: 0.8, decayPerSecond: 2, releaseSeconds: 0.3 },
     ],
   },
+  enemyWarning: {
+    seconds: 0.1,
+    peak: 0.12,
+    voices: [
+      { kind: 'tone', wave: 'sine', pitchesHz: [620, 1240], seconds: 0.1, level: 1, attackSeconds: 0.01, releaseSeconds: 0.04 },
+      { kind: 'tone', wave: 'softSquare', pitchesHz: [1240], startSeconds: 0.05, seconds: 0.05, level: 0.4, decayPerSecond: 50 },
+    ],
+  },
+  enemyCharged: {
+    seconds: 0.35,
+    peak: 0.18,
+    voices: [
+      { kind: 'noise', keeps: 'low', cutoffsHz: [300, 1600, 250], seconds: 0.35, level: 1, attackSeconds: 0.06, releaseSeconds: 0.18 },
+      { kind: 'tone', wave: 'sine', pitchesHz: [70, 150, 60], seconds: 0.35, level: 0.7, attackSeconds: 0.05, releaseSeconds: 0.15 },
+    ],
+  },
+  /** A dull knock, where a hit rings. Holding fire at a shut plate repeats it all the time. */
+  shotBlocked: {
+    seconds: 0.06,
+    peak: 0.06,
+    voices: [
+      { kind: 'tone', wave: 'sine', pitchesHz: [210, 130], seconds: 0.06, level: 1, decayPerSecond: 45 },
+      { kind: 'noise', keeps: 'low', cutoffsHz: [900], seconds: 0.04, level: 0.6, decayPerSecond: 80 },
+    ],
+  },
+  /** A soft pop. Several mines can go one after another. */
+  ringBurst: {
+    seconds: 0.16,
+    peak: 0.12,
+    voices: [
+      { kind: 'tone', wave: 'sine', pitchesHz: [420, 140], seconds: 0.16, level: 1, decayPerSecond: 18 },
+      { kind: 'noise', keeps: 'low', cutoffsHz: [1600, 400], seconds: 0.12, level: 0.5, decayPerSecond: 25 },
+    ],
+  },
+  /** Two soft notes, the second one higher. */
+  enemyMended: {
+    seconds: 0.3,
+    peak: 0.1,
+    voices: [
+      { kind: 'tone', wave: 'sine', pitchesHz: [520], seconds: 0.16, level: 1, attackSeconds: 0.01, releaseSeconds: 0.06 },
+      { kind: 'tone', wave: 'sine', pitchesHz: [690], startSeconds: 0.12, seconds: 0.18, level: 1, attackSeconds: 0.01, releaseSeconds: 0.1 },
+    ],
+  },
+  /** Harsher than the player's own beam, and much shorter. */
+  enemyBeamFired: {
+    seconds: 0.26,
+    peak: 0.22,
+    voices: [
+      { kind: 'tone', wave: 'saw', pitchesHz: [980, 300], seconds: 0.26, level: 0.8, decayPerSecond: 5, releaseSeconds: 0.08 },
+      { kind: 'tone', wave: 'saw', pitchesHz: [1040, 320], seconds: 0.26, level: 0.6, decayPerSecond: 5, releaseSeconds: 0.08 },
+    ],
+  },
+  /** A wobble that sinks, as the ship slows down. */
+  webCaught: {
+    seconds: 0.4,
+    peak: 0.18,
+    voices: [
+      {
+        kind: 'tone',
+        wave: 'softSquare',
+        pitchesHz: [520, 130],
+        wobble: { timesPerSecond: 14, pitchShare: 0.12 },
+        seconds: 0.4,
+        level: 1,
+        attackSeconds: 0.01,
+        releaseSeconds: 0.2,
+      },
+    ],
+  },
   waveStarted: {
     seconds: 0.35,
     peak: 0.2,
@@ -218,6 +287,16 @@ export const EFFECTS = {
         releaseSeconds: 0.25,
       },
       { kind: 'noise', keeps: 'low', cutoffsHz: [300, 1200], seconds: 0.8, level: 0.6, attackSeconds: 0.05, releaseSeconds: 0.3 },
+    ],
+  },
+  /** A low crack, and what broke off falling away. */
+  bossPartBroken: {
+    seconds: 0.5,
+    peak: 0.3,
+    voices: [
+      { kind: 'noise', keeps: 'low', cutoffsHz: [2600, 300], seconds: 0.14, level: 1, decayPerSecond: 22 },
+      { kind: 'noise', keeps: 'low', cutoffsHz: [900, 120], startSeconds: 0.07, seconds: 0.43, level: 0.7, decayPerSecond: 7, releaseSeconds: 0.15 },
+      { kind: 'tone', wave: 'sine', pitchesHz: [150, 45], seconds: 0.4, level: 0.8, decayPerSecond: 9, releaseSeconds: 0.1 },
     ],
   },
   bossDefeated: {

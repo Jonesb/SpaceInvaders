@@ -1,18 +1,20 @@
 import { flightAt } from '../game/flight';
-import type { Enemy, Point } from '../game/types';
+import type { Enemy, FlightKind, Point, Run } from '../game/types';
+import { drawBulwark, drawMender, drawMirror, drawWarden } from './defenders';
+import { drawLink, drawNest, drawTwin } from './heavies';
 import { PALETTE } from './palette';
 import { barrelDegrees, enemyPose, playerPose, poseFrame } from './poses';
-import type { PartPose } from './poses';
+import { AMBER, drawEye, drawPart, PLUM, VIOLET } from './shipParts';
+import { drawBombardier, drawLayer, drawLobber, drawPinwheel, drawSniper } from './shooters';
 import { drawCel, drawPosed, fillCircle, fillPolygon, trimmedCelShape } from './shapes';
 import type { CelColours, CelShape } from './shapes';
+import { drawBrood, drawMite, drawNeedle, drawSkipper } from './swarm';
+import { drawDodger, drawMimic, drawPhantom, drawSnare } from './tricksters';
 
 const WHITE: CelColours = { base: PALETTE.hull, shade: PALETTE.hullShade, light: PALETTE.hullLight };
 const STEEL: CelColours = { base: PALETTE.hullShade, shade: PALETTE.hullLine, light: PALETTE.hull };
 const CYAN: CelColours = { base: PALETTE.cyan, shade: PALETTE.cyanShade, light: PALETTE.cyanLight };
 const CORAL: CelColours = { base: PALETTE.coral, shade: PALETTE.coralShade, light: PALETTE.coralLight };
-const VIOLET: CelColours = { base: PALETTE.violet, shade: PALETTE.violetShade, light: PALETTE.violetLight };
-const PLUM: CelColours = { base: PALETTE.plum, shade: PALETTE.plumShade, light: PALETTE.plumLight };
-const AMBER: CelColours = { base: PALETTE.amber, shade: PALETTE.amberShade, light: PALETTE.amberLight };
 
 /** All ships are drawn around their centre. The player faces right and the enemies face left. */
 const PLAYER = {
@@ -232,27 +234,104 @@ export function drawPlayerShip(
   drawPart(context, PLAYER.lowerWing, pose.lowerWing);
 }
 
-/** Turns the drawing of a flying ship, so call it inside `drawAt`. Turrets point at the player. */
+/**
+ * Turns the drawing of a flying ship, a link or a sniper, so call it inside `drawAt`. Turrets point at the
+ * player, and links at the one before them.
+ */
 export function drawEnemyShip(
   context: CanvasRenderingContext2D,
   enemy: Enemy,
   seconds: number,
-  player: Point,
+  { player, enemies }: Pick<Run, 'player' | 'enemies'>,
 ): void {
-  const isDiving = enemy.course.kind === 'diving';
   if (enemy.course.kind === 'flying') {
     const { path, isMirrored, distancePx } = enemy.course;
     // The drawings face left, which is a heading of 180 degrees.
     context.rotate(flightAt(path, isMirrored, distancePx).headingRadians - Math.PI);
   }
-  if (isDiving) {
+  if (enemy.course.kind === 'diving') {
     const flamePx = 10 + Math.sin(seconds * 40) * 3;
     fillPolygon(context, [[17, -4.5], [23 + flamePx, 0], [17, 4.5]], PALETTE.plum);
     fillPolygon(context, [[17, -3], [20 + flamePx * 0.6, 0], [17, 3]], PALETTE.plumLight);
   }
 
   // Neighbours get different offsets, so a ripple runs diagonally across the formation.
-  const pose = enemyPose(enemy.kind, isDiving, poseFrame(seconds, enemy.id + enemy.row));
+  const frame = poseFrame(seconds, enemy.id + enemy.row);
+  switch (enemy.kind) {
+    case 'mite':
+      drawMite(context, frame);
+      return;
+    case 'brood':
+      drawBrood(context, enemy, frame);
+      return;
+    case 'needle':
+      drawNeedle(context, enemy.act, frame);
+      return;
+    case 'skipper':
+      drawSkipper(context, enemy.act, frame);
+      return;
+    case 'bombardier':
+      drawBombardier(context, enemy.act, frame);
+      return;
+    case 'pinwheel':
+      drawPinwheel(context, enemy.act, frame);
+      return;
+    case 'layer':
+      drawLayer(context, enemy, frame);
+      return;
+    case 'phantom':
+      drawPhantom(context, enemy.act, frame);
+      return;
+    case 'dodger':
+      drawDodger(context, enemy, frame);
+      return;
+    case 'snare':
+      drawSnare(context, frame);
+      return;
+    case 'mimic':
+      drawMimic(context, enemy, frame);
+      return;
+    case 'nest':
+      drawNest(context, enemy.act, frame);
+      return;
+    case 'chain':
+      drawLink(context, enemy, enemies, frame);
+      return;
+    case 'twin':
+      drawTwin(context, enemy, frame);
+      return;
+    case 'sniper':
+      drawSniper(context, enemy, frame);
+      return;
+    case 'lobber':
+      drawLobber(context, enemy.act, frame);
+      return;
+    case 'bulwark':
+      drawBulwark(context, enemy.act, frame);
+      return;
+    case 'mirror':
+      drawMirror(context, enemy.act, frame);
+      return;
+    case 'warden':
+      drawWarden(context, frame);
+      return;
+    case 'mender':
+      drawMender(context, enemy.act, frame);
+      return;
+    default:
+      drawFirstFleet(context, enemy, enemy.kind, frame, player);
+  }
+}
+
+/** The ships whose drawings are in this file. */
+function drawFirstFleet(
+  context: CanvasRenderingContext2D,
+  enemy: Enemy,
+  kind: FlightKind | 'turret',
+  frame: number,
+  player: Point,
+): void {
+  const pose = enemyPose(kind, enemy.course.kind === 'diving', frame);
   switch (pose.kind) {
     case 'drone':
       drawPart(context, DRONE.legs, pose.legs);
@@ -291,12 +370,6 @@ export function drawEnemyShip(
   }
 }
 
-function drawPart(context: CanvasRenderingContext2D, part: CelShape, pose: PartPose): void {
-  drawPosed(context, pose, () => {
-    drawCel(context, part, 2);
-  });
-}
-
 function drawAntennae(context: CanvasRenderingContext2D): void {
   context.lineCap = 'round';
   for (const [lineWidthPx, colour] of [[4, PALETTE.outline], [1.6, PALETTE.amberLight]] as const) {
@@ -304,10 +377,4 @@ function drawAntennae(context: CanvasRenderingContext2D): void {
     context.strokeStyle = colour;
     context.stroke(DIVER_ANTENNAE);
   }
-}
-
-function drawEye(context: CanvasRenderingContext2D, x: number, y: number, radiusPx: number): void {
-  fillCircle(context, x, y, radiusPx + 1.5, PALETTE.outline);
-  fillCircle(context, x, y, radiusPx, PALETTE.coral);
-  fillCircle(context, x - radiusPx * 0.3, y - radiusPx * 0.3, radiusPx * 0.4, PALETTE.hullLight);
 }

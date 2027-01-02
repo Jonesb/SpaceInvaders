@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { bossCore, createBoss } from './boss';
-import { BOSS, FIELD, WEAPONS } from './config';
+import { corePlace, createBoss } from './boss';
+import { BOSS_POINTS, FIELD, WEAPONS } from './config';
+import { defenceOf } from './defenders';
+import { isHead } from './heavies';
 import { LEVELS, waveAt } from './levels';
 import { nextRandom } from './rng';
 import { createRun, createTitle, pause, step } from './step';
 import { summariseLevel } from './summary';
 import {
+  arrived,
   bulletAt,
   deepFreeze,
   enemyWith,
@@ -14,8 +17,9 @@ import {
   runOf,
   shotWith,
 } from './testHelpers';
-import type { Arsenal, GameEvent, GameState, Input, Run } from './types';
+import type { Arsenal, Boss, GameEvent, GameState, Input, Run } from './types';
 import { createWave } from './waves';
+import type { Wave } from './waves';
 
 const confirm = inputWith({ confirm: true });
 const pressPause = inputWith({ pause: true });
@@ -39,7 +43,7 @@ function beatenBossRun(levelIndex = 0): Run {
     score: 9000,
     phase: {
       kind: 'boss',
-      boss: { x: BOSS.arrivalXPx, y: 288, health: 0, direction: 1, fireCooldownSeconds: 1 },
+      boss: { ...arrived(createBoss('queen')), health: 0 },
     },
   };
 }
@@ -58,7 +62,7 @@ describe('screens', () => {
 
   it('goes from playing to the summary when the boss has no health left', () => {
     const { state, events } = step({ kind: 'playing', run: beatenBossRun() }, inputWith());
-    expect(state).toMatchObject({ kind: 'levelComplete', run: { score: 9000 + BOSS.points } });
+    expect(state).toMatchObject({ kind: 'levelComplete', run: { score: 9000 + BOSS_POINTS } });
     expect(events).toMatchObject([{ kind: 'bossDefeated' }]);
   });
 
@@ -79,7 +83,7 @@ describe('screens', () => {
     const { totalBonus } = summariseLevel(summary.run);
     expect(totalBonus).toBeGreaterThan(0);
     const after = runOf(step(summary, confirm).state);
-    expect(after.score).toBe(9000 + BOSS.points + totalBonus);
+    expect(after.score).toBe(9000 + BOSS_POINTS + totalBonus);
     expect(runOf(playSteps(after, confirm, 10).state).score).toBe(after.score);
   });
 
@@ -102,7 +106,7 @@ describe('screens', () => {
     const summary = summaryAfter(beatenBossRun(LAST_LEVEL_INDEX));
     const { totalBonus } = summariseLevel(summary.run);
     const { state } = step(summary, confirm);
-    expect(state).toMatchObject({ kind: 'victory', score: 9000 + BOSS.points + totalBonus });
+    expect(state).toMatchObject({ kind: 'victory', score: 9000 + BOSS_POINTS + totalBonus });
     expect(step(state, inputWith()).state).toEqual(state);
   });
 
@@ -153,7 +157,7 @@ describe('the next level', () => {
     arsenal: { owned: ['pulse', 'trident', 'arc'], selected: 'arc' },
     projectiles: [bulletAt(700, 400), shotWith({ x: 100, y: 500 })],
     pickups,
-    tally: { stepCount: 5000, hitVolleyCount: 30, missedVolleyCount: 20, destroyedCount: 70 },
+    tally: { stepCount: 5000, hitVolleyCount: 30, missedVolleyCount: 20, destroyedCount: 70, releasedCount: 3 },
   };
   const next = runOf(step(summaryAfter(finished), confirm).state);
 
@@ -216,10 +220,17 @@ describe('the tally of a level', () => {
     runOf(playSteps(runOf(playSteps(run, fire, 1).state), inputWith(), 90).state);
 
   it('starts at zero and counts steps, shots and enemies destroyed', () => {
-    expect(start).toEqual({ stepCount: 0, hitVolleyCount: 0, missedVolleyCount: 0, destroyedCount: 0 });
+    expect(start).toEqual({
+      stepCount: 0,
+      hitVolleyCount: 0,
+      missedVolleyCount: 0,
+      destroyedCount: 0,
+      releasedCount: 0,
+    });
     const hit = fireOnce(inWave);
-    expect(hit.tally).toEqual({ stepCount: 91, hitVolleyCount: 1, missedVolleyCount: 0, destroyedCount: 1 });
+    expect(hit.tally).toEqual({ ...start, stepCount: 91, hitVolleyCount: 1, destroyedCount: 1 });
     expect(fireOnce(hit).tally).toEqual({
+      ...start,
       stepCount: 182,
       hitVolleyCount: 1,
       missedVolleyCount: 1,
@@ -234,27 +245,25 @@ describe('the tally of a level', () => {
     expect(state).toEqual(paused);
   });
 
-  it('leaves out shots between waves and at the carrier, but not the time', () => {
+  it('leaves out shots between waves and at the boss, but not the time', () => {
     const between: Run = {
       ...createRun(1),
       phase: { kind: 'intermission', secondsLeft: 9, next: { kind: 'wave', waveIndex: 0 } },
     };
-    // The carrier drifts down, and its core lines up with the shot as the shot gets there.
-    const boss = {
-      x: BOSS.arrivalXPx,
-      y: player.y - 52,
+    // The queen drifts down, and her core lines up with the shot as the shot gets there.
+    const boss: Boss = {
+      ...arrived(createBoss('queen')),
+      y: player.y - 41,
       health: 9,
-      direction: 1,
-      fireCooldownSeconds: 9,
-    } as const;
-    const atCarrier: Run = { ...createRun(1), phase: { kind: 'boss', boss } };
-    for (const run of [between, atCarrier]) {
+    };
+    const atBoss: Run = { ...createRun(1), phase: { kind: 'boss', boss } };
+    for (const run of [between, atBoss]) {
       expect(fireOnce(run).tally).toEqual({ ...start, stepCount: 91 });
     }
-    expect(fireOnce(atCarrier).phase).toMatchObject({ boss: { health: 8 } });
+    expect(fireOnce(atBoss).phase).toMatchObject({ boss: { health: 8 } });
   });
 
-  it('includes the step that destroys the carrier', () => {
+  it('includes the step that destroys the boss', () => {
     const { state } = step({ kind: 'playing', run: beatenBossRun() }, inputWith());
     expect(state).toMatchObject({ kind: 'levelComplete', run: { tally: { stepCount: 1 } } });
   });
@@ -372,12 +381,216 @@ describe('determinism', () => {
     expect(play(start, inputs)).toEqual(play(start, inputs));
   });
 
+  /** Plays with random inputs from the start of a wave made for the test. */
+  function playWave(wave: Partial<Wave>, stepCount: number): { states: GameState[]; events: GameEvent[] } {
+    const { enemies, waiting, formation, nextEnemyId } = createWave({
+      rows: [],
+      flights: [],
+      turretDelaysSeconds: [],
+      solos: [],
+      fireIntervalSeconds: 1,
+      ...wave,
+    });
+    const run: Run = {
+      ...start,
+      enemies,
+      nextEnemyId,
+      phase: { kind: 'wave', waveIndex: 0, formation, waiting },
+    };
+    const inputs = randomInputs(stepCount);
+    const played = play(run, inputs);
+    expect(play(run, inputs)).toEqual(played);
+    return played;
+  }
+
+  it('holds for ships with a cycle of their own', () => {
+    const { states, events } = playWave(
+      {
+        rows: [
+          ['bombardier', 'brood', 'brood', 'bombardier'],
+          ['bulwark', 'gap', 'gap', 'gap'],
+        ],
+        solos: [{ kind: 'needle', delaySeconds: 1, yPx: 100 }],
+      },
+      900,
+    );
+    const kinds = events.map(({ kind }) => kind);
+    expect(kinds).toEqual(expect.arrayContaining(['enemyWarning', 'enemyCharged', 'shotBlocked']));
+    const isMiteOut = (state: GameState): boolean =>
+      state.kind === 'playing' && state.run.enemies.some(({ kind }) => kind === 'mite');
+    expect(states.some(isMiteOut)).toBe(true);
+  });
+
+  it('holds for a cloud of mites and for skippers', () => {
+    const { states } = playWave(
+      {
+        solos: [
+          { kind: 'mite', delaySeconds: 0, yPx: 240 },
+          { kind: 'skipper', delaySeconds: 1, yPx: 400 },
+        ],
+      },
+      600,
+    );
+    const courses = states.flatMap((state) =>
+      state.kind === 'playing' ? state.run.enemies.map(({ course }) => course.kind) : [],
+    );
+    expect(courses).toEqual(expect.arrayContaining(['circling', 'straight', 'jumping']));
+  });
+
+  it('holds for a pinwheel, and for mines that are laid, shot and burst', () => {
+    const { states, events } = playWave(
+      {
+        solos: [
+          { kind: 'pinwheel', delaySeconds: 0, yPx: 150 },
+          { kind: 'layer', delaySeconds: 0, yPx: 200 },
+          { kind: 'layer', delaySeconds: 2, yPx: 340 },
+        ],
+      },
+      900,
+    );
+    expect(events.map(({ kind }) => kind)).toContain('ringBurst');
+    // Only a mine makes an explosion of this size.
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'explosion', sizePx: 22 }));
+    const bulletCounts = states.map((state) =>
+      state.kind === 'playing'
+        ? state.run.projectiles.filter(({ kind }) => kind === 'bullet').length
+        : 0,
+    );
+    expect(Math.max(...bulletCounts)).toBeGreaterThan(10);
+  });
+
+  it('holds for lobbers and the shells that they throw', () => {
+    const { states, events } = playWave({ rows: Array(4).fill(['drone', 'gap', 'lobber', 'lobber']) }, 900);
+    const isShellOut = (state: GameState): boolean =>
+      state.kind === 'playing' && state.run.projectiles.some(({ kind }) => kind === 'shell');
+    expect(states.some(isShellOut)).toBe(true);
+    expect(events.map(({ kind }) => kind)).toContain('ringBurst');
+  });
+
+  it('holds for dodgers, snares and their webs', () => {
+    const { states } = playWave(
+      {
+        solos: [
+          { kind: 'dodger', delaySeconds: 0, yPx: 170 },
+          { kind: 'dodger', delaySeconds: 1, yPx: 400 },
+          // Several, because the random shots destroy some of them early.
+          ...[80, 200, 320, 440].map((yPx) => ({ kind: 'snare', delaySeconds: 0, yPx }) as const),
+        ],
+      },
+      900,
+    );
+    const isWebOut = (state: GameState): boolean =>
+      state.kind === 'playing' && state.run.projectiles.some(({ kind }) => kind === 'web');
+    expect(states.some(isWebOut)).toBe(true);
+    const dodgerHeights = states.flatMap((state) =>
+      state.kind === 'playing'
+        ? state.run.enemies.filter(({ kind }) => kind === 'dodger').map(({ y }) => y)
+        : [],
+    );
+    // They change their height only when they jump.
+    expect(new Set(dodgerHeights).size).toBeGreaterThan(2);
+  });
+
+  it('holds for snipers', () => {
+    const { events } = playWave(
+      {
+        // Several, because the random shots destroy some of them early.
+        solos: [80, 160, 240, 320, 400, 470].map(
+          (yPx) => ({ kind: 'sniper', delaySeconds: 0, yPx }) as const,
+        ),
+      },
+      900,
+    );
+    expect(events.map(({ kind }) => kind)).toContain('enemyBeamFired');
+  });
+
+  it('holds for mirrors, wardens and menders', () => {
+    const { events } = playWave(
+      {
+        rows: [
+          ['mirror', 'gap', 'bulwark', 'mirror'],
+          ['gap', 'gap', 'warden', 'gap'],
+          ['mirror', 'gap', 'bulwark', 'gunner'],
+        ],
+        solos: [200, 350].map((yPx) => ({ kind: 'mender', delaySeconds: 0, yPx }) as const),
+      },
+      1500,
+    );
+    const kinds = events.map(({ kind }) => kind);
+    expect(kinds).toContain('shotBlocked');
+    expect(kinds).toContain('enemyMended');
+  });
+
+  it('holds for phantoms that come and go', () => {
+    const { states } = playWave(
+      {
+        solos: [
+          { kind: 'phantom', delaySeconds: 0, yPx: 170 },
+          { kind: 'phantom', delaySeconds: 1, yPx: 370 },
+        ],
+      },
+      900,
+    );
+    const defences = states.flatMap((state) =>
+      state.kind === 'playing' ? state.run.enemies.map((enemy) => defenceOf(enemy, state.run.enemies)) : [],
+    );
+    expect(new Set(defences)).toEqual(new Set(['open', 'hidden']));
+  });
+
+  it('holds for mimics that open and lunge', () => {
+    const { events } = playWave(
+      { solos: [150, 290, 430].map((yPx) => ({ kind: 'mimic', delaySeconds: 0, yPx }) as const) },
+      600,
+    );
+    expect(events.map(({ kind }) => kind)).toEqual(expect.arrayContaining(['enemyWarning', 'enemyCharged']));
+  });
+
+  it('holds for a nest and the drones that it launches', () => {
+    const { states } = playWave({ solos: [{ kind: 'nest', delaySeconds: 0, yPx: 440 }] }, 600);
+    const isDroneOut = (state: GameState): boolean =>
+      state.kind === 'playing' && state.run.enemies.some(({ course }) => course.kind === 'launched');
+    expect(states.some(isDroneOut)).toBe(true);
+  });
+
+  it('holds for chains that split, and for twins and the one that is left', () => {
+    const { states } = playWave(
+      {
+        solos: [
+          // Two pairs, because the random shots can destroy both twins of a pair at once.
+          ...[180, 380].map((yPx, i) => ({ kind: 'twin', delaySeconds: i * 2, yPx }) as const),
+          ...[120, 270, 420].map((yPx, i) => ({ kind: 'chain', delaySeconds: i, yPx }) as const),
+        ],
+      },
+      1500,
+    );
+    const enemies = states.flatMap((state) => (state.kind === 'playing' ? [state.run.enemies] : []));
+    // Each of the three starts with one head.
+    const headCounts = enemies.map((all) => all.filter((enemy) => enemy.kind === 'chain' && isHead(enemy, all)).length);
+    expect(Math.max(...headCounts)).toBeGreaterThan(3);
+    const twinCourses = enemies.flat().flatMap(({ kind, course }) => (kind === 'twin' ? [course.kind] : []));
+    expect(twinCourses).toEqual(expect.arrayContaining(['paired', 'lining', 'straight']));
+  });
+
+  it.each([
+    ['queen', 'enemyWarning'],
+    ['stinger', 'shotBlocked'],
+    ['ram', 'enemyCharged'],
+    ['reaper', 'hit'],
+    ['coil', 'shotBlocked'],
+  ] as const)('holds for a fight with a %s', (kind, itsEvent) => {
+    const inputs = randomInputs(1500);
+    const phase = { kind: 'boss', boss: arrived(createBoss(kind)) } as const;
+    const { states, events } = play({ ...start, phase }, inputs);
+    expect(play({ ...start, phase }, inputs)).toEqual({ states, events });
+    expect(events.map(({ kind: eventKind }) => eventKind)).toContain(itsEvent);
+  });
+
   it('holds across a summary and into a level with flying ships and turrets', () => {
-    const core = bossCore({ ...createBoss(), x: BOSS.arrivalXPx });
+    const core = corePlace(arrived(createBoss('queen')));
     const lastHit: Run = {
       ...start,
       projectiles: [shotWith({ x: core.x - 40, y: core.y })],
-      phase: { kind: 'boss', boss: { ...createBoss(), x: BOSS.arrivalXPx, health: 1 } },
+      phase: { kind: 'boss', boss: { ...arrived(createBoss('queen')), health: 1 } },
     };
     const inputs = [inputWith(), inputWith(), inputWith({ fire: true }), confirm, ...randomInputs(1500)];
     const { states, events } = play(lastHit, inputs);
